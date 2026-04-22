@@ -1,0 +1,125 @@
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+import { PrismaService, S3Service, serviceResponse, paginate } from '@app/service';
+import { AuthUser } from '@app/decorator';
+import { CreateProductDto, ProductQueryDto, UpdateProductDto } from '@app/dto';
+
+@Injectable()
+export class ProductsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly s3: S3Service,
+  ) {}
+
+  private storeId(user: AuthUser) {
+    if (!user.storeId) throw new ForbiddenException('No store context');
+    return user.storeId;
+  }
+
+  async list(user: AuthUser, q: ProductQueryDto) {
+    const storeId = this.storeId(user);
+
+    const where: Prisma.ProductWhereInput = {
+      storeId,
+      active: true,
+      ...(q.search
+        ? {
+            OR: [
+              { name: { contains: q.search, mode: 'insensitive' } },
+              { barcode: { contains: q.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(q.barcode ? { barcode: q.barcode } : {}),
+    };
+
+    const { data, pagination } = await paginate({
+      findMany: (args) =>
+        this.prisma.product.findMany({ where, include: { inventory: true }, orderBy: { name: 'asc' }, ...args }),
+      count: () => this.prisma.product.count({ where }),
+      query: q,
+    });
+
+    return serviceResponse({ message: 'Products retrieved', data: { data, pagination } });
+  }
+
+  async findByBarcode(user: AuthUser, barcode: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { storeId: this.storeId(user), barcode, active: true },
+      include: { inventory: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+    return serviceResponse({ message: 'Product retrieved', data: product });
+  }
+
+  async findOne(user: AuthUser, id: number) {
+    const product = await this.prisma.product.findFirst({
+      where: { id, storeId: this.storeId(user) },
+      include: { inventory: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+    return serviceResponse({ message: 'Product retrieved', data: product });
+  }
+
+  async create(user: AuthUser, data: CreateProductDto, image?: Express.Multer.File) {
+    const storeId = this.storeId(user);
+
+    let photoUrl: string | undefined;
+    if (image) {
+      photoUrl = await this.s3.uploadFile(image, 'product-images');
+    }
+
+    const product = await this.prisma.$transaction(async (tx) => {
+      const p = await tx.product.create({
+        data: {
+          storeId,
+          name: data.name,
+          barcode: data.barcode,
+          costPrice: data.costPrice,
+          sellingPrice: data.sellingPrice,
+          lowStockThreshold: data.lowStockThreshold ?? 5,
+          photoUrl,
+        },
+      });
+      await tx.inventory.create({
+        data: { productId: p.id, storeId, quantity: data.initialQuantity ?? 0 },
+      });
+      return tx.product.findUnique({
+        where: { id: p.id },
+        include: { inventory: true },
+      });
+    });
+
+    return serviceResponse({ message: 'Product created', data: product });
+  }
+
+  async update(user: AuthUser, id: number, data: UpdateProductDto, image?: Express.Multer.File) {
+    const storeId = this.storeId(user);
+    const product = await this.prisma.product.findFirst({ where: { id, storeId } });
+    if (!product) throw new NotFoundException('Product not found');
+
+    let photoUrl = product.photoUrl;
+    if (image) {
+      if (photoUrl) await this.s3.deleteFile(photoUrl).catch(() => undefined);
+      photoUrl = await this.s3.uploadFile(image, 'product-images');
+    }
+
+    const { productImage: _, ...updateData } = data as any;
+    const updated = await this.prisma.product.update({
+      where: { id },
+      data: { ...updateData, photoUrl },
+      include: { inventory: true },
+    });
+
+    return serviceResponse({ message: 'Product updated', data: updated });
+  }
+
+  async remove(user: AuthUser, id: number) {
+    const storeId = this.storeId(user);
+    const product = await this.prisma.product.findFirst({ where: { id, storeId } });
+    if (!product) throw new NotFoundException('Product not found');
+    await this.prisma.product.update({ where: { id }, data: { active: false } });
+    return serviceResponse({ message: 'Product archived' });
+  }
+}

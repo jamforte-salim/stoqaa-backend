@@ -1,0 +1,53 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: stoqaa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stoqaa
+      POSTGRES_PASSWORD: stoqaa
+      POSTGRES_DB: stoqaa
+    ports:
+      - '5432:5432'
+    volumes:
+      - stoqaa_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U stoqaa']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: stoqaa-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - stoqaa_redis_data:/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: stoqaa-api
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql://stoqaa:stoqaa@postgres:5432/stoqaa?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+volumes:
+  stoqaa_pg_data:
+  stoqaa_redis_data:

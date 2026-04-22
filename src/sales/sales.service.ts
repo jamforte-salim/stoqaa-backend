@@ -1,0 +1,256 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  InventoryAdjustmentReason,
+  InventoryAdjustmentType,
+  PaymentMethod,
+  Prisma,
+  SaleStatus,
+  SyncSource,
+} from '@prisma/client';
+
+import { PrismaService, generateReceiptNumber, serviceResponse, paginate } from '@app/service';
+import { AuthUser } from '@app/decorator';
+import { CreateSaleDto, RefundSaleDto, SalesQueryDto } from '@app/dto';
+import { UsersService } from '../users/users.service';
+
+@Injectable()
+export class SalesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usersService: UsersService,
+  ) {}
+
+  private storeId(user: AuthUser) {
+    if (!user.storeId) throw new ForbiddenException('No store context');
+    return user.storeId;
+  }
+
+  async create(user: AuthUser, data: CreateSaleDto) {
+    const storeId = this.storeId(user);
+
+    const pinOk = await this.usersService.verifyStockPin(user.id, data.cashierPin);
+    if (!pinOk) throw new ForbiddenException('Invalid cashier PIN');
+
+    if (data.clientId) {
+      const existing = await this.prisma.sale.findUnique({
+        where: { storeId_clientId: { storeId, clientId: data.clientId } },
+        include: { items: true },
+      });
+      if (existing) return serviceResponse({ message: 'Sale already exists', data: existing });
+    }
+
+    if (data.items.length === 0) throw new BadRequestException('Sale must have at least one item');
+
+    const productIds = data.items.map((i) => i.productId);
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: productIds }, storeId },
+      include: { inventory: true },
+    });
+    if (products.length !== productIds.length) {
+      throw new NotFoundException('One or more products not found in this store');
+    }
+    const productMap = new Map(products.map((p) => [p.id, p]));
+
+    let subtotal = 0;
+    const itemRows = data.items.map((i) => {
+      const p = productMap.get(i.productId)!;
+      const unitPrice = i.unitPrice ?? Number(p.sellingPrice);
+      const totalPrice = unitPrice * i.quantity;
+      subtotal += totalPrice;
+      return {
+        productId: p.id,
+        productName: p.name,
+        barcode: p.barcode,
+        quantity: i.quantity,
+        unitPrice,
+        totalPrice,
+      };
+    });
+
+    const settings = await this.prisma.settings.findUnique({ where: { storeId } });
+    const taxPct = data.taxPercentageOverride ?? Number(settings?.taxPercentage ?? 0);
+    const discount = data.discountAmount ?? 0;
+    const taxable = Math.max(0, subtotal - discount);
+    const taxAmount = Number(((taxable * taxPct) / 100).toFixed(2));
+    const totalAmount = Number((taxable + taxAmount).toFixed(2));
+
+    if (data.paymentMethod === PaymentMethod.CASH) {
+      if (!data.amountTendered || data.amountTendered < totalAmount) {
+        throw new BadRequestException('Amount tendered must be at least the total amount');
+      }
+    }
+
+    if (data.paymentMethod === PaymentMethod.SPLIT) {
+      const sum = (data.paymentBreakdown ?? []).reduce((a, b) => a + b.amount, 0);
+      if (!data.paymentBreakdown?.length || Math.abs(sum - totalAmount) > 0.01) {
+        throw new BadRequestException('Split payments must sum to the total amount');
+      }
+    }
+
+    for (const i of data.items) {
+      const p = productMap.get(i.productId)!;
+      const onHand = p.inventory?.quantity ?? 0;
+      if (onHand < i.quantity) {
+        throw new BadRequestException(`Insufficient stock for ${p.name} (have ${onHand}, need ${i.quantity})`);
+      }
+    }
+
+    const changeToReturn =
+      data.paymentMethod === PaymentMethod.CASH
+        ? Number((data.amountTendered! - totalAmount).toFixed(2))
+        : undefined;
+
+    const receiptNumber = generateReceiptNumber();
+    const createdAt = data.occurredAt ? new Date(data.occurredAt) : new Date();
+
+    const sale = await this.prisma.$transaction(async (tx) => {
+      for (const i of data.items) {
+        await tx.inventory.update({
+          where: { productId: i.productId },
+          data: { quantity: { decrement: i.quantity } },
+        });
+        await tx.inventoryAdjustment.create({
+          data: {
+            storeId,
+            productId: i.productId,
+            userId: user.id,
+            type: InventoryAdjustmentType.REMOVE,
+            reason: InventoryAdjustmentReason.OTHER,
+            quantity: i.quantity,
+            note: `Sale ${receiptNumber}`,
+          },
+        });
+      }
+
+      return tx.sale.create({
+        data: {
+          storeId,
+          userId: user.id,
+          receiptNumber,
+          subtotal,
+          discountAmount: discount,
+          taxAmount,
+          totalAmount,
+          paymentMethod: data.paymentMethod,
+          paymentBreakdown:
+            data.paymentMethod === PaymentMethod.SPLIT
+              ? (data.paymentBreakdown as unknown as Prisma.InputJsonValue)
+              : undefined,
+          amountTendered: data.amountTendered,
+          changeToReturn,
+          status: SaleStatus.COMPLETED,
+          source: data.source ?? SyncSource.ONLINE,
+          clientId: data.clientId,
+          notes: data.notes,
+          createdAt,
+          items: { createMany: { data: itemRows } },
+        },
+        include: { items: true },
+      });
+    });
+    return serviceResponse({ message: 'Sale created', data: sale });
+  }
+
+  async list(user: AuthUser, q: SalesQueryDto) {
+    const storeId = this.storeId(user);
+
+    const where: Prisma.SaleWhereInput = {
+      storeId,
+      ...(q.userId ? { userId: q.userId } : {}),
+      ...(q.paymentMethod ? { paymentMethod: q.paymentMethod } : {}),
+      ...(q.from || q.to
+        ? {
+            createdAt: {
+              ...(q.from ? { gte: new Date(q.from) } : {}),
+              ...(q.to ? { lte: new Date(q.to) } : {}),
+            },
+          }
+        : {}),
+    };
+
+    const { data, pagination } = await paginate({
+      findMany: (args) =>
+        this.prisma.sale.findMany({
+          where,
+          include: { items: true, user: { select: { id: true, name: true, role: true } } },
+          orderBy: { createdAt: 'desc' },
+          ...args,
+        }),
+      count: () => this.prisma.sale.count({ where }),
+      query: q,
+    });
+
+    return serviceResponse({ message: 'Sales retrieved', data: { data, pagination } });
+  }
+
+  async findOne(user: AuthUser, id: number) {
+    const storeId = this.storeId(user);
+    const sale = await this.prisma.sale.findFirst({
+      where: { id, storeId },
+      include: { items: true, user: { select: { id: true, name: true, role: true } } },
+    });
+    if (!sale) throw new NotFoundException('Sale not found');
+    return serviceResponse({ message: 'Sale retrieved', data: sale });
+  }
+
+  async refund(user: AuthUser, id: number, data: RefundSaleDto) {
+    const storeId = this.storeId(user);
+    const sale = await this.prisma.sale.findFirst({
+      where: { id, storeId },
+      include: { items: true },
+    });
+    if (!sale) throw new NotFoundException('Sale not found');
+    if (sale.status === SaleStatus.REFUNDED) {
+      throw new BadRequestException('Sale already fully refunded');
+    }
+
+    const refundItems = data.items?.length
+      ? data.items
+      : sale.items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      for (const r of refundItems) {
+        const original = sale.items.find((i) => i.productId === r.productId);
+        if (!original) throw new BadRequestException(`Product ${r.productId} not on original sale`);
+        if (r.quantity > original.quantity) {
+          throw new BadRequestException('Cannot refund more than was sold');
+        }
+
+        await tx.inventory.update({
+          where: { productId: r.productId },
+          data: { quantity: { increment: r.quantity } },
+        });
+        await tx.inventoryAdjustment.create({
+          data: {
+            storeId,
+            productId: r.productId,
+            userId: user.id,
+            type: InventoryAdjustmentType.ADD,
+            reason: InventoryAdjustmentReason.RETURN,
+            quantity: r.quantity,
+            note: `Refund of sale ${sale.receiptNumber}${data.reason ? ` — ${data.reason}` : ''}`,
+          },
+        });
+      }
+
+      const fullRefund =
+        refundItems.length === sale.items.length &&
+        refundItems.every((r) => {
+          const o = sale.items.find((i) => i.productId === r.productId);
+          return o && r.quantity === o.quantity;
+        });
+
+      return tx.sale.update({
+        where: { id: sale.id },
+        data: { status: fullRefund ? SaleStatus.REFUNDED : SaleStatus.PARTIALLY_REFUNDED },
+        include: { items: true },
+      });
+    });
+    return serviceResponse({ message: 'Sale refunded', data: updated });
+  }
+}
