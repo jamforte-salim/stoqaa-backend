@@ -36,3 +36,7 @@ prisma/*.db-journal
 # Misc
 .cache/
 .temp/
+
+# AI / Claude
+.agents/
+.claude/
