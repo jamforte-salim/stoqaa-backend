@@ -1,14 +1,31 @@
-import { Body, Controller, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { Public } from '@app/decorator';
+import { CurrentUser, AuthUser, Public } from '@app/decorator';
 import { RegisterOwnerDto, LoginDto, StaffLoginDto, RefreshTokenDto } from '@app/dto';
+import { Roles } from '@app/decorator';
+import { UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
 
+@ApiBearerAuth('access-token')
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  @Roles(UserRole.OWNER)
+  @Get('stores')
+  @ApiOperation({ summary: 'List all stores owned by the current owner' })
+  listMyStores(@CurrentUser() user: AuthUser) {
+    return this.auth.listMyStores(user.id);
+  }
+
+  @Roles(UserRole.OWNER)
+  @Post('stores/:id/switch')
+  @ApiOperation({ summary: 'Switch active store and receive fresh tokens' })
+  switchStore(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
+    return this.auth.switchStore(user.id, id);
+  }
 
   @Public()
   @Post('register')

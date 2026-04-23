@@ -19,8 +19,17 @@ import { StoresService } from './stores.service';
 export class StoresController {
   constructor(private readonly stores: StoresService) {}
 
+  @Roles(UserRole.OWNER)
+  @Get('generate-id')
+  @ApiOperation({
+    summary: 'Generate a unique organization ID for a new store',
+  })
+  generateId() {
+    return this.stores.generateId();
+  }
+
   @Post()
-  @ApiOperation({ summary: 'Owner creates their store (one-time)' })
+  @ApiOperation({ summary: 'Owner creates a new store' })
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateStoreDto) {
     return this.stores.createForOwner(user, dto);
   }
@@ -33,7 +42,9 @@ export class StoresController {
 
   @Roles(UserRole.OWNER)
   @Post('team')
-  @ApiOperation({ summary: 'Bulk-add team members during onboarding (owner only)' })
+  @ApiOperation({
+    summary: 'Bulk-add team members during onboarding (owner only)',
+  })
   createTeam(@CurrentUser() user: AuthUser, @Body() dto: BulkCreateStaffDto) {
     return this.stores.createTeam(user, dto);
   }

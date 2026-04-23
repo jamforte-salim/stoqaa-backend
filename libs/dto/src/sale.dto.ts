@@ -23,16 +23,6 @@ export class SaleItemDto {
   @IsInt()
   @Min(1)
   quantity: number;
-
-  @ApiPropertyOptional({
-    description:
-      'Optional override; if omitted, server uses product.sellingPrice. Useful for cashier-applied price adjustments.',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  unitPrice?: number;
 }
 
 export class PaymentSplitDto {
@@ -56,7 +46,8 @@ export class CreateSaleDto {
   paymentMethod: PaymentMethod;
 
   @ApiPropertyOptional({
-    description: 'Required when paymentMethod = SPLIT. Sum must equal totalAmount.',
+    description:
+      'Required when paymentMethod = SPLIT. Sum must equal totalAmount.',
     type: [PaymentSplitDto],
   })
   @IsOptional()
@@ -72,7 +63,9 @@ export class CreateSaleDto {
   @Min(0)
   discountAmount?: number;
 
-  @ApiPropertyOptional({ description: 'Override tax percentage; defaults to Settings.taxPercentage' })
+  @ApiPropertyOptional({
+    description: 'Override tax percentage; defaults to Settings.taxPercentage',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -84,7 +77,9 @@ export class CreateSaleDto {
   @Length(4, 4)
   cashierPin: string;
 
-  @ApiPropertyOptional({ description: 'Cash given by customer. Required when paymentMethod = CASH.' })
+  @ApiPropertyOptional({
+    description: 'Cash given by customer. Required when paymentMethod = CASH.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -99,13 +94,17 @@ export class CreateSaleDto {
   source?: SyncSource;
 
   @ApiPropertyOptional({
-    description: 'Client-side UUID for offline sync idempotency. Retries with the same value are no-ops.',
+    description:
+      'Client-side UUID for offline sync idempotency. Retries with the same value are no-ops.',
   })
   @IsOptional()
   @IsString()
   clientId?: string;
 
-  @ApiPropertyOptional({ description: 'Only used when source = OFFLINE_SYNC; preserves original timestamp' })
+  @ApiPropertyOptional({
+    description:
+      'Only used when source = OFFLINE_SYNC; preserves original timestamp',
+  })
   @IsOptional()
   @IsDateString()
   occurredAt?: string;
@@ -114,18 +113,34 @@ export class CreateSaleDto {
 export class SalesQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() userId?: number;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  userId?: number;
   @ApiPropertyOptional({ enum: PaymentMethod })
   @IsOptional()
   @IsEnum(PaymentMethod)
   paymentMethod?: PaymentMethod;
 
-  @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number = 1;
-  @ApiPropertyOptional({ default: 20 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number = 20;
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+  @ApiPropertyOptional({ default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 20;
 }
 
 export class RefundSaleDto {
-  @ApiPropertyOptional({ description: 'If omitted, the entire sale is refunded' })
+  @ApiPropertyOptional({
+    description: 'If omitted, the entire sale is refunded',
+  })
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })

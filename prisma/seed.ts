@@ -25,10 +25,10 @@ async function main() {
   });
 
   const store = await prisma.store.upsert({
-    where: { publicId: 'DEMO001' },
+    where: { organizationId: 'DEMO001' },
     update: {},
     create: {
-      publicId: 'DEMO001',
+      organizationId: 'DEMO001',
       name: 'Blessing Supermarket',
       address: 'Wuse 2, Abuja',
       phone: '08000000000',
@@ -96,10 +96,10 @@ async function main() {
   }
 
   console.log('Seed complete.');
-  console.log('  Store public id:', store.publicId);
+  console.log('  Organization ID:', store.organizationId);
   console.log('  Owner login   :', owner.email, ' / Pass@123');
   console.log('  Manager login :', manager.email, ' / Pass@123');
-  console.log('  Cashier login :', store.publicId, '/', cashier.username, '/ Pass@123');
+  console.log('  Cashier login :', store.organizationId, '/', cashier.username, '/ Pass@123');
 }
 
 main()

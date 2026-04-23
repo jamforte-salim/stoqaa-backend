@@ -13,7 +13,12 @@ import {
   SyncSource,
 } from '@prisma/client';
 
-import { PrismaService, generateReceiptNumber, serviceResponse, paginate } from '@app/service';
+import {
+  PrismaService,
+  generateReceiptNumber,
+  serviceResponse,
+  paginate,
+} from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { CreateSaleDto, RefundSaleDto, SalesQueryDto } from '@app/dto';
 import { UsersService } from '../users/users.service';
@@ -33,7 +38,10 @@ export class SalesService {
   async create(user: AuthUser, data: CreateSaleDto) {
     const storeId = this.storeId(user);
 
-    const pinOk = await this.usersService.verifyStockPin(user.id, data.cashierPin);
+    const pinOk = await this.usersService.verifyStockPin(
+      user.id,
+      data.cashierPin,
+    );
     if (!pinOk) throw new ForbiddenException('Invalid cashier PIN');
 
     if (data.clientId) {
@@ -41,10 +49,15 @@ export class SalesService {
         where: { storeId_clientId: { storeId, clientId: data.clientId } },
         include: { items: true },
       });
-      if (existing) return serviceResponse({ message: 'Sale already exists', data: existing });
+      if (existing)
+        return serviceResponse({
+          message: 'Sale already exists',
+          data: existing,
+        });
     }
 
-    if (data.items.length === 0) throw new BadRequestException('Sale must have at least one item');
+    if (data.items.length === 0)
+      throw new BadRequestException('Sale must have at least one item');
 
     const productIds = data.items.map((i) => i.productId);
     const products = await this.prisma.product.findMany({
@@ -52,14 +65,16 @@ export class SalesService {
       include: { inventory: true },
     });
     if (products.length !== productIds.length) {
-      throw new NotFoundException('One or more products not found in this store');
+      throw new NotFoundException(
+        'One or more products not found in this store',
+      );
     }
     const productMap = new Map(products.map((p) => [p.id, p]));
 
     let subtotal = 0;
     const itemRows = data.items.map((i) => {
       const p = productMap.get(i.productId)!;
-      const unitPrice = i.unitPrice ?? Number(p.sellingPrice);
+      const unitPrice = Number(p.sellingPrice);
       const totalPrice = unitPrice * i.quantity;
       subtotal += totalPrice;
       return {
@@ -72,8 +87,11 @@ export class SalesService {
       };
     });
 
-    const settings = await this.prisma.settings.findUnique({ where: { storeId } });
-    const taxPct = data.taxPercentageOverride ?? Number(settings?.taxPercentage ?? 0);
+    const settings = await this.prisma.settings.findUnique({
+      where: { storeId },
+    });
+    const taxPct =
+      data.taxPercentageOverride ?? Number(settings?.taxPercentage ?? 0);
     const discount = data.discountAmount ?? 0;
     const taxable = Math.max(0, subtotal - discount);
     const taxAmount = Number(((taxable * taxPct) / 100).toFixed(2));
@@ -81,14 +99,24 @@ export class SalesService {
 
     if (data.paymentMethod === PaymentMethod.CASH) {
       if (!data.amountTendered || data.amountTendered < totalAmount) {
-        throw new BadRequestException('Amount tendered must be at least the total amount');
+        throw new BadRequestException(
+          'Amount tendered must be at least the total amount',
+        );
       }
     }
 
     if (data.paymentMethod === PaymentMethod.SPLIT) {
-      const sum = (data.paymentBreakdown ?? []).reduce((a, b) => a + b.amount, 0);
-      if (!data.paymentBreakdown?.length || Math.abs(sum - totalAmount) > 0.01) {
-        throw new BadRequestException('Split payments must sum to the total amount');
+      const sum = (data.paymentBreakdown ?? []).reduce(
+        (a, b) => a + b.amount,
+        0,
+      );
+      if (
+        !data.paymentBreakdown?.length ||
+        Math.abs(sum - totalAmount) > 0.01
+      ) {
+        throw new BadRequestException(
+          'Split payments must sum to the total amount',
+        );
       }
     }
 
@@ -96,7 +124,9 @@ export class SalesService {
       const p = productMap.get(i.productId)!;
       const onHand = p.inventory?.quantity ?? 0;
       if (onHand < i.quantity) {
-        throw new BadRequestException(`Insufficient stock for ${p.name} (have ${onHand}, need ${i.quantity})`);
+        throw new BadRequestException(
+          `Insufficient stock for ${p.name} (have ${onHand}, need ${i.quantity})`,
+        );
       }
     }
 
@@ -177,7 +207,10 @@ export class SalesService {
       findMany: (args) =>
         this.prisma.sale.findMany({
           where,
-          include: { items: true, user: { select: { id: true, name: true, role: true } } },
+          include: {
+            items: true,
+            user: { select: { id: true, name: true, role: true } },
+          },
           orderBy: { createdAt: 'desc' },
           ...args,
         }),
@@ -185,14 +218,20 @@ export class SalesService {
       query: q,
     });
 
-    return serviceResponse({ message: 'Sales retrieved', data: { data, pagination } });
+    return serviceResponse({
+      message: 'Sales retrieved',
+      data: { data, pagination },
+    });
   }
 
   async findOne(user: AuthUser, id: number) {
     const storeId = this.storeId(user);
     const sale = await this.prisma.sale.findFirst({
       where: { id, storeId },
-      include: { items: true, user: { select: { id: true, name: true, role: true } } },
+      include: {
+        items: true,
+        user: { select: { id: true, name: true, role: true } },
+      },
     });
     if (!sale) throw new NotFoundException('Sale not found');
     return serviceResponse({ message: 'Sale retrieved', data: sale });
@@ -211,12 +250,18 @@ export class SalesService {
 
     const refundItems = data.items?.length
       ? data.items
-      : sale.items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
+      : sale.items.map((i) => ({
+          productId: i.productId,
+          quantity: i.quantity,
+        }));
 
     const updated = await this.prisma.$transaction(async (tx) => {
       for (const r of refundItems) {
         const original = sale.items.find((i) => i.productId === r.productId);
-        if (!original) throw new BadRequestException(`Product ${r.productId} not on original sale`);
+        if (!original)
+          throw new BadRequestException(
+            `Product ${r.productId} not on original sale`,
+          );
         if (r.quantity > original.quantity) {
           throw new BadRequestException('Cannot refund more than was sold');
         }
@@ -247,7 +292,11 @@ export class SalesService {
 
       return tx.sale.update({
         where: { id: sale.id },
-        data: { status: fullRefund ? SaleStatus.REFUNDED : SaleStatus.PARTIALLY_REFUNDED },
+        data: {
+          status: fullRefund
+            ? SaleStatus.REFUNDED
+            : SaleStatus.PARTIALLY_REFUNDED,
+        },
         include: { items: true },
       });
     });

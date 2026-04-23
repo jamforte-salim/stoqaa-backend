@@ -61,8 +61,8 @@ enum SyncSource {
 
 model Store {
   id        Int      @id @default(autoincrement())
-  // Public, human-friendly id staff use to log in (e.g. "SQAA-0123").
-  publicId  String   @unique @default(cuid())
+  // Human-friendly organization id staff use to log in (e.g. "SQAA-0123").
+  organizationId  String   @unique
   name      String
   address   String?
   phone     String?

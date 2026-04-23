@@ -1,6 +1,8 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -26,8 +28,11 @@ export class AuthService {
   }
 
   async registerOwner(data: RegisterOwnerDto) {
-    const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
-    if (existing) throw new ConflictException('An account with that email already exists');
+    const existing = await this.prisma.user.findUnique({
+      where: { email: data.email },
+    });
+    if (existing)
+      throw new ConflictException('An account with that email already exists');
 
     const passwordHash = await bcrypt.hash(data.password, this.saltRounds);
     const user = await this.prisma.user.create({
@@ -40,23 +45,37 @@ export class AuthService {
       },
     });
 
-    return serviceResponse({ message: 'Registration successful', data: await this.issueTokens(user) });
+    return serviceResponse({
+      message: 'Registration successful',
+      data: await this.issueTokens(user),
+    });
   }
 
   async loginEmail(data: LoginDto) {
     if (!data.email) throw new UnauthorizedException('Email is required');
-    const user = await this.prisma.user.findUnique({ where: { email: data.email } });
-    if (!user || !user.active) throw new UnauthorizedException('Invalid credentials');
+    const user = await this.prisma.user.findUnique({
+      where: { email: data.email },
+    });
+    if (!user || !user.active)
+      throw new UnauthorizedException('Invalid credentials');
 
     const ok = await bcrypt.compare(data.password, user.passwordHash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
-    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    return serviceResponse({ message: 'Login successful', data: await this.issueTokens(user) });
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+    return serviceResponse({
+      message: 'Login successful',
+      data: await this.issueTokens(user),
+    });
   }
 
   async loginStaff(data: StaffLoginDto) {
-    const store = await this.prisma.store.findUnique({ where: { publicId: data.storeId } });
+    const store = await this.prisma.store.findUnique({
+      where: { organizationId: data.storeId },
+    });
     if (!store) throw new UnauthorizedException('Invalid store id');
 
     const user = await this.prisma.user.findFirst({
@@ -67,24 +86,38 @@ export class AuthService {
     const ok = await bcrypt.compare(data.password, user.passwordHash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
-    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    return serviceResponse({ message: 'Login successful', data: await this.issueTokens(user) });
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+    return serviceResponse({
+      message: 'Login successful',
+      data: await this.issueTokens(user),
+    });
   }
 
   async refresh(refreshToken: string) {
     const hash = this.hashToken(refreshToken);
-    const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hash } });
+    const row = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hash },
+    });
     if (!row || row.revokedAt || row.expiresAt < new Date()) {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    const user = await this.prisma.user.findUnique({ where: { id: row.userId } });
-    if (!user || !user.active) throw new UnauthorizedException('Invalid refresh token');
+    const user = await this.prisma.user.findUnique({
+      where: { id: row.userId },
+    });
+    if (!user || !user.active)
+      throw new UnauthorizedException('Invalid refresh token');
 
     await this.prisma.refreshToken.update({
       where: { id: row.id },
       data: { revokedAt: new Date() },
     });
-    return serviceResponse({ message: 'Token refreshed', data: await this.issueTokens(user) });
+    return serviceResponse({
+      message: 'Token refreshed',
+      data: await this.issueTokens(user),
+    });
   }
 
   async logout(refreshToken: string) {
@@ -96,14 +129,55 @@ export class AuthService {
   }
 
   async issueTokensForUser(userId: number) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
     return this.issueTokens(user);
   }
 
-  private async issueTokens(user: User) {
+  async issueTokensForStore(userId: number, storeId: number) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    return this.issueTokens(user, storeId);
+  }
+
+  async listMyStores(userId: number) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    if (user.role !== UserRole.OWNER)
+      throw new ForbiddenException('Only owners can list their stores');
+    const stores = await this.prisma.store.findMany({
+      where: { ownerId: userId },
+      select: { id: true, organizationId: true, name: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return serviceResponse({ message: 'Stores retrieved', data: stores });
+  }
+
+  async switchStore(userId: number, storeId: number) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    if (user.role !== UserRole.OWNER)
+      throw new ForbiddenException('Only owners can switch stores');
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+    });
+    if (!store || store.ownerId !== userId)
+      throw new NotFoundException('Store not found or not owned by you');
+    const tokens = await this.issueTokens(user, storeId);
+    return serviceResponse({
+      message: 'Store switched',
+      data: { store, ...tokens },
+    });
+  }
+
+  private async issueTokens(user: User, storeId?: number) {
     const payload: JwtPayload = {
       sub: user.id,
-      storeId: user.storeId,
+      storeId: storeId ?? user.storeId,
       role: user.role,
       username: user.username,
       email: user.email,
@@ -115,11 +189,17 @@ export class AuthService {
     });
 
     const refreshToken = crypto.randomBytes(48).toString('hex');
-    const days = this.parseExpiryDays(this.config.get('JWT_REFRESH_EXPIRES_IN') ?? '30d');
+    const days = this.parseExpiryDays(
+      this.config.get('JWT_REFRESH_EXPIRES_IN') ?? '30d',
+    );
     const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
 
     await this.prisma.refreshToken.create({
-      data: { userId: user.id, tokenHash: this.hashToken(refreshToken), expiresAt },
+      data: {
+        userId: user.id,
+        tokenHash: this.hashToken(refreshToken),
+        expiresAt,
+      },
     });
 
     return {
