@@ -1,36 +1,69 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MinLength,
+} from 'class-validator';
 
 export class RegisterOwnerDto {
-  @ApiProperty() @IsString() name: string;
-  @ApiProperty() @IsEmail() email: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() phone?: string;
-  @ApiProperty({ minLength: 8, description: 'Min 8 chars with uppercase, lowercase, and number' })
+  @ApiProperty({ example: 'Ada Okonkwo' })
+  @IsString()
+  name: string;
+
+  @ApiProperty({ example: 'owner@example.com' })
+  @IsEmail()
+  email: string;
+
+  @ApiPropertyOptional({ example: '08012345678' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiProperty({
+    minLength: 8,
+    description: 'Min 8 chars with uppercase, lowercase, and number',
+  })
   @IsString()
   @MinLength(8)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
-    message: 'Password must contain at least one uppercase letter, one lowercase letter, and one number',
+    message:
+      'Password must contain at least one uppercase letter, one lowercase letter, and one number',
   })
   password: string;
 }
 
+/** Admin and store owner only — email + password. */
 export class LoginDto {
-  @ApiPropertyOptional({ description: 'Owner/manager may log in by email' })
-  @IsOptional()
+  @ApiProperty({ example: 'owner@example.com' })
   @IsEmail()
-  email?: string;
+  email: string;
 
-  @ApiProperty() @IsString() password: string;
+  @ApiProperty({ example: 'Pass@123' })
+  @IsString()
+  password: string;
 }
 
+/** Staff (manager, cashier, inventory manager, accountant) — username + 6-digit unique PIN. */
 export class StaffLoginDto {
-  @ApiProperty({ description: 'Store public id (e.g. 0099889)' })
+  @ApiProperty({
+    description:
+      'Auto-generated username: first 3 letters of name + 3 of location + 4 digits',
+    example: 'johvi4821',
+  })
   @IsString()
-  storeId: string;
+  username: string;
 
-  @ApiProperty()
-  @IsString() username: string;
-  @ApiProperty() @IsString() password: string;
+  @ApiProperty({
+    description: 'Six unique digits (no repeated digit)',
+    example: '482917',
+  })
+  @IsString()
+  @Length(6, 6)
+  @Matches(/^\d{6}$/)
+  signInPin: string;
 }
 
 export class RefreshTokenDto {

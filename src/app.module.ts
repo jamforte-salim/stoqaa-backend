@@ -16,6 +16,10 @@ import { InventoryModule } from './inventory/inventory.module';
 import { SalesModule } from './sales/sales.module';
 import { ReportsModule } from './reports/reports.module';
 import { SettingsModule } from './settings/settings.module';
+import { BusinessesModule } from './businesses/businesses.module';
+import { AdminModule } from './admin/admin.module';
+import { ManagerModule } from './manager/manager.module';
+import { CashierModule } from './cashier/cashier.module';
 
 @Module({
   imports: [
@@ -32,6 +36,10 @@ import { SettingsModule } from './settings/settings.module';
     S3Module,
     PrismaModule,
     AuthModule,
+    BusinessesModule,
+    AdminModule,
+    ManagerModule,
+    CashierModule,
     UsersModule,
     StoresModule,
     ProductsModule,

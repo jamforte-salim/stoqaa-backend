@@ -12,7 +12,7 @@ import { SalesService } from './sales.service';
 export class SalesController {
   constructor(private readonly sales: SalesService) {}
 
-  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
+  @Roles(UserRole.STORE_OWNER, UserRole.MANAGER, UserRole.CASHIER)
   @Post()
   @ApiOperation({
     summary: 'Checkout: record a completed sale, deduct inventory, generate a receipt',
@@ -33,7 +33,7 @@ export class SalesController {
     return this.sales.findOne(user, id);
   }
 
-  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @Roles(UserRole.STORE_OWNER, UserRole.MANAGER)
   @Post(':id/refund')
   @ApiOperation({ summary: 'Full or partial refund; inventory restored automatically' })
   refund(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: RefundSaleDto) {

@@ -1,0 +1,85 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+import { Type } from 'class-transformer';
+import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+
+export enum ManagerReportPeriod {
+  TODAY = 'today',
+  WEEKLY = 'weekly',
+  MONTHLY = 'monthly',
+}
+
+export class ManagerReportQueryDto {
+  @ApiPropertyOptional({
+    enum: ManagerReportPeriod,
+    default: ManagerReportPeriod.TODAY,
+    description: 'Financial report and chart window',
+  })
+  @IsOptional()
+  @IsEnum(ManagerReportPeriod)
+  period?: ManagerReportPeriod = ManagerReportPeriod.TODAY;
+}
+
+export class ManagerStaffQueryDto {
+  @ApiPropertyOptional({ description: 'Search by name or username' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    enum: [UserRole.CASHIER, UserRole.INVENTORY_MANAGER, UserRole.ACCOUNTANT],
+  })
+  @IsOptional()
+  @IsEnum(UserRole)
+  role?: UserRole;
+
+  @ApiPropertyOptional({ description: 'Filter active / inactive staff' })
+  @IsOptional()
+  active?: string;
+}
+
+export class ManagerInventoryQueryDto {
+  @ApiPropertyOptional({ description: 'Search product name or barcode' })
+  @IsOptional()
+  @IsString()
+  q?: string;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 50;
+}
+
+export class ManagerTransactionsQueryDto {
+  @ApiPropertyOptional({ default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 10;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+}
+
+export class ManagerTopProductsQueryDto extends ManagerReportQueryDto {
+  @ApiPropertyOptional({ default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 10;
+}

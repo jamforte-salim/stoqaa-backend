@@ -7,7 +7,7 @@ import { ReportsService } from './reports.service';
 
 @ApiBearerAuth('access-token')
 @ApiTags('Reports')
-@Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.ACCOUNTANT)
+@Roles(UserRole.STORE_OWNER, UserRole.MANAGER, UserRole.ACCOUNTANT)
 @Controller('reports')
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}

@@ -1,0 +1,113 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+
+export class AuthUserSummaryDto {
+  @ApiProperty({ example: 1 })
+  id: number;
+
+  @ApiProperty({ example: 'Ada Okonkwo' })
+  name: string;
+
+  @ApiPropertyOptional({ example: 'owner@example.com' })
+  email?: string | null;
+
+  @ApiPropertyOptional({ example: '08012345678' })
+  phone?: string | null;
+
+  @ApiProperty({ enum: UserRole, example: UserRole.STORE_OWNER })
+  role: UserRole;
+
+  @ApiPropertyOptional({
+    description: 'Numeric store id when scoped to a location',
+    example: 3,
+  })
+  storeId?: number | null;
+
+  @ApiPropertyOptional({ example: 'johvi4821' })
+  username?: string | null;
+
+  @ApiProperty({ example: true })
+  isOnline: boolean;
+}
+
+export class AuthTokensDataDto {
+  @ApiProperty({
+    description: 'JWT access token (Bearer)',
+    example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+  })
+  accessToken: string;
+
+  @ApiProperty({
+    description: 'Opaque refresh token for POST /auth/refresh',
+    example: 'a1b2c3d4e5f6...',
+  })
+  refreshToken: string;
+
+  @ApiProperty({ type: AuthUserSummaryDto })
+  user: AuthUserSummaryDto;
+}
+
+export class AuthTokenResponseDto {
+  @ApiProperty({ example: 'Login successful' })
+  message: string;
+
+  @ApiProperty({ type: AuthTokensDataDto })
+  data: AuthTokensDataDto;
+}
+
+export class OwnerLocationDto {
+  @ApiProperty({ example: 3 })
+  id: number;
+
+  @ApiProperty({ example: 'BLELAG4821' })
+  organizationId: string;
+
+  @ApiProperty({ example: 'Lagos — Victoria Island' })
+  name: string;
+
+  @ApiProperty({ example: 'VI' })
+  location: string | null;
+
+  @ApiProperty({
+    type: 'object',
+    properties: {
+      id: { type: 'number', example: 1 },
+      name: { type: 'string', example: 'Blessing Retail Group' },
+    },
+  })
+  business: { id: number; name: string };
+}
+
+export class OwnerLocationsResponseDto {
+  @ApiProperty({ example: 'Locations retrieved' })
+  message: string;
+
+  @ApiProperty({ type: [OwnerLocationDto] })
+  data: OwnerLocationDto[];
+}
+
+export class SwitchLocationDataDto extends AuthTokensDataDto {
+  @ApiProperty({
+    type: 'object',
+    properties: {
+      id: { type: 'number' },
+      organizationId: { type: 'string' },
+      name: { type: 'string' },
+      location: { type: 'string' },
+    },
+  })
+  store: {
+    id: number;
+    organizationId: string;
+    name: string;
+    location: string | null;
+  };
+}
+
+export class SwitchLocationResponseDto {
+  @ApiProperty({ example: 'Location switched' })
+  message: string;
+
+  @ApiProperty({ type: SwitchLocationDataDto })
+  data: SwitchLocationDataDto;
+}

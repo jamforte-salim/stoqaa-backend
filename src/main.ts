@@ -9,6 +9,7 @@ import {
   SwaggerModule,
 } from "@nestjs/swagger";
 import helmet from "helmet";
+import { swaggerBasicAuth } from "./middleware/swagger-auth.middleware";
 
 // import { EncryptionInterceptor } from "middleware/encrypt.middleware";
 // import { DecryptInterceptor } from "middleware/decrypt.middleware";
@@ -68,22 +69,36 @@ async function bootstrap() {
   };
   const document = SwaggerModule.createDocument(app, configSwag, options);
 
-  // const document = SwaggerModule.createDocument(app, configSwag);
-  SwaggerModule.setup("docs", app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-      filter: true,
-      showRequestDuration: true,
-      displayRequestDuration: true,
-      displayResponseTime: true,
-      displayResponseStatusCode: true,
-      displayResponseStatus: true,
-    },
-  });
+  const swaggerUser = config.get<string>("SWAGGER_USER");
+  const swaggerPassword = config.get<string>("SWAGGER_PASSWORD");
+
+  if (swaggerUser && swaggerPassword) {
+    const protect = swaggerBasicAuth(swaggerUser, swaggerPassword);
+    app.use("/docs", protect);
+    app.use("/docs-json", protect);
+    SwaggerModule.setup("docs", app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
+        filter: true,
+        showRequestDuration: true,
+        displayRequestDuration: true,
+        displayResponseTime: true,
+        displayResponseStatusCode: true,
+        displayResponseStatus: true,
+      },
+    });
+    Logger.log("Swagger protected with HTTP Basic Auth at /docs");
+  } else {
+    Logger.warn(
+      "Swagger disabled: set SWAGGER_USER and SWAGGER_PASSWORD in .env to enable /docs",
+    );
+  }
 
   await app.listen(port, () => {
     Logger.log("Listening at http://localhost:" + port + "/" + globalPrefix);
-    Logger.log("Documentation at http://localhost:" + port + "/docs");
+    if (swaggerUser && swaggerPassword) {
+      Logger.log("Documentation at http://localhost:" + port + "/docs");
+    }
     Logger.log(`Running in ${config.get("environment")} mode`);
   });
 }

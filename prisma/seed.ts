@@ -1,71 +1,123 @@
 /**
- * Dev seed. Creates a demo store + owner + manager + cashier plus a couple
- * of products so you can hit the API immediately.
+ * Dev seed. Demo admin, store owner, business, location, manager, cashier, products.
  *
- * Run:  pnpm prisma:seed   (or  npm run prisma:seed)
+ * Run: npm run prisma:seed
  */
 import { PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
+const STAFF_PIN = '482917';
 
 async function main() {
   const passwordHash = await bcrypt.hash('Pass@123', 10);
+  const pinHash = await bcrypt.hash(STAFF_PIN, 10);
 
-  const owner = await prisma.user.upsert({
-    where: { email: 'owner@stoqaa.dev' },
+  const admin = await prisma.user.upsert({
+    where: { email: 'admin@stoqaa.dev' },
     update: {},
     create: {
-      name: 'Demo Owner',
-      email: 'owner@stoqaa.dev',
-      phone: '08000000001',
-      role: UserRole.OWNER,
+      name: 'Platform Admin',
+      email: 'admin@stoqaa.dev',
+      role: UserRole.ADMIN,
       passwordHash,
     },
   });
 
-  const store = await prisma.store.upsert({
-    where: { organizationId: 'DEMO001' },
-    update: {},
+  const owner = await prisma.user.upsert({
+    where: { email: 'owner@stoqaa.dev' },
+    update: { role: UserRole.STORE_OWNER },
     create: {
-      organizationId: 'DEMO001',
-      name: 'Blessing Supermarket',
+      name: 'Demo Store Owner',
+      email: 'owner@stoqaa.dev',
+      phone: '08000000001',
+      role: UserRole.STORE_OWNER,
+      passwordHash,
+    },
+  });
+
+  let business = await prisma.business.findFirst({
+    where: { ownerId: owner.id },
+  });
+  if (!business) {
+    business = await prisma.business.create({
+      data: {
+        name: 'Blessing Retail Group',
+        address: 'Lekki Phase 1',
+        phone: '08000000000',
+        email: 'blessing@stoqaa.dev',
+        currency: 'NGN',
+        ownerId: owner.id,
+      },
+    });
+  }
+
+  const store = await prisma.store.upsert({
+    where: { organizationId: 'BLEDEM4821' },
+    update: { businessId: business.id, location: 'VI' },
+    create: {
+      organizationId: 'BLEDEM4821',
+      businessId: business.id,
+      location: 'VI',
+      name: 'Blessing Supermarket — Wuse',
       address: 'Wuse 2, Abuja',
       phone: '08000000000',
       email: 'blessing@stoqaa.dev',
       currency: 'NGN',
       ownerId: owner.id,
-      settings: { create: { taxPercentage: 7.5, receiptFooter: 'Thank you for shopping with us!' } },
+      settings: {
+        create: {
+          taxPercentage: 7.5,
+          receiptFooter: 'Thank you for shopping with us!',
+          bankName: 'VFD Bank',
+          bankAccountNumber: '0123456789',
+          bankAccountName: 'Stoqaa - Blessing Supermarket',
+        },
+      },
     },
   });
 
   await prisma.user.update({
     where: { id: owner.id },
-    data: { storeId: store.id, username: 'owner' },
+    data: { storeId: store.id, username: 'ownbledem' },
   });
 
+  const managerUsername = 'demvi4821';
   const manager = await prisma.user.upsert({
-    where: { email: 'manager@stoqaa.dev' },
-    update: {},
+    where: { username: managerUsername },
+    update: {
+      role: UserRole.MANAGER,
+      signInPinHash: pinHash,
+      passwordHash: pinHash,
+      storeId: store.id,
+    },
     create: {
       name: 'Demo Manager',
       email: 'manager@stoqaa.dev',
-      username: 'manager',
+      username: managerUsername,
       role: UserRole.MANAGER,
-      passwordHash,
+      signInPinHash: pinHash,
+      passwordHash: pinHash,
       storeId: store.id,
     },
   });
 
   const cashier = await prisma.user.upsert({
     where: { email: 'cashier@stoqaa.dev' },
-    update: {},
+    update: {
+      role: UserRole.CASHIER,
+      username: 'casvi5913',
+      signInPinHash: pinHash,
+      passwordHash: pinHash,
+      storeId: store.id,
+    },
     create: {
       name: 'Demo Cashier',
       email: 'cashier@stoqaa.dev',
-      username: 'cashier',
+      username: 'casvi5913',
       role: UserRole.CASHIER,
-      passwordHash,
+      signInPinHash: pinHash,
+      passwordHash: pinHash,
       storeId: store.id,
     },
   });
@@ -96,10 +148,11 @@ async function main() {
   }
 
   console.log('Seed complete.');
-  console.log('  Organization ID:', store.organizationId);
-  console.log('  Owner login   :', owner.email, ' / Pass@123');
-  console.log('  Manager login :', manager.email, ' / Pass@123');
-  console.log('  Cashier login :', store.organizationId, '/', cashier.username, '/ Pass@123');
+  console.log('  Admin login       :', admin.email, '/ Pass@123');
+  console.log('  Store owner login :', owner.email, '/ Pass@123');
+  console.log('  Organization ID   :', store.organizationId);
+  console.log('  Manager login     :', store.organizationId, '/', manager.username, '/ PIN', STAFF_PIN);
+  console.log('  Cashier login     :', store.organizationId, '/', cashier.username, '/ PIN', STAFF_PIN);
 }
 
 main()

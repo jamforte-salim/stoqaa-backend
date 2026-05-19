@@ -15,10 +15,11 @@ datasource db {
 // ---------- Enums ----------
 
 enum UserRole {
-  OWNER
+  ADMIN
+  STORE_OWNER
   MANAGER
   CASHIER
-  INVENTORY_OFFICER
+  INVENTORY_MANAGER
   ACCOUNTANT
 }
 
@@ -57,21 +58,45 @@ enum SyncSource {
   OFFLINE_SYNC
 }
 
-// ---------- Stores (tenant root) ----------
+// ---------- Business (retail brand / company owned by store owner) ----------
 
-model Store {
+model Business {
   id        Int      @id @default(autoincrement())
-  // Human-friendly organization id staff use to log in (e.g. "SQAA-0123").
-  organizationId  String   @unique
   name      String
   address   String?
   phone     String?
   email     String?
   currency  String   @default("NGN")
-  ownerId   Int?
+  ownerId   Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  owner  User    @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  stores Store[]
+
+  @@index([ownerId])
+  @@map("businesses")
+}
+
+// ---------- Stores (physical location / branch — tenant root for POS data) ----------
+
+model Store {
+  id               Int      @id @default(autoincrement())
+  businessId       Int
+  // Human-friendly organization id staff use to log in (e.g. "SQAA-0123").
+  organizationId   String   @unique
+  name             String
+  // Short location label used in organizationId / username generation (e.g. "VI", "Lekki").
+  location         String?
+  address          String?
+  phone            String?
+  email            String?
+  currency         String   @default("NGN")
+  ownerId          Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  business    Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
   owner       User?                 @relation("StoreOwner", fields: [ownerId], references: [id])
   users       User[]                @relation("StoreMembers")
   products    Product[]
@@ -80,6 +105,7 @@ model Store {
   adjustments InventoryAdjustment[]
   settings    Settings?
 
+  @@index([businessId])
   @@index([ownerId])
   @@map("stores")
 }
@@ -91,24 +117,27 @@ model User {
   name         String
   email        String?   @unique
   phone        String?   @unique
-  username     String? // used by staff to log in inside a store (with storePublicId)
-  passwordHash String
-  role         UserRole
-  active       Boolean   @default(true)
-  storeId      Int?
-  // Optional pin used by inventory officers for stock updates.
-  stockPinHash String?
-  lastLoginAt  DateTime?
+  username       String?   @unique
+  passwordHash   String
+  // Staff sign-in: 6 unique digits (hashed). Also used as password hash for managers per spec.
+  signInPinHash  String?
+  role           UserRole
+  active         Boolean   @default(true)
+  isOnline       Boolean   @default(false)
+  storeId        Int?
+  // Optional pin used by inventory managers for stock adjustments.
+  stockPinHash   String?
+  lastLoginAt    DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   store         Store?                @relation("StoreMembers", fields: [storeId], references: [id])
   ownedStores   Store[]               @relation("StoreOwner")
+  businesses    Business[]            @relation("BusinessOwner")
   sales         Sale[]
   adjustments   InventoryAdjustment[]
   refreshTokens RefreshToken[]
 
-  @@unique([storeId, username])
   @@index([storeId])
   @@index([role])
   @@map("users")
@@ -258,6 +287,10 @@ model Settings {
   currency      String   @default("NGN")
   barcodeFormat String?  @default("EAN13")
   lowStockAlert Int      @default(5)
+  // Bank transfer details shown to cashiers at checkout.
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountName   String?
   updatedAt     DateTime @updatedAt
 
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)

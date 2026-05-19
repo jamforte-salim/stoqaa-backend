@@ -1,40 +1,75 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { UserRole, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
-import { PrismaService, serviceResponse, paginate } from '@app/service';
+import {
+  generateStaffUsername,
+  isValidUniqueSixDigitPin,
+  PrismaService,
+  serviceResponse,
+  paginate,
+  StaffPolicy,
+} from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { PaginationDto, CreateStaffDto, UpdateStaffDto } from '@app/dto';
-
-const CAN_CREATE: Record<UserRole, UserRole[]> = {
-  OWNER: [UserRole.MANAGER, UserRole.CASHIER, UserRole.INVENTORY_OFFICER, UserRole.ACCOUNTANT],
-  MANAGER: [UserRole.CASHIER, UserRole.INVENTORY_OFFICER, UserRole.ACCOUNTANT],
-  CASHIER: [],
-  INVENTORY_OFFICER: [],
-  ACCOUNTANT: [],
-};
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async createStaff(actor: AuthUser, data: CreateStaffDto) {
-    if (!actor.storeId) throw new ForbiddenException('No store context');
-    const allowed = CAN_CREATE[actor.role as UserRole] ?? [];
-    if (!allowed.includes(data.role)) {
-      throw new ForbiddenException(`Your role cannot create a ${data.role} account`);
+    if (!actor.storeId) throw new ForbiddenException('No location context');
+
+    StaffPolicy.assertCanCreate(actor.role as UserRole, data.role);
+    await StaffPolicy.assertSingleManagerPerLocation(
+      this.prisma,
+      actor.storeId,
+      data.role,
+    );
+
+    const store = await this.prisma.store.findUnique({
+      where: { id: actor.storeId },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const loc = store.location || store.name;
+    let username = data.username;
+    if (!username) {
+      let attempts = 0;
+      do {
+        username = generateStaffUsername(data.name, loc);
+        attempts++;
+      } while (
+        (await this.prisma.user.findUnique({ where: { username } })) &&
+        attempts < 30
+      );
     }
 
-    const passwordHash = await bcrypt.hash(data.password, 10);
+    const existingUsername = await this.prisma.user.findUnique({
+      where: { username },
+    });
+    if (existingUsername) {
+      throw new ConflictException('Username already taken');
+    }
+
     const stockPinHash = data.stockPin ? await bcrypt.hash(data.stockPin, 10) : null;
+    const { signInPinHash, passwordHash } = await this.hashSignIn(
+      data.signInPin,
+    );
 
     const user = await this.prisma.user.create({
       data: {
         name: data.name,
-        username: data.username,
+        username,
         email: data.email,
         phone: data.phone,
         role: data.role,
+        signInPinHash,
         passwordHash,
         stockPinHash,
         storeId: actor.storeId,
@@ -45,10 +80,11 @@ export class UsersService {
   }
 
   async list(actor: AuthUser, q: PaginationDto) {
-    if (!actor.storeId) throw new ForbiddenException('No store context');
+    if (!actor.storeId) throw new ForbiddenException('No location context');
 
     const where: Prisma.UserWhereInput = {
       storeId: actor.storeId,
+      role: { notIn: [UserRole.STORE_OWNER, UserRole.ADMIN] },
       ...(q.search
         ? {
             OR: [
@@ -83,13 +119,28 @@ export class UsersService {
     const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
     if (!target) throw new NotFoundException('Staff not found');
 
-    if (target.role === UserRole.MANAGER && actor.role !== UserRole.OWNER) {
-      throw new ForbiddenException('Only the owner can edit a manager');
+    if (target.role === UserRole.MANAGER && actor.role !== UserRole.STORE_OWNER) {
+      throw new ForbiddenException('Only the store owner can edit a general manager');
+    }
+
+    if (data.role === UserRole.MANAGER && data.role !== target.role) {
+      await StaffPolicy.assertSingleManagerPerLocation(
+        this.prisma,
+        actor.storeId,
+        UserRole.MANAGER,
+        id,
+      );
     }
 
     const payload: Prisma.UserUpdateInput = { ...data };
+    if (data.signInPin) {
+      const hashed = await this.hashSignIn(data.signInPin);
+      payload.signInPinHash = hashed.signInPinHash;
+      payload.passwordHash = hashed.passwordHash;
+    }
     if (data.password) payload.passwordHash = await bcrypt.hash(data.password, 10);
     if ('password' in payload) delete (payload as any).password;
+    if ('signInPin' in payload) delete (payload as any).signInPin;
     if (data.stockPin) payload.stockPinHash = await bcrypt.hash(data.stockPin, 10);
     if ('stockPin' in payload) delete (payload as any).stockPin;
 
@@ -104,7 +155,9 @@ export class UsersService {
   async remove(actor: AuthUser, id: number) {
     const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
     if (!target) throw new NotFoundException('Staff not found');
-    if (target.role === UserRole.OWNER) throw new ForbiddenException('Cannot delete an owner');
+    if (target.role === UserRole.STORE_OWNER) {
+      throw new ForbiddenException('Cannot deactivate a store owner');
+    }
 
     await this.prisma.user.update({ where: { id }, data: { active: false } });
     return serviceResponse({ message: 'Staff deactivated' });
@@ -114,6 +167,23 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user?.stockPinHash) return false;
     return bcrypt.compare(pin, user.stockPinHash);
+  }
+
+  async verifySignInPin(userId: number, pin: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.signInPinHash) return false;
+    return bcrypt.compare(pin, user.signInPinHash);
+  }
+
+  private async hashSignIn(pin: string) {
+    if (!isValidUniqueSixDigitPin(pin)) {
+      throw new ForbiddenException(
+        'Sign-in PIN must be 6 unique digits',
+      );
+    }
+    const signInPinHash = await bcrypt.hash(pin, 10);
+    const passwordHash = await bcrypt.hash(pin, 10);
+    return { signInPinHash, passwordHash };
   }
 
   private publicSelect() {

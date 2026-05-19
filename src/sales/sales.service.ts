@@ -11,6 +11,7 @@ import {
   Prisma,
   SaleStatus,
   SyncSource,
+  UserRole,
 } from '@prisma/client';
 
 import {
@@ -20,7 +21,13 @@ import {
   paginate,
 } from '@app/service';
 import { AuthUser } from '@app/decorator';
-import { CreateSaleDto, RefundSaleDto, SalesQueryDto } from '@app/dto';
+import {
+  CashierCheckoutDto,
+  CashierCheckoutPreviewDto,
+  CreateSaleDto,
+  RefundSaleDto,
+  SalesQueryDto,
+} from '@app/dto';
 import { UsersService } from '../users/users.service';
 
 @Injectable()
@@ -36,13 +43,64 @@ export class SalesService {
   }
 
   async create(user: AuthUser, data: CreateSaleDto) {
-    const storeId = this.storeId(user);
-
+    if (user.role === UserRole.CASHIER) {
+      throw new ForbiddenException(
+        'Cashiers must use POST /cashier/checkout',
+      );
+    }
     const pinOk = await this.usersService.verifyStockPin(
       user.id,
       data.cashierPin,
     );
-    if (!pinOk) throw new ForbiddenException('Invalid cashier PIN');
+    if (!pinOk) throw new ForbiddenException('Invalid PIN');
+
+    return this.executeSale(user, data);
+  }
+
+  async checkoutForCashier(user: AuthUser, data: CashierCheckoutDto) {
+    if (user.role !== UserRole.CASHIER) {
+      throw new ForbiddenException('Only cashiers can use this checkout');
+    }
+    if (data.signInPin) {
+      const pinOk = await this.usersService.verifySignInPin(
+        user.id,
+        data.signInPin,
+      );
+      if (!pinOk) throw new ForbiddenException('Invalid sign-in PIN');
+    }
+    return this.executeSale(user, data);
+  }
+
+  async previewCheckout(user: AuthUser, data: CashierCheckoutPreviewDto) {
+    const storeId = this.storeId(user);
+    const { lines, subtotal } = await this.buildSaleLines(storeId, data.items);
+
+    const settings = await this.prisma.settings.findUnique({
+      where: { storeId },
+    });
+    const taxPct =
+      data.taxPercentageOverride ?? Number(settings?.taxPercentage ?? 0);
+    const discount = data.discountAmount ?? 0;
+    const taxable = Math.max(0, subtotal - discount);
+    const taxAmount = Number(((taxable * taxPct) / 100).toFixed(2));
+    const totalAmount = Number((taxable + taxAmount).toFixed(2));
+
+    return {
+      items: lines,
+      subtotal,
+      discountAmount: discount,
+      taxAmount,
+      taxPercentage: taxPct,
+      totalAmount,
+      currency: settings?.currency ?? 'NGN',
+    };
+  }
+
+  private async executeSale(
+    user: AuthUser,
+    data: CreateSaleDto | CashierCheckoutDto,
+  ) {
+    const storeId = this.storeId(user);
 
     if (data.clientId) {
       const existing = await this.prisma.sale.findUnique({
@@ -59,33 +117,10 @@ export class SalesService {
     if (data.items.length === 0)
       throw new BadRequestException('Sale must have at least one item');
 
-    const productIds = data.items.map((i) => i.productId);
-    const products = await this.prisma.product.findMany({
-      where: { id: { in: productIds }, storeId },
-      include: { inventory: true },
-    });
-    if (products.length !== productIds.length) {
-      throw new NotFoundException(
-        'One or more products not found in this store',
-      );
-    }
-    const productMap = new Map(products.map((p) => [p.id, p]));
-
-    let subtotal = 0;
-    const itemRows = data.items.map((i) => {
-      const p = productMap.get(i.productId)!;
-      const unitPrice = Number(p.sellingPrice);
-      const totalPrice = unitPrice * i.quantity;
-      subtotal += totalPrice;
-      return {
-        productId: p.id,
-        productName: p.name,
-        barcode: p.barcode,
-        quantity: i.quantity,
-        unitPrice,
-        totalPrice,
-      };
-    });
+    const { itemRows, subtotal, productMap } = await this.buildSaleRows(
+      storeId,
+      data.items,
+    );
 
     const settings = await this.prisma.settings.findUnique({
       where: { storeId },
@@ -183,7 +218,65 @@ export class SalesService {
         include: { items: true },
       });
     });
-    return serviceResponse({ message: 'Sale created', data: sale });
+    return serviceResponse({ message: 'Sale completed', data: sale });
+  }
+
+  private async buildSaleLines(
+    storeId: number,
+    items: { productId: number; quantity: number }[],
+  ) {
+    const productIds = items.map((i) => i.productId);
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: productIds }, storeId, active: true },
+      include: { inventory: true },
+    });
+    if (products.length !== productIds.length) {
+      throw new NotFoundException(
+        'One or more products not found in this store',
+      );
+    }
+    const productMap = new Map(products.map((p) => [p.id, p]));
+
+    let subtotal = 0;
+    const lines = items.map((i) => {
+      const p = productMap.get(i.productId)!;
+      const unitPrice = Number(p.sellingPrice);
+      const lineTotal = unitPrice * i.quantity;
+      subtotal += lineTotal;
+      const unitsInStock = p.inventory?.quantity ?? 0;
+      return {
+        productId: p.id,
+        name: p.name,
+        quantity: i.quantity,
+        unitPrice,
+        lineTotal,
+        unitsInStock,
+        productName: p.name,
+        barcode: p.barcode,
+        totalPrice: lineTotal,
+      };
+    });
+
+    return { lines, subtotal, productMap, itemRows: lines };
+  }
+
+  private async buildSaleRows(
+    storeId: number,
+    items: { productId: number; quantity: number }[],
+  ) {
+    const { lines, subtotal, productMap } = await this.buildSaleLines(
+      storeId,
+      items,
+    );
+    const itemRows = lines.map((l) => ({
+      productId: l.productId,
+      productName: l.productName,
+      barcode: l.barcode,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      totalPrice: l.totalPrice,
+    }));
+    return { itemRows, subtotal, productMap };
   }
 
   async list(user: AuthUser, q: SalesQueryDto) {

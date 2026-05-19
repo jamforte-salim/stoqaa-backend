@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
   IsEmail,
+  IsInt,
   IsOptional,
   IsString,
   Length,
@@ -11,16 +12,30 @@ import { Type } from 'class-transformer';
 import { CreateStaffDto } from './user.dto';
 
 export class CreateStoreDto {
-  @ApiProperty({
-    example: 'SQAA-0123',
-    description: 'Pre-generated organization ID from GET /stores/generate-id',
-  })
-  @IsString()
-  organizationId: string;
+  @ApiProperty({ description: 'Business this location belongs to' })
+  @Type(() => Number)
+  @IsInt()
+  businessId: number;
 
-  @ApiProperty()
+  @ApiPropertyOptional({
+    example: 'BLELAG4821',
+    description:
+      'Omit to auto-generate from business name + location (BBB+LLL+####)',
+  })
+  @IsOptional()
+  @IsString()
+  organizationId?: string;
+
+  @ApiProperty({ example: 'Lagos — Victoria Island' })
   @IsString()
   name: string;
+
+  @ApiProperty({
+    example: 'VI',
+    description: 'Short location label for store id / username generation',
+  })
+  @IsString()
+  location: string;
 
   @ApiPropertyOptional()
   @IsOptional()

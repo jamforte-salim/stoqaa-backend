@@ -1,0 +1,362 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseEnumPipe,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import { InventoryAdjustmentType, UserRole } from '@prisma/client';
+
+import { CurrentUser, AuthUser, Roles } from '@app/decorator';
+import {
+  AdjustStockDto,
+  CreateProductDto,
+  CreateStaffDto,
+  ManagerInventoryQueryDto,
+  ManagerReportPeriod,
+  ManagerReportQueryDto,
+  ManagerStaffQueryDto,
+  ManagerTopProductsQueryDto,
+  ManagerTransactionsQueryDto,
+  UpdateProductDto,
+  UpdateStaffDto,
+  ManagerDashboardResponseDto,
+  FinancialOverviewResponseDto,
+  ManagerStaffListResponseDto,
+  ManagerStaffDetailResponseDto,
+  AssignableStaffRolesResponseDto,
+  StaffCreatedResponseDto,
+  InventorySummaryResponseDto,
+  InventoryProductsResponseDto,
+  InventoryProductDetailResponseDto,
+  StockAdjustPreviewResponseDto,
+  TopProductsListResponseDto,
+  TransactionsListResponseDto,
+  TransactionReceiptResponseDto,
+  ClockStatusResponseDto,
+} from '@app/dto';
+import { ManagerService } from './manager.service';
+
+@ApiBearerAuth('access-token')
+@ApiTags('Manager')
+@Roles(UserRole.MANAGER)
+@Controller('manager')
+export class ManagerController {
+  constructor(private readonly manager: ManagerService) {}
+
+  // ─── Dashboard (Onboarding home) ─────────────────────────────────────────
+
+  @Get('dashboard')
+  @ApiOperation({
+    summary: 'Manager home dashboard',
+    description:
+      'Store header, online status, today KPIs (sales, orders, products, staff), weekly sales chart, top products, and recent transactions.',
+  })
+  @ApiOkResponse({ type: ManagerDashboardResponseDto })
+  dashboard(@CurrentUser() user: AuthUser) {
+    return this.manager.getDashboard(user);
+  }
+
+  @Post('clock-in')
+  @ApiOperation({ summary: 'Clock in — set manager online' })
+  @ApiOkResponse({ type: ClockStatusResponseDto })
+  clockIn(@CurrentUser() user: AuthUser) {
+    return this.manager.clockIn(user);
+  }
+
+  @Post('clock-out')
+  @ApiOperation({ summary: 'Clock out — set manager offline' })
+  @ApiOkResponse({ type: ClockStatusResponseDto })
+  clockOut(@CurrentUser() user: AuthUser) {
+    return this.manager.clockOut(user);
+  }
+
+  // ─── Reports ───────────────────────────────────────────────────────────────
+
+  @Get('reports/overview')
+  @ApiOperation({
+    summary: 'Financial reports overview',
+    description:
+      'Revenue, transactions, items sold, average order value (with % change), sales trend chart, top products, payment method breakdown, and recent transactions. Filter: today | weekly | monthly.',
+  })
+  @ApiOkResponse({ type: FinancialOverviewResponseDto })
+  reportsOverview(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ManagerReportQueryDto,
+  ) {
+    return this.manager.getFinancialOverview(user, query);
+  }
+
+  @Get('reports/chart')
+  @ApiOperation({ summary: 'Sales trend chart only' })
+  @ApiQuery({ name: 'period', enum: ManagerReportPeriod, required: false })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        message: 'Sales chart',
+        data: {
+          period: 'weekly',
+          points: [
+            { label: 'MON', value: 1254000 },
+            { label: 'TUE', value: 980000 },
+          ],
+        },
+      },
+    },
+  })
+  chart(
+    @CurrentUser() user: AuthUser,
+    @Query('period', new ParseEnumPipe(ManagerReportPeriod, { optional: true }))
+    period?: ManagerReportPeriod,
+  ) {
+    return this.manager.salesChart(
+      user,
+      period ?? ManagerReportPeriod.WEEKLY,
+    );
+  }
+
+  @Get('reports/top-products')
+  @ApiOperation({
+    summary: 'Top performing products',
+    description: 'Used on dashboard preview and “See all” top products screen.',
+  })
+  @ApiOkResponse({ type: TopProductsListResponseDto })
+  topProducts(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ManagerTopProductsQueryDto,
+  ) {
+    return this.manager.topProducts(user, query);
+  }
+
+  @Get('reports/daily')
+  @ApiOperation({ summary: 'Daily sales summary (legacy)' })
+  dailyReport(
+    @CurrentUser() user: AuthUser,
+    @Query('date') date?: string,
+  ) {
+    return this.manager.dailyReport(user, date);
+  }
+
+  // ─── Transactions ──────────────────────────────────────────────────────────
+
+  @Get('transactions')
+  @ApiOperation({
+    summary: 'Recent transactions list',
+    description:
+      'Receipt number, total, item count, cashier name, and time. Matches “Transactions” section on reports.',
+  })
+  @ApiOkResponse({ type: TransactionsListResponseDto })
+  transactions(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ManagerTransactionsQueryDto,
+  ) {
+    return this.manager.listTransactions(user, query);
+  }
+
+  @Get('transactions/:id')
+  @ApiOperation({
+    summary: 'Transaction receipt detail',
+    description: 'Line items, subtotal, tax, discount, and payment method.',
+  })
+  @ApiOkResponse({ type: TransactionReceiptResponseDto })
+  transactionDetail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.manager.getTransaction(user, id);
+  }
+
+  // ─── Staff ─────────────────────────────────────────────────────────────────
+
+  @Get('staff/roles')
+  @ApiOperation({
+    summary: 'Roles a manager can assign',
+    description: 'Cashier, inventory manager, or accountant.',
+  })
+  @ApiOkResponse({ type: AssignableStaffRolesResponseDto })
+  staffRoles() {
+    return this.manager.getAssignableStaffRoles();
+  }
+
+  @Get('staff/counts')
+  @ApiOperation({ summary: 'Staff overview counts (total, active, inactive)' })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        message: 'Staff counts',
+        data: {
+          total: 12,
+          active: 10,
+          inactive: 2,
+          cashiers: 6,
+          inventoryManagers: 2,
+          accountants: 2,
+        },
+      },
+    },
+  })
+  staffCounts(@CurrentUser() user: AuthUser) {
+    return this.manager.staffCounts(user);
+  }
+
+  @Get('staff')
+  @ApiOperation({
+    summary: 'Staff list with overview counts',
+    description:
+      'Search by name/username, filter by role or active status. Includes today sales total per cashier.',
+  })
+  @ApiOkResponse({ type: ManagerStaffListResponseDto })
+  staff(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ManagerStaffQueryDto,
+  ) {
+    return this.manager.listStaffWithSales(user, query);
+  }
+
+  @Get('staff/:id')
+  @ApiOperation({ summary: 'Staff member profile' })
+  @ApiOkResponse({ type: ManagerStaffDetailResponseDto })
+  staffDetail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.manager.getStaff(user, id);
+  }
+
+  @Post('staff')
+  @ApiOperation({
+    summary: 'Add staff member',
+    description:
+      'Create cashier, inventory manager, or accountant. Username auto-generated if omitted.',
+  })
+  @ApiCreatedResponse({ type: StaffCreatedResponseDto })
+  createStaff(@CurrentUser() user: AuthUser, @Body() dto: CreateStaffDto) {
+    return this.manager.createStaff(user, dto);
+  }
+
+  @Patch('staff/:id')
+  @ApiOperation({ summary: 'Update staff member (name, contact, PIN, active)' })
+  @ApiOkResponse({ type: ManagerStaffDetailResponseDto })
+  updateStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateStaffDto,
+  ) {
+    return this.manager.updateStaff(user, id, dto);
+  }
+
+  // ─── Inventory ─────────────────────────────────────────────────────────────
+
+  @Get('inventory/summary')
+  @ApiOperation({
+    summary: 'Inventory KPI cards',
+    description: 'Total products, in stock, low stock, and out of stock counts.',
+  })
+  @ApiOkResponse({ type: InventorySummaryResponseDto })
+  inventorySummary(@CurrentUser() user: AuthUser) {
+    return this.manager.inventorySummary(user);
+  }
+
+  @Get('inventory/products')
+  @ApiOperation({
+    summary: 'Product list for inventory screen',
+    description: 'Optional search by name or barcode. Returns stock status per row.',
+  })
+  @ApiOkResponse({ type: InventoryProductsResponseDto })
+  inventoryProducts(
+    @CurrentUser() user: AuthUser,
+    @Query() query: ManagerInventoryQueryDto,
+  ) {
+    return this.manager.listInventoryProducts(user, query);
+  }
+
+  @Get('inventory/products/:id')
+  @ApiOperation({ summary: 'Product detail for edit screen' })
+  @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+  getProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.manager.getProduct(user, id);
+  }
+
+  @Post('inventory/products')
+  @UseInterceptors(FilesInterceptor('productImage', 1))
+  @ApiOperation({
+    summary: 'Add product',
+    description: 'Name, barcode, cost/selling price, initial quantity, optional photo.',
+  })
+  @ApiCreatedResponse({ type: InventoryProductDetailResponseDto })
+  addProduct(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateProductDto,
+    @UploadedFiles() images: Express.Multer.File[],
+  ) {
+    return this.manager.addProduct(user, dto, images?.[0]);
+  }
+
+  @Patch('inventory/products/:id')
+  @UseInterceptors(FilesInterceptor('productImage', 1))
+  @ApiOperation({ summary: 'Edit product (name, barcode, prices, photo)' })
+  @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+  updateProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateProductDto,
+    @UploadedFiles() images: Express.Multer.File[],
+  ) {
+    return this.manager.updateProduct(user, id, dto, images?.[0]);
+  }
+
+  @Get('inventory/products/:id/adjust-preview')
+  @ApiOperation({
+    summary: 'Preview stock adjustment',
+    description: 'Shows current stock and computed new stock before confirming.',
+  })
+  @ApiOkResponse({ type: StockAdjustPreviewResponseDto })
+  @ApiQuery({ name: 'type', enum: InventoryAdjustmentType })
+  @ApiQuery({ name: 'quantity', type: Number, example: 10 })
+  adjustPreview(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
+    type: InventoryAdjustmentType,
+    @Query('quantity', ParseIntPipe) quantity: number,
+  ) {
+    return this.manager.previewAdjustStock(user, id, type, quantity);
+  }
+
+  @Post('inventory/adjust')
+  @ApiOperation({
+    summary: 'Confirm stock adjustment',
+    description:
+      'ADD reasons: RESTOCK, RETURN, EXPIRED (replacement). REMOVE reasons: DAMAGED, EXPIRED, LOST (theft/loss).',
+  })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        message: 'Stock adjusted',
+        data: { id: 1, type: 'ADD', quantity: 10, reason: 'RESTOCK' },
+      },
+    },
+  })
+  adjustStock(@CurrentUser() user: AuthUser, @Body() dto: AdjustStockDto) {
+    return this.manager.adjustStock(user, dto);
+  }
+}

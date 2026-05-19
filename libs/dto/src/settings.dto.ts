@@ -11,4 +11,19 @@ export class UpdateSettingsDto {
   @ApiPropertyOptional() @IsOptional() @IsString() barcodeFormat?: string;
 
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) lowStockAlert?: number;
+
+  @ApiPropertyOptional({ example: 'VFD Bank' })
+  @IsOptional()
+  @IsString()
+  bankName?: string;
+
+  @ApiPropertyOptional({ example: '0123456789' })
+  @IsOptional()
+  @IsString()
+  bankAccountNumber?: string;
+
+  @ApiPropertyOptional({ example: 'Stoqaa - Fresh Mart' })
+  @IsOptional()
+  @IsString()
+  bankAccountName?: string;
 }

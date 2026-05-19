@@ -16,7 +16,12 @@ export class AdjustStockDto {
   @Min(1)
   quantity: number;
 
-  @ApiPropertyOptional({ enum: InventoryAdjustmentReason })
+  @ApiPropertyOptional({
+    enum: InventoryAdjustmentReason,
+    description:
+      'ADD: RESTOCK, RETURN, EXPIRED (replacement). REMOVE: DAMAGED, EXPIRED, LOST (theft/loss).',
+    example: InventoryAdjustmentReason.RESTOCK,
+  })
   @IsOptional()
   @IsEnum(InventoryAdjustmentReason)
   reason?: InventoryAdjustmentReason;

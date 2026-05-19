@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -11,9 +12,15 @@ import { User, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 
-import { PrismaService, serviceResponse } from '@app/service';
+import {
+  isValidUniqueSixDigitPin,
+  PrismaService,
+  serviceResponse,
+} from '@app/service';
 import { RegisterOwnerDto, LoginDto, StaffLoginDto } from '@app/dto';
 import { JwtPayload } from '@app/strategy';
+
+const EMAIL_LOGIN_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.STORE_OWNER];
 
 @Injectable()
 export class AuthService {
@@ -41,7 +48,7 @@ export class AuthService {
         email: data.email,
         phone: data.phone,
         passwordHash,
-        role: UserRole.OWNER,
+        role: UserRole.STORE_OWNER,
       },
     });
 
@@ -52,20 +59,22 @@ export class AuthService {
   }
 
   async loginEmail(data: LoginDto) {
-    if (!data.email) throw new UnauthorizedException('Email is required');
     const user = await this.prisma.user.findUnique({
       where: { email: data.email },
     });
     if (!user || !user.active)
       throw new UnauthorizedException('Invalid credentials');
 
+    if (!EMAIL_LOGIN_ROLES.includes(user.role)) {
+      throw new ForbiddenException(
+        'Staff must sign in with store id, username, and PIN',
+      );
+    }
+
     const ok = await bcrypt.compare(data.password, user.passwordHash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
+    await this.setOnline(user.id, true);
     return serviceResponse({
       message: 'Login successful',
       data: await this.issueTokens(user),
@@ -73,23 +82,27 @@ export class AuthService {
   }
 
   async loginStaff(data: StaffLoginDto) {
-    const store = await this.prisma.store.findUnique({
-      where: { organizationId: data.storeId },
-    });
-    if (!store) throw new UnauthorizedException('Invalid store id');
-
     const user = await this.prisma.user.findFirst({
-      where: { storeId: store.id, username: data.username, active: true },
+      where: {
+        username: data.username,
+        active: true,
+        role: {
+          in: [
+            UserRole.MANAGER,
+            UserRole.CASHIER,
+            UserRole.INVENTORY_MANAGER,
+            UserRole.ACCOUNTANT,
+          ],
+        },
+      },
     });
-    if (!user) throw new UnauthorizedException('Invalid credentials');
+    if (!user?.signInPinHash)
+      throw new UnauthorizedException('Invalid credentials');
 
-    const ok = await bcrypt.compare(data.password, user.passwordHash);
+    const ok = await bcrypt.compare(data.signInPin, user.signInPinHash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
+    await this.setOnline(user.id, true);
     return serviceResponse({
       message: 'Login successful',
       data: await this.issueTokens(user),
@@ -122,6 +135,11 @@ export class AuthService {
 
   async logout(refreshToken: string) {
     const hash = this.hashToken(refreshToken);
+    const row = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hash },
+    });
+    if (row?.userId) await this.setOnline(row.userId, false);
+
     await this.prisma.refreshToken
       .update({ where: { tokenHash: hash }, data: { revokedAt: new Date() } })
       .catch(() => null);
@@ -146,22 +164,28 @@ export class AuthService {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
-    if (user.role !== UserRole.OWNER)
-      throw new ForbiddenException('Only owners can list their stores');
+    if (user.role !== UserRole.STORE_OWNER)
+      throw new ForbiddenException('Only store owners can list locations');
     const stores = await this.prisma.store.findMany({
       where: { ownerId: userId },
-      select: { id: true, organizationId: true, name: true },
+      select: {
+        id: true,
+        organizationId: true,
+        name: true,
+        location: true,
+        business: { select: { id: true, name: true } },
+      },
       orderBy: { createdAt: 'asc' },
     });
-    return serviceResponse({ message: 'Stores retrieved', data: stores });
+    return serviceResponse({ message: 'Locations retrieved', data: stores });
   }
 
   async switchStore(userId: number, storeId: number) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
-    if (user.role !== UserRole.OWNER)
-      throw new ForbiddenException('Only owners can switch stores');
+    if (user.role !== UserRole.STORE_OWNER)
+      throw new ForbiddenException('Only store owners can switch locations');
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
     });
@@ -169,8 +193,30 @@ export class AuthService {
       throw new NotFoundException('Store not found or not owned by you');
     const tokens = await this.issueTokens(user, storeId);
     return serviceResponse({
-      message: 'Store switched',
+      message: 'Location switched',
       data: { store, ...tokens },
+    });
+  }
+
+  /** Hash staff PIN and mirror to passwordHash for manager dashboard spec. */
+  async hashStaffSignInPin(pin: string) {
+    if (!isValidUniqueSixDigitPin(pin)) {
+      throw new BadRequestException(
+        'Sign-in PIN must be 6 digits with no repeated digits',
+      );
+    }
+    const signInPinHash = await bcrypt.hash(pin, this.saltRounds);
+    const passwordHash = await bcrypt.hash(pin, this.saltRounds);
+    return { signInPinHash, passwordHash };
+  }
+
+  private async setOnline(userId: number, isOnline: boolean) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        isOnline,
+        lastLoginAt: isOnline ? new Date() : undefined,
+      },
     });
   }
 
@@ -211,8 +257,9 @@ export class AuthService {
         email: user.email,
         phone: user.phone,
         role: user.role,
-        storeId: user.storeId,
+        storeId: storeId ?? user.storeId,
         username: user.username,
+        isOnline: true,
       },
     };
   }

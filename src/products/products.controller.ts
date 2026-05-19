@@ -42,7 +42,7 @@ export class ProductsController {
     return this.products.findOne(user, id);
   }
 
-  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.INVENTORY_OFFICER)
+  @Roles(UserRole.STORE_OWNER, UserRole.MANAGER, UserRole.INVENTORY_MANAGER)
   @Post()
   @UseInterceptors(FilesInterceptor('productImage', 1))
   @ApiConsumes('multipart/form-data')
@@ -54,7 +54,7 @@ export class ProductsController {
     return this.products.create(user, dto, images?.[0]);
   }
 
-  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.INVENTORY_OFFICER)
+  @Roles(UserRole.STORE_OWNER, UserRole.MANAGER, UserRole.INVENTORY_MANAGER)
   @Patch(':id')
   @UseInterceptors(FilesInterceptor('productImage', 1))
   @ApiConsumes('multipart/form-data')
@@ -67,7 +67,7 @@ export class ProductsController {
     return this.products.update(user, id, dto, images?.[0]);
   }
 
-  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @Roles(UserRole.STORE_OWNER, UserRole.MANAGER)
   @Delete(':id')
   remove(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.products.remove(user, id);
