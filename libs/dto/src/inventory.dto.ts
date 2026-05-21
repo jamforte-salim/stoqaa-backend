@@ -28,7 +28,11 @@ export class AdjustStockDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
 
-  @ApiPropertyOptional({ description: 'Required for inventory officers' })
+  @ApiProperty({
+    description:
+      'Stock PIN — required for inventory managers when confirming adjustments',
+    example: '4829',
+  })
   @IsOptional()
   @IsString()
   pin?: string;

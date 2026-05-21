@@ -21,6 +21,7 @@ import {
   ManagerStaffQueryDto,
   ManagerTopProductsQueryDto,
   ManagerTransactionsQueryDto,
+  RefundSaleDto,
   UpdateProductDto,
   UpdateStaffDto,
 } from '@app/dto';
@@ -29,23 +30,14 @@ import { PrismaService, serviceResponse } from '@app/service';
 import { StoresService } from '../stores/stores.service';
 import { ProductsService } from '../products/products.service';
 import { InventoryService } from '../inventory/inventory.service';
-import { ReportsService } from '../reports/reports.service';
+import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { UsersService } from '../users/users.service';
 import { SalesService } from '../sales/sales.service';
 import {
-  dayAbbreviation,
-  formatRangeLabel,
   formatTime,
   paymentMethodLabel,
   percentChange,
-  periodToDays,
-  resolvePeriodRange,
 } from './manager-report.util';
-
-const COMPLETED_SALE: SaleStatus[] = [
-  SaleStatus.COMPLETED,
-  SaleStatus.PARTIALLY_REFUNDED,
-];
 
 @Injectable()
 export class ManagerService {
@@ -54,7 +46,7 @@ export class ManagerService {
     private readonly stores: StoresService,
     private readonly products: ProductsService,
     private readonly inventory: InventoryService,
-    private readonly reports: ReportsService,
+    private readonly analytics: StoreAnalyticsService,
     private readonly users: UsersService,
     private readonly sales: SalesService,
   ) {}
@@ -62,18 +54,6 @@ export class ManagerService {
   private storeId(user: AuthUser) {
     if (!user.storeId) throw new ForbiddenException('No store context');
     return user.storeId;
-  }
-
-  private saleWhere(
-    storeId: number,
-    from: Date,
-    to: Date,
-  ): Prisma.SaleWhereInput {
-    return {
-      storeId,
-      status: { in: COMPLETED_SALE },
-      createdAt: { gte: from, lte: to },
-    };
   }
 
   async getDashboard(user: AuthUser) {
@@ -89,8 +69,8 @@ export class ManagerService {
     const end = new Date();
 
     const [
-      salesAgg,
-      lowStockCount,
+      salesToday,
+      lowStock,
       cashiersTotal,
       cashiersOnline,
       managerRow,
@@ -100,18 +80,8 @@ export class ManagerService {
       topProducts,
       recentTransactions,
     ] = await Promise.all([
-      this.prisma.sale.aggregate({
-        where: this.saleWhere(storeId, start, end),
-        _sum: { totalAmount: true },
-        _count: { _all: true },
-      }),
-      this.prisma.inventory.count({
-        where: {
-          storeId,
-          product: { active: true },
-          quantity: { lte: 5 },
-        },
-      }),
+      this.analytics.aggregatePeriod(storeId, start, end),
+      this.analytics.countLowStock(storeId),
       this.prisma.user.count({
         where: { storeId, role: UserRole.CASHIER, active: true },
       }),
@@ -129,9 +99,9 @@ export class ManagerService {
       }),
       this.prisma.product.count({ where: { storeId, active: true } }),
       this.staffOverviewCounts(storeId),
-      this.buildSalesTrend(storeId, ManagerReportPeriod.WEEKLY),
-      this.fetchTopProducts(storeId, 7, 4),
-      this.fetchRecentTransactions(storeId, 5),
+      this.analytics.buildSalesTrend(storeId, ManagerReportPeriod.WEEKLY),
+      this.analytics.fetchTopProducts(storeId, 7, 4),
+      this.analytics.fetchRecentTransactions(storeId, 5),
     ]);
 
     return serviceResponse({
@@ -150,12 +120,13 @@ export class ManagerService {
           isOnline: managerRow?.isOnline ?? false,
         },
         stats: {
-          totalSalesToday: Number(salesAgg._sum.totalAmount ?? 0),
-          totalTransactionsToday: salesAgg._count._all,
+          totalSalesToday: salesToday.revenue,
+          totalTransactionsToday: salesToday.transactions,
           totalProducts,
           totalStaff: staffCounts.total,
           activeStaff: staffCounts.active,
-          lowStockCount,
+          lowStockCount: lowStock.alertTotal,
+          lowStock,
           activeCashiers: cashiersOnline,
           totalCashiers: cashiersTotal,
         },
@@ -172,17 +143,30 @@ export class ManagerService {
   ) {
     const storeId = this.storeId(user);
     const period = query.period ?? ManagerReportPeriod.TODAY;
-    const range = resolvePeriodRange(period);
+    const range = this.analytics.resolvePeriod(period);
     const end = new Date();
 
     const [current, previous, salesTrend, topProducts, paymentMethods, recentTransactions] =
       await Promise.all([
-        this.aggregatePeriod(storeId, range.start, end),
-        this.aggregatePeriod(storeId, range.previousStart, range.previousEnd),
-        this.buildSalesTrend(storeId, period),
-        this.fetchTopProducts(storeId, periodToDays(period), 4),
-        this.paymentBreakdown(storeId, range.start, end),
-        this.fetchRecentTransactions(storeId, 5),
+        this.analytics.aggregatePeriod(storeId, range.start, end),
+        this.analytics.aggregatePeriod(
+          storeId,
+          range.previousStart,
+          range.previousEnd,
+        ),
+        this.analytics.buildSalesTrend(storeId, period),
+        this.analytics.fetchTopProducts(
+          storeId,
+          this.analytics.periodDays(period),
+          4,
+        ),
+        this.analytics.paymentBreakdown(
+          storeId,
+          range.start,
+          end,
+          paymentMethodLabel,
+        ),
+        this.analytics.fetchRecentTransactions(storeId, 5),
       ]);
 
     return serviceResponse({
@@ -358,6 +342,35 @@ export class ManagerService {
     return this.users.update(user, id, dto);
   }
 
+  async deactivateStaff(user: AuthUser, id: number) {
+    const storeId = this.storeId(user);
+    const staff = await this.prisma.user.findFirst({
+      where: {
+        id,
+        storeId,
+        role: {
+          in: [
+            UserRole.CASHIER,
+            UserRole.INVENTORY_MANAGER,
+            UserRole.ACCOUNTANT,
+          ],
+        },
+      },
+    });
+    if (!staff) throw new NotFoundException('Staff not found');
+
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { active: false, isOnline: false },
+      select: { id: true, name: true, role: true, active: true },
+    });
+
+    return serviceResponse({
+      message: 'Staff deactivated',
+      data: updated,
+    });
+  }
+
   staffCounts(user: AuthUser) {
     const storeId = this.storeId(user);
     return this.staffOverviewCounts(storeId).then((overview) =>
@@ -531,13 +544,38 @@ export class ManagerService {
     return this.inventory.adjust(user, dto);
   }
 
-  dailyReport(user: AuthUser, date?: string) {
-    return this.reports.dailySummary(user, date);
+  async dailyReport(user: AuthUser, date?: string) {
+    const storeId = this.storeId(user);
+    const day = date ? new Date(date) : new Date();
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+
+    const [agg, byMethod] = await Promise.all([
+      this.analytics.aggregatePeriod(storeId, start, end),
+      this.analytics.paymentBreakdown(
+        storeId,
+        start,
+        end,
+        paymentMethodLabel,
+      ),
+    ]);
+
+    return serviceResponse({
+      message: 'Daily summary retrieved',
+      data: {
+        date: start.toISOString().split('T')[0],
+        totalSales: agg.revenue,
+        totalTransactions: agg.transactions,
+        averageSale: agg.averageOrderValue,
+        byPaymentMethod: byMethod.methods,
+      },
+    });
   }
 
   async salesChart(user: AuthUser, period: ManagerReportPeriod) {
     const storeId = this.storeId(user);
-    const points = await this.buildSalesTrend(storeId, period);
+    const points = await this.analytics.buildSalesTrend(storeId, period);
     return serviceResponse({
       message: 'Sales chart',
       data: { period, points },
@@ -547,11 +585,11 @@ export class ManagerService {
   async topProducts(user: AuthUser, query: ManagerTopProductsQueryDto) {
     const storeId = this.storeId(user);
     const period = query.period ?? ManagerReportPeriod.WEEKLY;
-    const range = resolvePeriodRange(period);
+    const range = this.analytics.resolvePeriod(period);
     const limit = query.limit ?? 10;
-    const products = await this.fetchTopProducts(
+    const products = await this.analytics.fetchTopProducts(
       storeId,
-      periodToDays(period),
+      this.analytics.periodDays(period),
       limit,
     );
 
@@ -566,9 +604,37 @@ export class ManagerService {
 
   async listTransactions(user: AuthUser, query: ManagerTransactionsQueryDto) {
     const storeId = this.storeId(user);
-    const limit = query.limit ?? 10;
-    const data = await this.fetchRecentTransactions(storeId, limit);
-    return serviceResponse({ message: 'Transactions', data });
+    const range = this.analytics.resolveDateRange(
+      query.period,
+      query.from,
+      query.to,
+    );
+    const end = query.to ? new Date(query.to) : range.end;
+    if (query.to) end.setHours(23, 59, 59, 999);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const result = await this.analytics.listTransactions(
+      storeId,
+      range.start,
+      end,
+      page,
+      limit,
+      {
+        q: query.q,
+        status: query.status,
+        paymentMethod: query.paymentMethod,
+      },
+    );
+
+    return serviceResponse({
+      message: 'Transactions retrieved',
+      data: { ...result, page, limit, periodLabel: range.label },
+    });
+  }
+
+  refundTransaction(user: AuthUser, saleId: number, dto: RefundSaleDto) {
+    return this.sales.refund(user, saleId, dto);
   }
 
   getTransaction(user: AuthUser, saleId: number) {
@@ -638,162 +704,6 @@ export class ManagerService {
       inventoryManagers,
       accountants,
     };
-  }
-
-  private async aggregatePeriod(storeId: number, from: Date, to: Date) {
-    const where = this.saleWhere(storeId, from, to);
-    const [saleAgg, itemsAgg] = await Promise.all([
-      this.prisma.sale.aggregate({
-        where,
-        _sum: { totalAmount: true },
-        _count: { _all: true },
-        _avg: { totalAmount: true },
-      }),
-      this.prisma.saleItem.aggregate({
-        where: { sale: where },
-        _sum: { quantity: true },
-      }),
-    ]);
-
-    return {
-      revenue: Number(saleAgg._sum.totalAmount ?? 0),
-      transactions: saleAgg._count._all,
-      itemsSold: Number(itemsAgg._sum.quantity ?? 0),
-      averageOrderValue: Number(saleAgg._avg.totalAmount ?? 0),
-    };
-  }
-
-  private async buildSalesTrend(
-    storeId: number,
-    period: ManagerReportPeriod,
-  ) {
-    const points: { label: string; value: number }[] = [];
-    const now = new Date();
-
-    if (period === ManagerReportPeriod.MONTHLY) {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1);
-      const daysInMonth = new Date(
-        now.getFullYear(),
-        now.getMonth() + 1,
-        0,
-      ).getDate();
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dayStart = new Date(start.getFullYear(), start.getMonth(), d);
-        const dayEnd = new Date(dayStart);
-        dayEnd.setDate(dayEnd.getDate() + 1);
-        if (dayStart > now) break;
-        const agg = await this.prisma.sale.aggregate({
-          where: this.saleWhere(storeId, dayStart, dayEnd),
-          _sum: { totalAmount: true },
-        });
-        points.push({
-          label: String(d),
-          value: Number(agg._sum.totalAmount ?? 0),
-        });
-      }
-      return points;
-    }
-
-    const days = period === ManagerReportPeriod.WEEKLY ? 7 : 1;
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const start = new Date(d);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 1);
-      const agg = await this.prisma.sale.aggregate({
-        where: this.saleWhere(storeId, start, end),
-        _sum: { totalAmount: true },
-      });
-      points.push({
-        label:
-          period === ManagerReportPeriod.WEEKLY
-            ? dayAbbreviation(start)
-            : 'Today',
-        value: Number(agg._sum.totalAmount ?? 0),
-      });
-    }
-    return points;
-  }
-
-  private async fetchTopProducts(
-    storeId: number,
-    days: number,
-    limit: number,
-  ) {
-    const from = new Date();
-    from.setDate(from.getDate() - days);
-
-    const top = await this.prisma.saleItem.groupBy({
-      by: ['productId'],
-      where: {
-        sale: {
-          storeId,
-          createdAt: { gte: from },
-          status: SaleStatus.COMPLETED,
-        },
-      },
-      _sum: { quantity: true, totalPrice: true },
-      orderBy: { _sum: { totalPrice: 'desc' } },
-      take: limit,
-    });
-
-    if (top.length === 0) return [];
-
-    const products = await this.prisma.product.findMany({
-      where: { id: { in: top.map((t) => t.productId) } },
-      select: { id: true, name: true },
-    });
-    const pMap = new Map(products.map((p) => [p.id, p]));
-
-    return top.map((t) => ({
-      productId: t.productId,
-      name: pMap.get(t.productId)?.name ?? 'Unknown',
-      revenue: Number(t._sum.totalPrice ?? 0),
-      unitsSold: Number(t._sum.quantity ?? 0),
-    }));
-  }
-
-  private async fetchRecentTransactions(storeId: number, limit: number) {
-    const sales = await this.prisma.sale.findMany({
-      where: { storeId, status: SaleStatus.COMPLETED },
-      include: {
-        user: { select: { name: true } },
-        _count: { select: { items: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    });
-
-    return sales.map((sale) => ({
-      id: sale.id,
-      receiptNumber: sale.receiptNumber,
-      totalAmount: Number(sale.totalAmount),
-      itemCount: sale._count.items,
-      cashierName: sale.user.name,
-      time: formatTime(sale.createdAt),
-      soldAt: sale.createdAt,
-    }));
-  }
-
-  private async paymentBreakdown(storeId: number, from: Date, to: Date) {
-    const rows = await this.prisma.sale.groupBy({
-      by: ['paymentMethod'],
-      where: this.saleWhere(storeId, from, to),
-      _sum: { totalAmount: true },
-      _count: { _all: true },
-    });
-
-    const methods = rows.map((r) => ({
-      method: r.paymentMethod,
-      label: paymentMethodLabel(r.paymentMethod),
-      count: r._count._all,
-      total: Number(r._sum.totalAmount ?? 0),
-    }));
-
-    const totalCount = methods.reduce((n, m) => n + m.count, 0);
-    return { methods, totalCount };
   }
 
   private mapInventoryRow(r: {

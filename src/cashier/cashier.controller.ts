@@ -22,6 +22,8 @@ import {
   CashierCheckoutDto,
   CashierCheckoutPreviewDto,
   CashierProductSearchDto,
+  CashierSalesQueryDto,
+  CashierSyncSalesDto,
   CashierSessionResponseDto,
   CashierProductsResponseDto,
   CashierProductDetailResponseDto,
@@ -135,6 +137,24 @@ export class CashierController {
   @ApiCreatedResponse({ type: CashierCheckoutSuccessResponseDto })
   checkout(@CurrentUser() user: AuthUser, @Body() dto: CashierCheckoutDto) {
     return this.cashier.checkout(user, dto);
+  }
+
+  @Get('sales')
+  @ApiOperation({ summary: 'My sales for the current shift / date range' })
+  listSales(
+    @CurrentUser() user: AuthUser,
+    @Query() query: CashierSalesQueryDto,
+  ) {
+    return this.cashier.listSales(user, query);
+  }
+
+  @Post('sales/sync')
+  @ApiOperation({
+    summary: 'Upload offline sales batch',
+    description: 'Each sale must include clientId for idempotency.',
+  })
+  syncSales(@CurrentUser() user: AuthUser, @Body() dto: CashierSyncSalesDto) {
+    return this.cashier.syncOfflineSales(user, dto);
   }
 
   @Get('sales/:id/receipt')

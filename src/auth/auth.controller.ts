@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -14,6 +22,9 @@ import {
   LoginDto,
   StaffLoginDto,
   RefreshTokenDto,
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
   AuthTokenResponseDto,
   OwnerLocationsResponseDto,
   SwitchLocationResponseDto,
@@ -28,6 +39,23 @@ import { AuthService } from './auth.service';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  @Get('me')
+  @ApiOperation({ summary: 'Current authenticated user profile' })
+  me(@CurrentUser() user: AuthUser) {
+    return this.auth.getMe(user.id);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.STORE_OWNER)
+  @Patch('password')
+  @ApiOperation({ summary: 'Change password (admin or store owner)' })
+  @ApiOkResponse({ type: MessageOnlyResponseDto })
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.auth.changePassword(user.id, dto);
+  }
 
   @Roles(UserRole.STORE_OWNER)
   @Get('locations')
@@ -93,6 +121,36 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
   staffLogin(@Body() dto: StaffLoginDto) {
     return this.auth.loginStaff(dto);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @ApiOperation({
+    summary: 'Request a password reset link',
+    description:
+      'Returns a reset link in the response (email delivery will be added later). Admin and store owner only.',
+  })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        message: 'Password reset link generated',
+        data: {
+          resetLink: 'http://localhost:3000/reset-password?token=abc123',
+          expiresAt: '2026-05-19T12:00:00.000Z',
+        },
+      },
+    },
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.auth.forgotPassword(dto);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @ApiOperation({ summary: 'Set a new password using a reset link token' })
+  @ApiOkResponse({ type: MessageOnlyResponseDto })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
   }
 
   @Public()

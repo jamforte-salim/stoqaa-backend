@@ -9,6 +9,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsBoolean } from 'class-validator';
 import { CreateStaffDto } from './user.dto';
 
 export class CreateStoreDto {
@@ -56,10 +57,34 @@ export class CreateStoreDto {
 
 export class UpdateStoreDto {
   @ApiPropertyOptional() @IsOptional() @IsString() name?: string;
+  @ApiPropertyOptional({
+    description: 'Short location label (used in store id / usernames)',
+  })
+  @IsOptional()
+  @IsString()
+  location?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() address?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() phone?: string;
   @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() currency?: string;
+  @ApiPropertyOptional({ description: 'Deactivate location without deleting' })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+/** Create store + optional initial staff (manager, cashiers, etc.) in one step. */
+export class CreateStoreWithTeamDto extends CreateStoreDto {
+  @ApiPropertyOptional({
+    type: [CreateStaffDto],
+    description:
+      'Optional staff to add immediately after the store is created',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateStaffDto)
+  staff?: CreateStaffDto[];
 }
 
 export class BulkCreateStaffDto {

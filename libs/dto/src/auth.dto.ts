@@ -69,3 +69,41 @@ export class StaffLoginDto {
 export class RefreshTokenDto {
   @ApiProperty() @IsString() refreshToken: string;
 }
+
+export class ForgotPasswordDto {
+  @ApiProperty({ example: 'owner@example.com' })
+  @IsEmail()
+  email: string;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  currentPassword: string;
+
+  @ApiProperty({ minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
+    message:
+      'Password must contain at least one uppercase letter, one lowercase letter, and one number',
+  })
+  newPassword: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({
+    description: 'Token from the password reset link query string',
+  })
+  @IsString()
+  token: string;
+
+  @ApiProperty({ minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
+    message:
+      'Password must contain at least one uppercase letter, one lowercase letter, and one number',
+  })
+  password: string;
+}

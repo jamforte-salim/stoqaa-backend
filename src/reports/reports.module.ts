@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
+import { StoreAnalyticsService } from './store-analytics.service';
 
+/** HTTP routes: use `/manager/reports/*`, `/accountant/*`, or `/store-owner/*`. */
 @Module({
-  controllers: [ReportsController],
-  providers: [ReportsService],
-  exports: [ReportsService],
+  providers: [ReportsService, StoreAnalyticsService],
+  exports: [ReportsService, StoreAnalyticsService],
 })
 export class ReportsModule {}

@@ -1,10 +1,9 @@
 import { Module } from '@nestjs/common';
 
-import { BusinessesController } from './businesses.controller';
 import { BusinessesService } from './businesses.service';
 
+/** Business CRUD for owners lives under `/v1/store-owner/*`. This module exports the service only. */
 @Module({
-  controllers: [BusinessesController],
   providers: [BusinessesService],
   exports: [BusinessesService],
 })

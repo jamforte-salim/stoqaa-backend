@@ -6,16 +6,21 @@ import {
 } from '@nestjs/common';
 
 import { AuthUser } from '@app/decorator';
+import { SyncSource } from '@prisma/client';
+
 import {
   CashierCheckoutDto,
   CashierCheckoutPreviewDto,
   CashierProductSearchDto,
+  CashierSalesQueryDto,
+  CashierSyncSalesDto,
   ProductQueryDto,
 } from '@app/dto';
 import { PrismaService, serviceResponse } from '@app/service';
 import { paymentMethodLabel } from '../manager/manager-report.util';
 import { formatTime } from '../manager/manager-report.util';
 import { ProductsService } from '../products/products.service';
+import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { SalesService } from '../sales/sales.service';
 
 @Injectable()
@@ -24,6 +29,7 @@ export class CashierService {
     private readonly prisma: PrismaService,
     private readonly products: ProductsService,
     private readonly sales: SalesService,
+    private readonly analytics: StoreAnalyticsService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -187,6 +193,65 @@ export class CashierService {
     return serviceResponse({
       message: 'Receipt retrieved',
       data,
+    });
+  }
+
+  async listSales(user: AuthUser, query: CashierSalesQueryDto) {
+    const storeId = this.storeId(user);
+    const end = query.to ? new Date(query.to) : new Date();
+    if (query.to) end.setHours(23, 59, 59, 999);
+    const start = query.from
+      ? new Date(query.from)
+      : (() => {
+          const d = new Date();
+          d.setHours(0, 0, 0, 0);
+          return d;
+        })();
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const result = await this.analytics.listTransactions(
+      storeId,
+      start,
+      end,
+      page,
+      limit,
+      { userId: user.id },
+    );
+
+    return serviceResponse({
+      message: 'Sales retrieved',
+      data: { ...result, page, limit },
+    });
+  }
+
+  async syncOfflineSales(user: AuthUser, dto: CashierSyncSalesDto) {
+    const results: { clientId?: string; saleId: number; receiptNumber: string }[] =
+      [];
+    const errors: { clientId?: string; error: string }[] = [];
+
+    for (const sale of dto.sales) {
+      try {
+        const res = await this.sales.checkoutForCashier(user, {
+          ...sale,
+          source: SyncSource.OFFLINE_SYNC,
+        });
+        results.push({
+          clientId: sale.clientId,
+          saleId: res.data.id,
+          receiptNumber: res.data.receiptNumber,
+        });
+      } catch (e) {
+        errors.push({
+          clientId: sale.clientId,
+          error: e instanceof Error ? e.message : 'Sync failed',
+        });
+      }
+    }
+
+    return serviceResponse({
+      message: 'Offline sales sync completed',
+      data: { synced: results.length, failed: errors.length, results, errors },
     });
   }
 

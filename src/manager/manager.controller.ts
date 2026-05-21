@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseEnumPipe,
@@ -34,6 +35,7 @@ import {
   ManagerStaffQueryDto,
   ManagerTopProductsQueryDto,
   ManagerTransactionsQueryDto,
+  RefundSaleDto,
   UpdateProductDto,
   UpdateStaffDto,
   ManagerDashboardResponseDto,
@@ -182,6 +184,16 @@ export class ManagerController {
     return this.manager.getTransaction(user, id);
   }
 
+  @Post('transactions/:id/refund')
+  @ApiOperation({ summary: 'Full or partial refund for a transaction' })
+  refundTransaction(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RefundSaleDto,
+  ) {
+    return this.manager.refundTransaction(user, id, dto);
+  }
+
   // ─── Staff ─────────────────────────────────────────────────────────────────
 
   @Get('staff/roles')
@@ -259,6 +271,15 @@ export class ManagerController {
     @Body() dto: UpdateStaffDto,
   ) {
     return this.manager.updateStaff(user, id, dto);
+  }
+
+  @Delete('staff/:id')
+  @ApiOperation({ summary: 'Deactivate staff member' })
+  deactivateStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.manager.deactivateStaff(user, id);
   }
 
   // ─── Inventory ─────────────────────────────────────────────────────────────

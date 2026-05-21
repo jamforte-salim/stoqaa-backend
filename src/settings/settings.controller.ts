@@ -17,7 +17,7 @@ export class SettingsController {
     return this.settings.get(user);
   }
 
-  @Roles(UserRole.STORE_OWNER, UserRole.MANAGER)
+  @Roles(UserRole.MANAGER)
   @Patch()
   update(@CurrentUser() user: AuthUser, @Body() dto: UpdateSettingsDto) {
     return this.settings.update(user, dto);

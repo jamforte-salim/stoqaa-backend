@@ -13,6 +13,7 @@ import {
   BulkCreateStaffDto,
   CreateStaffDto,
   CreateStoreDto,
+  CreateStoreWithTeamDto,
   PaginationDto,
   UpdateStoreDto,
 } from '@app/dto';
@@ -126,6 +127,59 @@ export class StoresService {
       message: 'Location created',
       data: { store, ...tokens },
     });
+  }
+
+  async createWithTeam(user: AuthUser, data: CreateStoreWithTeamDto) {
+    const { staff, ...storeDto } = data;
+    const created = await this.createForOwner(user, storeDto);
+    const organizationId = created.data.store.organizationId;
+
+    let staffCreated: Awaited<ReturnType<typeof this.addMember>>['data'][] = [];
+    if (staff?.length) {
+      const bulk = await this.createTeam(user, organizationId, {
+        members: staff,
+      });
+      staffCreated = bulk.data;
+    }
+
+    return serviceResponse({
+      message: 'Store created with staff',
+      data: {
+        ...created.data,
+        staff: staffCreated,
+        staffCount: staffCreated.length,
+      },
+    });
+  }
+
+  async updateForOwner(
+    user: AuthUser,
+    organizationId: string,
+    data: UpdateStoreDto,
+  ) {
+    if (user.role !== UserRole.STORE_OWNER) {
+      throw new ForbiddenException('Only store owners can update locations');
+    }
+
+    const existing = await this.prisma.store.findUnique({
+      where: { organizationId },
+      include: { business: { select: { ownerId: true } } },
+    });
+    if (!existing) throw new NotFoundException('Store not found');
+    if (existing.business.ownerId !== user.id) {
+      throw new ForbiddenException('You do not own this store');
+    }
+
+    const store = await this.prisma.store.update({
+      where: { id: existing.id },
+      data,
+      include: {
+        settings: true,
+        business: { select: { id: true, name: true, currency: true } },
+      },
+    });
+
+    return serviceResponse({ message: 'Store updated', data: store });
   }
 
   async findByOrganizationId(actor: AuthUser, organizationId: string) {

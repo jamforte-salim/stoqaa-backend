@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
-import { SalesController } from './sales.controller';
 import { SalesService } from './sales.service';
 import { UsersModule } from '../users/users.module';
 
+/** HTTP routes: use `/cashier/checkout`, `/manager/transactions`, or `/store-owner/orders`. */
 @Module({
   imports: [UsersModule],
-  controllers: [SalesController],
   providers: [SalesService],
   exports: [SalesService],
 })

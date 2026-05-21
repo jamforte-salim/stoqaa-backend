@@ -30,6 +30,9 @@ export class BusinessesService {
     const business = await this.prisma.business.create({
       data: {
         name: data.name,
+        category: data.category,
+        country: data.country,
+        stateCity: data.stateCity,
         address: data.address,
         phone: data.phone,
         email: data.email,
@@ -39,7 +42,11 @@ export class BusinessesService {
     });
     return serviceResponse({
       message: 'Business created',
-      data: business,
+      data: {
+        ...business,
+        nextStep: 'CREATE_STORE',
+        hint: 'Create your first store location; each store receives a unique organizationId for staff login.',
+      },
     });
   }
 

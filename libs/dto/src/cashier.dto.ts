@@ -17,6 +17,32 @@ import {
 
 import { PaymentSplitDto, SaleItemDto } from './sale.dto';
 
+export class CashierSalesQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 20;
+}
+
 export class CashierProductSearchDto {
   @ApiPropertyOptional({ description: 'Search product name or barcode' })
   @IsOptional()
@@ -112,4 +138,13 @@ export class CashierCheckoutDto extends CashierCheckoutPreviewDto {
   @IsOptional()
   @IsDateString()
   occurredAt?: string;
+}
+
+export class CashierSyncSalesDto {
+  @ApiProperty({ type: [CashierCheckoutDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CashierCheckoutDto)
+  sales: CashierCheckoutDto[];
 }

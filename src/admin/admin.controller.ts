@@ -1,8 +1,44 @@
-import { Controller, Get } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 
-import { Roles } from '@app/decorator';
+import { CurrentUser, AuthUser, Roles } from '@app/decorator';
+import {
+  AdminBusinessesQueryDto,
+  AdminDashboardQueryDto,
+  AdminOrdersQueryDto,
+  AdminOwnersQueryDto,
+  AdminProductsQueryDto,
+  AdminStoresQueryDto,
+  AdminUpdateBusinessDto,
+  UpdateAdminProfileDto,
+  UpdateStoreOwnerDto,
+  AdminProfileResponseDto,
+  AdminOverviewResponseDto,
+  AdminDashboardResponseDto,
+  AdminOwnersListResponseDto,
+  AdminOwnerDetailResponseDto,
+  AdminBusinessesListResponseDto,
+  AdminStoresListResponseDto,
+  AdminOrdersListResponseDto,
+  AdminOrderDetailResponseDto,
+  AdminProductsListResponseDto,
+  AdminMessageDataResponseDto,
+} from '@app/dto';
 import { AdminService } from './admin.service';
 
 @ApiBearerAuth('access-token')
@@ -12,9 +48,171 @@ import { AdminService } from './admin.service';
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
+  // ─── Profile ───────────────────────────────────────────────────────────────
+
+  @Get('profile')
+  @ApiOperation({
+    summary: 'Admin profile',
+    description: 'Current platform admin user (header avatar / settings).',
+  })
+  @ApiOkResponse({ type: AdminProfileResponseDto })
+  profile(@CurrentUser() user: AuthUser) {
+    return this.admin.getProfile(user);
+  }
+
+  @Patch('profile')
+  @ApiOperation({ summary: 'Update admin profile' })
+  @ApiOkResponse({ type: AdminProfileResponseDto })
+  updateProfile(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateAdminProfileDto,
+  ) {
+    return this.admin.updateProfile(user, dto);
+  }
+
+  // ─── Dashboard ─────────────────────────────────────────────────────────────
+
   @Get('overview')
-  @ApiOperation({ summary: 'Platform-wide stats (admin only)' })
+  @ApiOperation({
+    summary: 'Platform KPI counts',
+    description:
+      'High-level cards: owners, businesses, locations, staff, products, subscription tiers.',
+  })
+  @ApiOkResponse({ type: AdminOverviewResponseDto })
   overview() {
     return this.admin.platformOverview();
+  }
+
+  @Get('dashboard')
+  @ApiOperation({
+    summary: 'Admin dashboard',
+    description:
+      'Sales KPIs with period comparison, sales trend chart, order status donut, and recent orders table.',
+  })
+  @ApiOkResponse({ type: AdminDashboardResponseDto })
+  dashboard(@Query() query: AdminDashboardQueryDto) {
+    return this.admin.getDashboard(query);
+  }
+
+  // ─── Store owners (user management) ────────────────────────────────────────
+
+  @Get('owners')
+  @ApiOperation({
+    summary: 'List store owners',
+    description: 'Paginated tenant accounts with search and active filter.',
+  })
+  @ApiOkResponse({ type: AdminOwnersListResponseDto })
+  listOwners(@Query() query: AdminOwnersQueryDto) {
+    return this.admin.listOwners(query);
+  }
+
+  @Get('owners/:id')
+  @ApiOperation({ summary: 'Store owner detail with businesses' })
+  @ApiParam({ name: 'id', example: 5 })
+  @ApiOkResponse({ type: AdminOwnerDetailResponseDto })
+  getOwner(@Param('id', ParseIntPipe) id: number) {
+    return this.admin.getOwner(id);
+  }
+
+  @Patch('owners/:id')
+  @ApiOperation({
+    summary: 'Update store owner',
+    description: 'Edit name, email, phone, or activate/deactivate account.',
+  })
+  @ApiParam({ name: 'id', example: 5 })
+  @ApiOkResponse({ type: AdminMessageDataResponseDto })
+  updateOwner(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateStoreOwnerDto,
+  ) {
+    return this.admin.updateOwner(id, dto);
+  }
+
+  // ─── Businesses (tenants) ────────────────────────────────────────────────────
+
+  @Get('businesses')
+  @ApiOperation({
+    summary: 'List all businesses',
+    description: 'Paginated businesses with owner name and subscription plan.',
+  })
+  @ApiOkResponse({ type: AdminBusinessesListResponseDto })
+  listBusinesses(@Query() query: AdminBusinessesQueryDto) {
+    return this.admin.listBusinesses(query);
+  }
+
+  @Get('businesses/:id')
+  @ApiOperation({
+    summary: 'Business detail',
+    description: 'Full business with stores and staff (support view).',
+  })
+  @ApiParam({ name: 'id', example: 1 })
+  getBusiness(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.admin.getBusiness(user, id);
+  }
+
+  @Patch('businesses/:id')
+  @ApiOperation({
+    summary: 'Update business',
+    description: 'Edit profile fields or change subscription plan / renewal date.',
+  })
+  @ApiParam({ name: 'id', example: 1 })
+  @ApiOkResponse({ type: AdminMessageDataResponseDto })
+  updateBusiness(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AdminUpdateBusinessDto,
+  ) {
+    return this.admin.updateBusiness(id, dto);
+  }
+
+  // ─── Stores (locations) ──────────────────────────────────────────────────────
+
+  @Get('stores')
+  @ApiOperation({
+    summary: 'List all store locations',
+    description: 'Platform-wide branches with staff and product counts.',
+  })
+  @ApiOkResponse({ type: AdminStoresListResponseDto })
+  listStores(@Query() query: AdminStoresQueryDto) {
+    return this.admin.listStores(query);
+  }
+
+  // ─── Orders ────────────────────────────────────────────────────────────────
+
+  @Get('orders')
+  @ApiOperation({
+    summary: 'List orders (sales)',
+    description:
+      'Platform-wide sales with date range, status, payment method, and search. Maps to Orders table in admin UI.',
+  })
+  @ApiOkResponse({ type: AdminOrdersListResponseDto })
+  listOrders(@Query() query: AdminOrdersQueryDto) {
+    return this.admin.listOrders(query);
+  }
+
+  @Get('orders/:id')
+  @ApiOperation({
+    summary: 'Order detail',
+    description: 'Receipt, line items, customer (cashier), totals, and status.',
+  })
+  @ApiParam({ name: 'id', example: 101 })
+  @ApiOkResponse({ type: AdminOrderDetailResponseDto })
+  getOrder(@Param('id', ParseIntPipe) id: number) {
+    return this.admin.getOrder(id);
+  }
+
+  // ─── Products ──────────────────────────────────────────────────────────────
+
+  @Get('products')
+  @ApiOperation({
+    summary: 'List products',
+    description:
+      'Cross-tenant catalog for support. Filter by store, search name/barcode, or low-stock only.',
+  })
+  @ApiOkResponse({ type: AdminProductsListResponseDto })
+  listProducts(@Query() query: AdminProductsQueryDto) {
+    return this.admin.listProducts(query);
   }
 }

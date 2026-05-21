@@ -7,6 +7,21 @@ export class CreateBusinessDto {
   @MinLength(2)
   name: string;
 
+  @ApiPropertyOptional({ example: 'Retail & Supermarket' })
+  @IsOptional()
+  @IsString()
+  category?: string;
+
+  @ApiPropertyOptional({ example: 'Nigeria' })
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @ApiPropertyOptional({ example: 'Lagos' })
+  @IsOptional()
+  @IsString()
+  stateCity?: string;
+
   @ApiPropertyOptional({ example: '12 Admiralty Way, Lekki' })
   @IsOptional()
   @IsString()
@@ -34,6 +49,21 @@ export class UpdateBusinessDto {
   @IsString()
   @MinLength(2)
   name?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  category?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  stateCity?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

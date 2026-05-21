@@ -110,3 +110,9 @@ export function paymentMethodLabel(method: string): string {
       return method;
   }
 }
+
+/** Accountant UI uses "POS" instead of "Debit Card". */
+export function paymentMethodLabelAccountant(method: string): string {
+  if (method === 'CARD') return 'POS';
+  return paymentMethodLabel(method);
+}

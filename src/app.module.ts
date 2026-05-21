@@ -20,6 +20,9 @@ import { BusinessesModule } from './businesses/businesses.module';
 import { AdminModule } from './admin/admin.module';
 import { ManagerModule } from './manager/manager.module';
 import { CashierModule } from './cashier/cashier.module';
+import { InventoryManagerModule } from './inventory-manager/inventory-manager.module';
+import { AccountantModule } from './accountant/accountant.module';
+import { StoreOwnerModule } from './store-owner/store-owner.module';
 
 @Module({
   imports: [
@@ -40,6 +43,9 @@ import { CashierModule } from './cashier/cashier.module';
     AdminModule,
     ManagerModule,
     CashierModule,
+    InventoryManagerModule,
+    AccountantModule,
+    StoreOwnerModule,
     UsersModule,
     StoresModule,
     ProductsModule,

@@ -330,6 +330,18 @@ export class SalesService {
     return serviceResponse({ message: 'Sale retrieved', data: sale });
   }
 
+  async refundForOwner(user: AuthUser, id: number, data: RefundSaleDto) {
+    if (user.role !== UserRole.STORE_OWNER) {
+      throw new ForbiddenException('Only store owners can use this refund');
+    }
+    const sale = await this.prisma.sale.findFirst({
+      where: { id, store: { ownerId: user.id } },
+      include: { items: true },
+    });
+    if (!sale) throw new NotFoundException('Sale not found');
+    return this.executeRefund(user.id, sale.storeId, sale, data);
+  }
+
   async refund(user: AuthUser, id: number, data: RefundSaleDto) {
     const storeId = this.storeId(user);
     const sale = await this.prisma.sale.findFirst({
@@ -337,6 +349,15 @@ export class SalesService {
       include: { items: true },
     });
     if (!sale) throw new NotFoundException('Sale not found');
+    return this.executeRefund(user.id, storeId, sale, data);
+  }
+
+  private async executeRefund(
+    userId: number,
+    storeId: number,
+    sale: { id: number; receiptNumber: string; status: SaleStatus; items: { productId: number; quantity: number }[] },
+    data: RefundSaleDto,
+  ) {
     if (sale.status === SaleStatus.REFUNDED) {
       throw new BadRequestException('Sale already fully refunded');
     }
@@ -367,7 +388,7 @@ export class SalesService {
           data: {
             storeId,
             productId: r.productId,
-            userId: user.id,
+            userId,
             type: InventoryAdjustmentType.ADD,
             reason: InventoryAdjustmentReason.RETURN,
             quantity: r.quantity,

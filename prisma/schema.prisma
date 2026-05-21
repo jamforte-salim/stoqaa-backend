@@ -58,18 +58,29 @@ enum SyncSource {
   OFFLINE_SYNC
 }
 
+enum SubscriptionPlan {
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
 // ---------- Business (retail brand / company owned by store owner) ----------
 
 model Business {
   id        Int      @id @default(autoincrement())
   name      String
+  category  String?
+  country   String?
+  stateCity String?
   address   String?
   phone     String?
   email     String?
-  currency  String   @default("NGN")
-  ownerId   Int
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  currency             String           @default("NGN")
+  subscriptionPlan     SubscriptionPlan @default(BASIC)
+  subscriptionRenewsAt DateTime?
+  ownerId              Int
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   owner  User    @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   stores Store[]
@@ -92,6 +103,7 @@ model Store {
   phone            String?
   email            String?
   currency         String   @default("NGN")
+  active           Boolean  @default(true)
   ownerId          Int?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -99,9 +111,11 @@ model Store {
   business    Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
   owner       User?                 @relation("StoreOwner", fields: [ownerId], references: [id])
   users       User[]                @relation("StoreMembers")
+  activeForOwners User[]            @relation("OwnerActiveStore")
   products    Product[]
   inventory   Inventory[]
   sales       Sale[]
+  expenses    Expense[]
   adjustments InventoryAdjustment[]
   settings    Settings?
 
@@ -125,18 +139,27 @@ model User {
   active         Boolean   @default(true)
   isOnline       Boolean   @default(false)
   storeId        Int?
+  // Store owner's UI-selected location (filters dashboard / orders).
+  activeStoreId  Int?
   // Optional pin used by inventory managers for stock adjustments.
   stockPinHash   String?
+  notifyNewSale      Boolean @default(true)
+  notifyLowStock     Boolean @default(true)
+  notifyStaffLogin   Boolean @default(false)
+  notifyDailySummary Boolean @default(true)
   lastLoginAt    DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   store         Store?                @relation("StoreMembers", fields: [storeId], references: [id])
+  activeStore   Store?                @relation("OwnerActiveStore", fields: [activeStoreId], references: [id], onDelete: SetNull)
   ownedStores   Store[]               @relation("StoreOwner")
   businesses    Business[]            @relation("BusinessOwner")
   sales         Sale[]
+  expenses      Expense[]
   adjustments   InventoryAdjustment[]
   refreshTokens RefreshToken[]
+  passwordResets PasswordResetToken[]
 
   @@index([storeId])
   @@index([role])
@@ -155,6 +178,20 @@ model RefreshToken {
 
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 // ---------- Products ----------
@@ -275,6 +312,24 @@ model SaleItem {
   @@index([saleId])
   @@index([productId])
   @@map("sale_items")
+}
+
+// ---------- Expenses (accountant-logged store costs) ----------
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  storeId     Int
+  userId      Int
+  amount      Decimal  @db.Decimal(14, 2)
+  category    String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([storeId, createdAt])
+  @@map("expenses")
 }
 
 // ---------- Settings ----------
