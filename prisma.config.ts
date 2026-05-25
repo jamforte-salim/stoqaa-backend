@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './prisma/load-env';
 import { defineConfig } from 'prisma/config';
 import { resolveDatabaseUrl } from './libs/service/src/database-url';
 

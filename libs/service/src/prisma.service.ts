@@ -4,7 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import {
   getDatabaseEnvironment,
-  resolveDatabaseUrlFromConfig,
+  resolveDatabaseUrl,
 } from './database-url';
 
 @Injectable()
@@ -12,7 +12,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly logger = new Logger(PrismaService.name);
 
   constructor(config: ConfigService) {
-    const connectionString = resolveDatabaseUrlFromConfig(config);
+    const connectionString = resolveDatabaseUrl({
+      NODE_ENV: config.get<string>('NODE_ENV'),
+      DATABASE_URL_DEV: config.get<string>('DATABASE_URL_DEV'),
+      DATABASE_URL_PROD: config.get<string>('DATABASE_URL_PROD'),
+      DATABASE_URL: config.get<string>('DATABASE_URL'),
+    });
     const dbEnv = getDatabaseEnvironment({
       NODE_ENV: config.get<string>('NODE_ENV'),
     });

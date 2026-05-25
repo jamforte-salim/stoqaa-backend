@@ -3,6 +3,7 @@
  *
  * Run: npm run prisma:seed
  */
+import './load-env';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
