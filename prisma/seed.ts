@@ -3,10 +3,15 @@
  *
  * Run: npm run prisma:seed
  */
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { resolveDatabaseUrl } from '../libs/service/src/database-url';
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({
+  connectionString: resolveDatabaseUrl(),
+});
+const prisma = new PrismaClient({ adapter });
 const STAFF_PIN = '482917';
 
 async function main() {

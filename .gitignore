@@ -30,6 +30,7 @@ coverage/
 .DS_Store
 
 # Prisma
+generated/
 prisma/*.db
 prisma/*.db-journal
 
