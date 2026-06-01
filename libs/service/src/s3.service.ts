@@ -1,4 +1,9 @@
-import { Injectable, OnModuleInit, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   S3Client,
@@ -13,9 +18,11 @@ import { readFile, unlink } from 'fs/promises';
 
 @Injectable()
 export class S3Service implements OnModuleInit {
-  private s3Client: S3Client;
-  private bucketName: string;
-  private region: string;
+  private readonly logger = new Logger(S3Service.name);
+  private s3Client: S3Client | null = null;
+  private bucketName = '';
+  private region = 'us-east-1';
+  private enabled = false;
 
   constructor(private configService: ConfigService) {
     this.region =
@@ -36,8 +43,8 @@ export class S3Service implements OnModuleInit {
       this.configService.get<string>('AWS_SECRET_ACCESS_KEY') ||
       '';
 
-    if (!this.region) {
-      throw new Error('S3_REGION or AWS_REGION not found in environment variables');
+    if (!this.bucketName || !accessKeyId || !secretAccessKey) {
+      return;
     }
 
     this.s3Client = new S3Client({
@@ -46,64 +53,104 @@ export class S3Service implements OnModuleInit {
     });
   }
 
-  async onModuleInit() {
-    await this.ensureBucketExists();
+  isEnabled(): boolean {
+    return this.enabled;
   }
 
-  private async ensureBucketExists() {
-    if (!this.bucketName) {
-      throw new Error('S3_BUCKET_NAME or AWS_S3_BUCKET_NAME not found in environment variables');
+  async onModuleInit() {
+    const explicitlyDisabled =
+      this.configService.get<string>('S3_ENABLED')?.toLowerCase() === 'false';
+    if (explicitlyDisabled) {
+      this.logger.log('S3 storage disabled (S3_ENABLED=false)');
+      return;
+    }
+
+    if (!this.s3Client || !this.bucketName) {
+      this.logger.warn(
+        'S3 storage disabled: set S3_BUCKET_NAME, S3_ACCESS_KEY, and S3_SECRET_ACCESS_KEY to enable uploads',
+      );
+      return;
+    }
+
+    try {
+      await this.ensureBucketExists();
+      this.enabled = true;
+      this.logger.log(`S3 storage ready (bucket: ${this.bucketName})`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(
+        `S3 storage unavailable; app will start without file uploads. ${message}`,
+      );
+    }
+  }
+
+  private async ensureBucketExists(): Promise<void> {
+    if (!this.s3Client) {
+      throw new Error('S3 client is not configured');
     }
 
     try {
       await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucketName }));
+      return;
     } catch (err: any) {
-      if (err?.$metadata?.httpStatusCode === 404) {
-        try {
-          await this.s3Client.send(new CreateBucketCommand({ Bucket: this.bucketName }));
-
-          const publicReadPolicy = {
-            Version: '2012-10-17',
-            Statement: [
-              {
-                Sid: 'PublicReadGetObject',
-                Effect: 'Allow',
-                Principal: '*',
-                Action: 's3:GetObject',
-                Resource: `arn:aws:s3:::${this.bucketName}/*`,
-              },
-            ],
-          };
-          await this.s3Client.send(
-            new PutBucketPolicyCommand({
-              Bucket: this.bucketName,
-              Policy: JSON.stringify(publicReadPolicy),
-            }),
-          );
-        } catch (createError: any) {
-          throw new InternalServerErrorException('Failed to create S3 bucket.');
-        }
-      } else {
-        throw new InternalServerErrorException('Failed to verify or create S3 bucket.');
+      if (err?.$metadata?.httpStatusCode !== 404) {
+        throw new Error(
+          err?.message || 'Could not reach S3 bucket (check credentials, region, and bucket name)',
+        );
       }
+    }
+
+    try {
+      await this.s3Client.send(new CreateBucketCommand({ Bucket: this.bucketName }));
+
+      const publicReadPolicy = {
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Sid: 'PublicReadGetObject',
+            Effect: 'Allow',
+            Principal: '*',
+            Action: 's3:GetObject',
+            Resource: `arn:aws:s3:::${this.bucketName}/*`,
+          },
+        ],
+      };
+      await this.s3Client.send(
+        new PutBucketPolicyCommand({
+          Bucket: this.bucketName,
+          Policy: JSON.stringify(publicReadPolicy),
+        }),
+      );
+    } catch (createError: any) {
+      throw new Error(
+        createError?.message || 'Failed to create S3 bucket',
+      );
+    }
+  }
+
+  private assertEnabled(): void {
+    if (!this.enabled || !this.s3Client) {
+      throw new ServiceUnavailableException(
+        'File storage is not available. Configure S3 or check connectivity.',
+      );
     }
   }
 
   async uploadFile(file: Express.Multer.File, folder: string = 'uploads'): Promise<string> {
-    try {
-      if (!this.bucketName) throw new Error('S3 bucket name is not configured');
+    this.assertEnabled();
 
+    try {
       const fileExtension = file.originalname.split('.').pop();
       const fileName = `${folder}/${uuidv4()}.${fileExtension}`;
 
-      let body: any = (file as any).buffer;
+      let body: Buffer | Uint8Array = (file as any).buffer;
       if (!body) {
         const path = (file as any).path;
         if (!path) throw new Error('Uploaded file has no buffer or path');
         body = await readFile(path);
       }
 
-      await this.s3Client.send(
+      await this.s3Client!.send(
         new PutObjectCommand({
           Bucket: this.bucketName,
           Key: fileName,
@@ -118,16 +165,13 @@ export class S3Service implements OnModuleInit {
 
       return `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${fileName}`;
     } catch (error) {
-      throw new Error(`Failed to upload file to S3: ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      throw new ServiceUnavailableException(`Failed to upload file: ${message}`);
     }
   }
 
   async uploadMultipleFiles(files: Express.Multer.File[], folder: string = 'uploads'): Promise<string[]> {
-    try {
-      return await Promise.all(files.map((file) => this.uploadFile(file, folder)));
-    } catch (error) {
-      throw new Error(`Failed to upload files to S3: ${error.message}`);
-    }
+    return Promise.all(files.map((file) => this.uploadFile(file, folder)));
   }
 
   extractKey(url: string): string {
@@ -135,11 +179,14 @@ export class S3Service implements OnModuleInit {
   }
 
   async deleteFile(url: string): Promise<void> {
+    if (!this.enabled || !this.s3Client) return;
+
     try {
       const key = this.extractKey(url);
       await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: key }));
     } catch (error) {
-      throw new Error(`Failed to delete file from S3: ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Failed to delete file from S3: ${message}`);
     }
   }
 
