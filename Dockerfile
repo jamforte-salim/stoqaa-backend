@@ -6,8 +6,6 @@ WORKDIR /app
 
 RUN apk add --no-cache openssl libc6-compat
 
-# Dummy DB URLs only for build/prisma generate
-# Real DATABASE_URL should be provided at runtime in Dokploy/server env
 ENV DATABASE_URL="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 ENV DATABASE_URL_DEV="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 
@@ -35,18 +33,18 @@ ENV NODE_ENV=production
 
 RUN apk add --no-cache openssl libc6-compat
 
-# Dummy DB URLs only to allow npm install postinstall to complete
-# These should be overridden by real env vars in Dokploy/server
 ENV DATABASE_URL="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 ENV DATABASE_URL_DEV="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 
 COPY package*.json ./
 COPY prisma ./prisma
 
+# Important:
+# Do NOT use --omit=dev because app needs tsconfig-paths at runtime
 RUN if [ -f package-lock.json ]; then \
-      npm ci --omit=dev; \
+      npm ci; \
     else \
-      npm install --omit=dev; \
+      npm install; \
     fi
 
 COPY --from=builder /app/dist ./dist
