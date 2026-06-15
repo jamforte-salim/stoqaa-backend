@@ -1,3 +1,5 @@
+export * from './cloudinary.service';
+export * from './cloudinary.module';
 export * from './database-url';
 export * from './staff-policy.service';
 export * from './identity.util';
