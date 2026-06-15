@@ -4,20 +4,26 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Install dependencies
+# Required by Prisma on Alpine
+RUN apk add --no-cache openssl libc6-compat
+
+# Copy package files first
 COPY package*.json ./
 
-# Use npm ci if package-lock.json exists, otherwise fallback to npm install
+# Copy Prisma schema before npm install because postinstall runs prisma generate
+COPY prisma ./prisma
+
+# Install dependencies
 RUN if [ -f package-lock.json ]; then \
       npm ci; \
     else \
       npm install; \
     fi
 
-# Copy source code
+# Copy the rest of the app
 COPY . .
 
-# Build argument for frontend backend URL
+# Backend URL build argument, mainly useful for frontend apps
 ARG NEXT_PUBLIC_BACKEND_URL
 ENV NEXT_PUBLIC_BACKEND_URL=$NEXT_PUBLIC_BACKEND_URL
 
