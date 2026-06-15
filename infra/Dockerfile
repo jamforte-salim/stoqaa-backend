@@ -4,13 +4,17 @@ WORKDIR /app
 
 RUN apk add --no-cache openssl
 
-COPY package*.json ./
-COPY tsconfig*.json nest-cli.json ./
+COPY package.json yarn.lock ./
+COPY tsconfig.json tsconfig.build.json nest-cli.json ./
+COPY prisma.config.ts ./
 COPY prisma ./prisma
-RUN npm ci
+COPY libs ./libs
+
+RUN yarn install --frozen-lockfile
 
 COPY src ./src
-RUN npx prisma generate && npm run build
+
+RUN yarn prisma:generate && yarn build
 
 # --- runtime stage ---
 FROM node:20-alpine AS runner
@@ -19,13 +23,17 @@ ENV NODE_ENV=production
 
 RUN apk add --no-cache openssl
 
-COPY package*.json ./
-RUN npm ci --omit=dev
+COPY package.json yarn.lock ./
+COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/prisma.config.ts ./
+COPY --from=builder /app/prisma/load-env.ts ./prisma/load-env.ts
+COPY --from=builder /app/libs/service/src/database-url.ts ./libs/service/src/database-url.ts
+
+# Skip postinstall prisma generate — client is already compiled into dist/generated
+RUN yarn install --frozen-lockfile --production --ignore-scripts
 
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+
+CMD ["sh", "-c", "yarn prisma:deploy && node dist/src/main.js"]
