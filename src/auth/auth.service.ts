@@ -42,11 +42,21 @@ export class AuthService {
   }
 
   async registerOwner(data: RegisterOwnerDto) {
-    const existing = await this.prisma.user.findUnique({
+    const existingEmail = await this.prisma.user.findUnique({
       where: { email: data.email },
     });
-    if (existing)
+    if (existingEmail)
       throw new ConflictException('An account with that email already exists');
+
+    if (data.phone) {
+      const existingPhone = await this.prisma.user.findUnique({
+        where: { phone: data.phone },
+      });
+      if (existingPhone)
+        throw new ConflictException(
+          'An account with that phone number already exists',
+        );
+    }
 
     const passwordHash = await bcrypt.hash(data.password, this.saltRounds);
     const user = await this.prisma.user.create({
@@ -355,6 +365,13 @@ export class AuthService {
   }
 
   private async issueTokens(user: User, storeId?: number) {
+    const secret = this.config.get<string>('JWT_SECRET');
+    if (!secret) {
+      throw new BadRequestException(
+        'Server authentication is not configured (JWT_SECRET missing)',
+      );
+    }
+
     const payload: JwtPayload = {
       sub: user.id,
       storeId: storeId ?? user.storeId,
@@ -364,7 +381,7 @@ export class AuthService {
     };
 
     const accessToken = await this.jwt.signAsync(payload, {
-      secret: this.config.get('JWT_SECRET'),
+      secret,
       expiresIn: this.config.get('JWT_ACCESS_EXPIRES_IN') ?? '1d',
     });
 
