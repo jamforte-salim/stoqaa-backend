@@ -42,15 +42,21 @@ export class AuthService {
   }
 
   async registerOwner(data: RegisterOwnerDto) {
+    const email = data.email?.trim().toLowerCase();
+    const phone = data.phone?.trim() || undefined;
+    if (!email) {
+      throw new BadRequestException('Email is required');
+    }
+
     const existingEmail = await this.prisma.user.findUnique({
-      where: { email: data.email },
+      where: { email },
     });
     if (existingEmail)
       throw new ConflictException('An account with that email already exists');
 
-    if (data.phone) {
+    if (phone) {
       const existingPhone = await this.prisma.user.findUnique({
-        where: { phone: data.phone },
+        where: { phone },
       });
       if (existingPhone)
         throw new ConflictException(
@@ -62,8 +68,8 @@ export class AuthService {
     const user = await this.prisma.user.create({
       data: {
         name: data.name,
-        email: data.email,
-        phone: data.phone,
+        email,
+        phone,
         passwordHash,
         role: UserRole.STORE_OWNER,
       },
@@ -76,8 +82,13 @@ export class AuthService {
   }
 
   async loginEmail(data: LoginDto) {
+    const email = data.email?.trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('Email is required');
+    }
+
     const user = await this.prisma.user.findUnique({
-      where: { email: data.email },
+      where: { email },
     });
     if (!user || !user.active)
       throw new UnauthorizedException('Invalid credentials');

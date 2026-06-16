@@ -101,7 +101,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof Error) {
       return {
         status: this.inferStatusFromMessage(exception.message),
-        message: exception.message || 'An unexpected error occurred',
+        message: this.sanitizeErrorMessage(exception.message),
       };
     }
 
@@ -186,6 +186,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     if (
+      lower.includes('connect') ||
+      lower.includes('database') ||
+      lower.includes('econnrefused')
+    ) {
+      return HttpStatus.SERVICE_UNAVAILABLE;
+    }
+
+    if (
       lower.includes('invalid') ||
       lower.includes('required') ||
       lower.includes('must be') ||
@@ -194,14 +202,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return HttpStatus.BAD_REQUEST;
     }
 
-    if (
-      lower.includes('connect') ||
-      lower.includes('database') ||
-      lower.includes('econnrefused')
-    ) {
-      return HttpStatus.SERVICE_UNAVAILABLE;
-    }
-
     return HttpStatus.BAD_REQUEST;
+  }
+
+  private sanitizeErrorMessage(raw?: string): string {
+    if (!raw?.trim()) return 'An unexpected error occurred';
+    const firstLine = raw.split('\n').find((line) => line.trim().length);
+    return firstLine?.trim() ?? 'An unexpected error occurred';
   }
 }
