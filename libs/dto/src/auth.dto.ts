@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Length,
@@ -11,10 +12,12 @@ import {
 export class RegisterOwnerDto {
   @ApiProperty({ example: 'Ada Okonkwo' })
   @IsString()
+  @IsNotEmpty()
   name: string;
 
   @ApiProperty({ example: 'owner@example.com' })
   @IsEmail()
+  @IsNotEmpty()
   email: string;
 
   @ApiPropertyOptional({ example: '08012345678' })
@@ -27,6 +30,7 @@ export class RegisterOwnerDto {
     description: 'Min 8 chars with uppercase, lowercase, and number',
   })
   @IsString()
+  @IsNotEmpty()
   @MinLength(8)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
     message:
@@ -39,10 +43,12 @@ export class RegisterOwnerDto {
 export class LoginDto {
   @ApiProperty({ example: 'owner@example.com' })
   @IsEmail()
+  @IsNotEmpty()
   email: string;
 
   @ApiProperty({ example: 'Pass@123' })
   @IsString()
+  @IsNotEmpty()
   password: string;
 }
 
@@ -54,6 +60,7 @@ export class StaffLoginDto {
     example: 'johvi4821',
   })
   @IsString()
+  @IsNotEmpty()
   username: string;
 
   @ApiProperty({
@@ -61,6 +68,7 @@ export class StaffLoginDto {
     example: '482917',
   })
   @IsString()
+  @IsNotEmpty()
   @Length(6, 6)
   @Matches(/^\d{6}$/)
   signInPin: string;
