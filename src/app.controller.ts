@@ -13,7 +13,7 @@ export class AppController {
 
   @Public()
   @Get('health')
-  getHealth(): { status: string } {
-    return { status: 'up' };
+  getHealth() {
+    return this.appService.getHealth();
   }
 }

@@ -67,6 +67,17 @@ export function mapPrismaException(
         message: 'A required argument is missing',
         code,
       };
+    case 'P1000':
+    case 'P1001':
+    case 'P1002':
+    case 'P1008':
+    case 'P1017':
+      return {
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        message:
+          'Unable to connect to the database. The server is temporarily unavailable.',
+        code,
+      };
     default:
       return {
         status: HttpStatus.BAD_REQUEST,

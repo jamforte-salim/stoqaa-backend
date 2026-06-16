@@ -3,7 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import {
+  describeDatabaseTarget,
   getDatabaseEnvironment,
+  isLocalDatabaseHost,
   resolveDatabaseUrl,
 } from './database-url';
 
@@ -26,12 +28,29 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       adapter,
       log: dbEnv === 'production' ? ['error'] : ['warn', 'error'],
     });
-    this.logger.log(`Prisma configured for database environment: ${dbEnv}`);
+
+    const target = describeDatabaseTarget(connectionString);
+    this.logger.log(`Prisma configured for ${dbEnv} → ${target}`);
+
+    if (dbEnv === 'production' && isLocalDatabaseHost(connectionString)) {
+      this.logger.error(
+        'DATABASE_URL points to localhost in production. Remote deploys will fail with ECONNREFUSED.',
+      );
+    }
   }
 
   async onModuleInit() {
-    await this.$connect();
-    this.logger.log('Prisma connected');
+    try {
+      await this.$connect();
+      await this.$queryRaw`SELECT 1`;
+      this.logger.log('Prisma connected and database is reachable');
+    } catch (error) {
+      this.logger.error(
+        'Prisma could not connect to the database. Check DATABASE_URL / DATABASE_URL_PROD.',
+        error instanceof Error ? error.stack : error,
+      );
+      throw error;
+    }
   }
 
   async onModuleDestroy() {

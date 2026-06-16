@@ -37,7 +37,10 @@ services:
     env_file:
       - ../.env
     environment:
+      NODE_ENV: production
       DATABASE_URL: postgresql://stoqaa:stoqaa@postgres:5432/stoqaa?schema=public
+      DATABASE_URL_PROD: postgresql://stoqaa:stoqaa@postgres:5432/stoqaa?schema=public
+      DATABASE_URL_DEV: postgresql://stoqaa:stoqaa@postgres:5432/stoqaa?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
     ports:
