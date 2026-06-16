@@ -10,6 +10,12 @@ import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 
 import {
+  extractErrorCode,
+  isConnectionError,
+  mapConnectionError,
+  sanitizeClientMessage,
+} from './error-detail.util';
+import {
   mapPrismaException,
   mapPrismaInitializationException,
   mapPrismaValidationException,
@@ -67,6 +73,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     errors?: string[];
     code?: string;
   } {
+    if (isConnectionError(exception)) {
+      return mapConnectionError(extractErrorCode(exception));
+    }
+
     if (exception instanceof HttpException) {
       return this.fromHttpException(exception);
     }
@@ -99,9 +109,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     if (exception instanceof Error) {
+      const code = extractErrorCode(exception);
       return {
-        status: this.inferStatusFromMessage(exception.message),
-        message: this.sanitizeErrorMessage(exception.message),
+        status: this.inferStatusFromMessage(exception.message, code),
+        message: sanitizeClientMessage(exception.message),
+        code,
       };
     }
 
@@ -154,7 +166,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
   }
 
-  private inferStatusFromMessage(message: string): number {
+  private inferStatusFromMessage(
+    message: string,
+    code?: string,
+  ): number {
+    if (code && ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(code)) {
+      return HttpStatus.SERVICE_UNAVAILABLE;
+    }
+
     const lower = message.toLowerCase();
 
     if (
@@ -194,7 +213,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     if (
-      lower.includes('invalid') ||
       lower.includes('required') ||
       lower.includes('must be') ||
       lower.includes('validation')
@@ -203,11 +221,5 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     return HttpStatus.BAD_REQUEST;
-  }
-
-  private sanitizeErrorMessage(raw?: string): string {
-    if (!raw?.trim()) return 'An unexpected error occurred';
-    const firstLine = raw.split('\n').find((line) => line.trim().length);
-    return firstLine?.trim() ?? 'An unexpected error occurred';
   }
 }

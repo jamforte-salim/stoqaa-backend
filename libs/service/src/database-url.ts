@@ -1,5 +1,3 @@
-import { resolve } from 'node:path';
-
 export type DatabaseEnvironment = 'development' | 'production' | 'test';
 
 export interface DatabaseUrlEnv {
@@ -31,23 +29,42 @@ export function getDatabaseEnvironment(env: DatabaseUrlEnv = process.env): Datab
 /** Resolves the PostgreSQL URL for the current NODE_ENV (dev vs prod). */
 export function resolveDatabaseUrl(env: DatabaseUrlEnv = process.env): string {
   const dbEnv = getDatabaseEnvironment(env);
+  const direct = trimEnvValue(env.DATABASE_URL);
   const devUrl = trimEnvValue(env.DATABASE_URL_DEV);
   const prodUrl = trimEnvValue(env.DATABASE_URL_PROD);
-  const fallback = trimEnvValue(env.DATABASE_URL);
 
-  const url =
-    dbEnv === 'production'
-      ? prodUrl ?? fallback
-      : devUrl ?? fallback;
+  // DATABASE_URL is the universal override (Docker Compose, Railway, Neon, etc.)
+  if (direct) return direct;
+
+  const url = dbEnv === 'production' ? prodUrl : devUrl;
 
   if (!url) {
     const required =
       dbEnv === 'production' ? 'DATABASE_URL_PROD' : 'DATABASE_URL_DEV';
     throw new Error(
       `Missing database URL for ${dbEnv} (NODE_ENV=${env.NODE_ENV ?? 'development'}). ` +
-        `Set ${required} or DATABASE_URL in .env at ${resolve(process.cwd(), '.env')}.`,
+        `Set DATABASE_URL, ${required}, or both in your environment.`,
     );
   }
 
   return url;
+}
+
+export function describeDatabaseTarget(connectionString: string): string {
+  try {
+    const url = new URL(connectionString);
+    const db = url.pathname.replace(/^\//, '') || 'postgres';
+    return `${url.hostname}:${url.port || '5432'}/${db}`;
+  } catch {
+    return 'unparseable database URL';
+  }
+}
+
+export function isLocalDatabaseHost(connectionString: string): boolean {
+  try {
+    const host = new URL(connectionString).hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  } catch {
+    return false;
+  }
 }
