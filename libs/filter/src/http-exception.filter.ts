@@ -9,6 +9,22 @@ import {
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 
+import {
+  mapPrismaException,
+  mapPrismaInitializationException,
+  mapPrismaValidationException,
+} from './prisma-exception.util';
+
+export interface ErrorResponseBody {
+  success: false;
+  statusCode: number;
+  message: string;
+  errors?: string[];
+  code?: string;
+  path: string;
+  timestamp: string;
+}
+
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -18,38 +34,174 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    let status = HttpStatus.INTERNAL_SERVER_ERROR;
-    let message: any = 'Internal server error';
-    let code: string | undefined;
+    const { status, message, errors, code } = this.resolveException(exception);
 
-    if (exception instanceof HttpException) {
-      status = exception.getStatus();
-      const res = exception.getResponse() as any;
-      message = typeof res === 'string' ? res : res.message ?? res;
-    } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      code = exception.code;
-      if (exception.code === 'P2002') {
-        status = HttpStatus.CONFLICT;
-        message = `Unique constraint violated on: ${(exception.meta as any)?.target}`;
-      } else if (exception.code === 'P2025') {
-        status = HttpStatus.NOT_FOUND;
-        message = 'Record not found';
-      } else {
-        status = HttpStatus.BAD_REQUEST;
-        message = exception.message;
-      }
-    } else if (exception instanceof Error) {
-      message = exception.message;
-      this.logger.error(exception.stack);
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      this.logger.error(
+        `${request.method} ${request.url} → ${status}: ${message}`,
+        exception instanceof Error ? exception.stack : undefined,
+      );
+    } else {
+      this.logger.warn(
+        `${request.method} ${request.url} → ${status}: ${message}`,
+      );
     }
 
-    response.status(status).json({
+    const body: ErrorResponseBody = {
       success: false,
       statusCode: status,
-      code,
       message,
       path: request.url,
       timestamp: new Date().toISOString(),
-    });
+    };
+
+    if (errors?.length) body.errors = errors;
+    if (code) body.code = code;
+
+    response.status(status).json(body);
+  }
+
+  private resolveException(exception: unknown): {
+    status: number;
+    message: string;
+    errors?: string[];
+    code?: string;
+  } {
+    if (exception instanceof HttpException) {
+      return this.fromHttpException(exception);
+    }
+
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      const mapped = mapPrismaException(exception);
+      return {
+        status: mapped.status,
+        message: mapped.message,
+        code: mapped.code,
+      };
+    }
+
+    if (exception instanceof Prisma.PrismaClientValidationError) {
+      const mapped = mapPrismaValidationException(exception);
+      return {
+        status: mapped.status,
+        message: mapped.message,
+        code: mapped.code,
+      };
+    }
+
+    if (exception instanceof Prisma.PrismaClientInitializationError) {
+      const mapped = mapPrismaInitializationException(exception);
+      return {
+        status: mapped.status,
+        message: mapped.message,
+        code: mapped.code,
+      };
+    }
+
+    if (exception instanceof Error) {
+      return {
+        status: this.inferStatusFromMessage(exception.message),
+        message: exception.message || 'An unexpected error occurred',
+      };
+    }
+
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      message:
+        typeof exception === 'string'
+          ? exception
+          : 'An unexpected error occurred',
+    };
+  }
+
+  private fromHttpException(exception: HttpException): {
+    status: number;
+    message: string;
+    errors?: string[];
+    code?: string;
+  } {
+    const status = exception.getStatus();
+    const res = exception.getResponse();
+
+    if (typeof res === 'string') {
+      return { status, message: res };
+    }
+
+    const body = res as Record<string, unknown>;
+    const rawMessage = body.message;
+    const errors = Array.isArray(rawMessage)
+      ? rawMessage.map(String)
+      : Array.isArray(body.errors)
+        ? (body.errors as unknown[]).map(String)
+        : undefined;
+
+    let message: string;
+    if (typeof rawMessage === 'string') {
+      message = rawMessage;
+    } else if (errors?.length === 1) {
+      message = errors[0];
+    } else if (errors?.length) {
+      message = String(body.error ?? 'Validation failed');
+    } else {
+      message = exception.message || 'Request failed';
+    }
+
+    return {
+      status,
+      message,
+      errors,
+      code: typeof body.code === 'string' ? body.code : undefined,
+    };
+  }
+
+  private inferStatusFromMessage(message: string): number {
+    const lower = message.toLowerCase();
+
+    if (
+      lower.includes('jwt') ||
+      lower.includes('unauthorized') ||
+      lower.includes('invalid credentials')
+    ) {
+      return HttpStatus.UNAUTHORIZED;
+    }
+
+    if (lower.includes('forbidden') || lower.includes('permission')) {
+      return HttpStatus.FORBIDDEN;
+    }
+
+    if (
+      lower.includes('not found') ||
+      lower.includes('does not exist') ||
+      lower.includes('could not find')
+    ) {
+      return HttpStatus.NOT_FOUND;
+    }
+
+    if (
+      lower.includes('unique') ||
+      lower.includes('already exists') ||
+      lower.includes('duplicate')
+    ) {
+      return HttpStatus.CONFLICT;
+    }
+
+    if (
+      lower.includes('invalid') ||
+      lower.includes('required') ||
+      lower.includes('must be') ||
+      lower.includes('validation')
+    ) {
+      return HttpStatus.BAD_REQUEST;
+    }
+
+    if (
+      lower.includes('connect') ||
+      lower.includes('database') ||
+      lower.includes('econnrefused')
+    ) {
+      return HttpStatus.SERVICE_UNAVAILABLE;
+    }
+
+    return HttpStatus.BAD_REQUEST;
   }
 }

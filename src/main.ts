@@ -2,6 +2,7 @@ import "./register-paths";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { Logger, ValidationPipe } from "@nestjs/common";
+import { HttpExceptionFilter, validationExceptionFactory } from "@app/filter";
 import { ConfigService } from "@nestjs/config";
 import * as express from "express";
 import {
@@ -23,11 +24,13 @@ async function bootstrap() {
   // app.useGlobalInterceptors(new EncryptionInterceptor());
 
   app.use(helmet());
+  app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: false,
+      exceptionFactory: validationExceptionFactory,
     }),
   );
   app.enableCors({ origin: true, credentials: true });
@@ -35,8 +38,6 @@ async function bootstrap() {
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
   const config = app.get(ConfigService);
-  // app.useGlobalFilters(new HttpExceptionFilter())
-
 
   const globalPrefix = "v1";
   app.setGlobalPrefix(globalPrefix);
