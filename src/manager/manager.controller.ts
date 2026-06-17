@@ -285,6 +285,7 @@ export class ManagerController {
   // ─── Inventory ─────────────────────────────────────────────────────────────
 
   @Get('inventory/summary')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Inventory KPI cards',
     description: 'Total products, in stock, low stock, and out of stock counts.',
@@ -295,6 +296,7 @@ export class ManagerController {
   }
 
   @Get('inventory/products')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Product list for inventory screen',
     description: 'Optional search by name or barcode. Returns stock status per row.',
@@ -308,6 +310,7 @@ export class ManagerController {
   }
 
   @Get('inventory/products/:id')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Product detail for edit screen' })
   @ApiOkResponse({ type: InventoryProductDetailResponseDto })
   getProduct(
@@ -318,6 +321,7 @@ export class ManagerController {
   }
 
   @Post('inventory/products')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @UseInterceptors(FilesInterceptor('productImage', 1))
   @ApiOperation({
     summary: 'Add product',
@@ -333,6 +337,7 @@ export class ManagerController {
   }
 
   @Patch('inventory/products/:id')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @UseInterceptors(FilesInterceptor('productImage', 1))
   @ApiOperation({ summary: 'Edit product (name, barcode, prices, photo)' })
   @ApiOkResponse({ type: InventoryProductDetailResponseDto })
@@ -346,6 +351,7 @@ export class ManagerController {
   }
 
   @Get('inventory/products/:id/adjust-preview')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Preview stock adjustment',
     description: 'Shows current stock and computed new stock before confirming.',
@@ -364,6 +370,7 @@ export class ManagerController {
   }
 
   @Post('inventory/adjust')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Confirm stock adjustment',
     description:
