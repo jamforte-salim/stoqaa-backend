@@ -309,6 +309,21 @@ export class ManagerController {
     return this.manager.listInventoryProducts(user, query);
   }
 
+  @Get('inventory/products/barcode/:barcode')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Lookup product by barcode',
+    description: 'Fast single-product lookup for barcode scanning.',
+  })
+  @ApiParam({ name: 'barcode', example: '1234567890123' })
+  @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+  getProductByBarcode(
+    @CurrentUser() user: AuthUser,
+    @Param('barcode') barcode: string,
+  ) {
+    return this.manager.getProductByBarcode(user, barcode);
+  }
+
   @Get('inventory/products/:id')
   @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Product detail for edit screen' })
@@ -350,15 +365,43 @@ export class ManagerController {
     return this.manager.updateProduct(user, id, dto, images?.[0]);
   }
 
+  @Delete('inventory/products/:id')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Archive product (soft delete)',
+    description:
+      'Sets active=false. Product is hidden from inventory but preserved for historical sales data.',
+  })
+  @ApiOkResponse({
+    schema: { example: { message: 'Product archived' } },
+  })
+  deleteProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.manager.deleteProduct(user, id);
+  }
+
   @Get('inventory/products/:id/adjust-preview')
   @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Preview stock adjustment',
-    description: 'Shows current stock and computed new stock before confirming.',
+    description:
+      'Shows current stock and computed new stock before confirming. ' +
+      'For SET type, pass the target absolute quantity in the quantity param.',
   })
   @ApiOkResponse({ type: StockAdjustPreviewResponseDto })
-  @ApiQuery({ name: 'type', enum: InventoryAdjustmentType })
-  @ApiQuery({ name: 'quantity', type: Number, example: 10 })
+  @ApiQuery({
+    name: 'type',
+    enum: InventoryAdjustmentType,
+    description: 'ADD, REMOVE, or SET (for physical count)',
+  })
+  @ApiQuery({
+    name: 'quantity',
+    type: Number,
+    example: 10,
+    description: 'For ADD/REMOVE: delta. For SET: the new absolute stock count.',
+  })
   adjustPreview(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
@@ -374,13 +417,23 @@ export class ManagerController {
   @ApiOperation({
     summary: 'Confirm stock adjustment',
     description:
-      'ADD reasons: RESTOCK, RETURN, EXPIRED (replacement). REMOVE reasons: DAMAGED, EXPIRED, LOST (theft/loss).',
+      'Types: ADD (increase), REMOVE (decrease), SET (absolute count after physical inventory). ' +
+      'ADD reasons: RESTOCK, RETURN. REMOVE reasons: DAMAGED, EXPIRED, LOST. ' +
+      'SET reasons: PHYSICAL_COUNT, MANUAL_CORRECTION. ' +
+      'For SET, use newQuantity instead of quantity.',
   })
   @ApiOkResponse({
     schema: {
       example: {
         message: 'Stock adjusted',
-        data: { id: 1, type: 'ADD', quantity: 10, reason: 'RESTOCK' },
+        data: {
+          id: 1,
+          type: 'SET',
+          quantity: 5,
+          reason: 'PHYSICAL_COUNT',
+          previousQuantity: 45,
+          newQuantity: 50,
+        },
       },
     },
   })

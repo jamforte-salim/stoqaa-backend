@@ -500,7 +500,7 @@ export class ManagerService {
   previewAdjustStock(
     user: AuthUser,
     productId: number,
-    type: InventoryAdjustmentType,
+    type: InventoryAdjustmentType | 'SET',
     quantity: number,
   ) {
     const storeId = this.storeId(user);
@@ -512,9 +512,16 @@ export class ManagerService {
       .then((product) => {
         if (!product) throw new NotFoundException('Product not found');
         const currentStock = product.inventory?.quantity ?? 0;
-        const delta =
-          type === InventoryAdjustmentType.ADD ? quantity : -quantity;
-        const newStock = currentStock + delta;
+
+        let newStock: number;
+        if (type === 'SET') {
+          newStock = quantity;
+        } else {
+          const delta =
+            type === InventoryAdjustmentType.ADD ? quantity : -quantity;
+          newStock = currentStock + delta;
+        }
+
         if (newStock < 0) {
           throw new BadRequestException('Insufficient stock for this adjustment');
         }
@@ -525,7 +532,7 @@ export class ManagerService {
             productName: product.name,
             currentStock,
             type,
-            quantity,
+            quantity: type === 'SET' ? Math.abs(quantity - currentStock) : quantity,
             newStock,
           },
         });
@@ -538,6 +545,18 @@ export class ManagerService {
     image?: Express.Multer.File,
   ) {
     return this.products.create(user, dto, image);
+  }
+
+  async getProductByBarcode(user: AuthUser, barcode: string) {
+    const result = await this.products.findByBarcode(user, barcode);
+    return serviceResponse({
+      message: result.message,
+      data: this.mapProductDetail(result.data),
+    });
+  }
+
+  async deleteProduct(user: AuthUser, productId: number) {
+    return this.products.remove(user, productId);
   }
 
   adjustStock(user: AuthUser, dto: AdjustStockDto) {
