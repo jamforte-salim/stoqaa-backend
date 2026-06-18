@@ -85,9 +85,9 @@ jobs:
             "$SSH_USER@$SSH_HOST" \
             "docker service update \
               --force \
-              --resolve-image never \
               --image '$IMAGE_NAME:latest' \
               '$SERVICE_NAME'"
+
 
       - name: Verify deployment
         env:
