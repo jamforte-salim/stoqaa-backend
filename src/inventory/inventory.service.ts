@@ -61,16 +61,44 @@ export class InventoryService {
     if (!product) throw new NotFoundException('Product not found');
 
     const current = product.inventory?.quantity ?? 0;
-    const delta = data.type === InventoryAdjustmentType.ADD ? data.quantity : -data.quantity;
-    if (current + delta < 0) {
+
+    let newQuantity: number;
+    let recordedQuantity: number;
+
+    if (data.type === 'SET') {
+      if (data.newQuantity == null) {
+        throw new BadRequestException(
+          'newQuantity is required when type is SET',
+        );
+      }
+      newQuantity = data.newQuantity;
+      recordedQuantity = Math.abs(newQuantity - current);
+    } else {
+      if (data.quantity == null || data.quantity < 1) {
+        throw new BadRequestException(
+          'quantity is required and must be >= 1 for ADD/REMOVE',
+        );
+      }
+      const delta =
+        data.type === InventoryAdjustmentType.ADD
+          ? data.quantity
+          : -data.quantity;
+      newQuantity = current + delta;
+      recordedQuantity = data.quantity;
+    }
+
+    if (newQuantity < 0) {
       throw new BadRequestException('Insufficient stock for this adjustment');
     }
+
+    const defaultReason =
+      data.type === 'SET' ? 'PHYSICAL_COUNT' : 'MANUAL_CORRECTION';
 
     const adjustment = await this.prisma.$transaction(async (tx) => {
       await tx.inventory.upsert({
         where: { productId: product.id },
-        update: { quantity: { increment: delta } },
-        create: { productId: product.id, storeId, quantity: Math.max(0, delta) },
+        update: { quantity: newQuantity },
+        create: { productId: product.id, storeId, quantity: newQuantity },
       });
       return tx.inventoryAdjustment.create({
         data: {
@@ -78,13 +106,25 @@ export class InventoryService {
           productId: product.id,
           userId: user.id,
           type: data.type,
-          quantity: data.quantity,
-          reason: data.reason ?? 'MANUAL_CORRECTION',
-          note: data.note,
+          quantity: recordedQuantity,
+          reason: data.reason ?? defaultReason,
+          note:
+            data.note ??
+            (data.type === 'SET'
+              ? `Physical count: ${current} → ${newQuantity}`
+              : undefined),
         },
       });
     });
-    return serviceResponse({ message: 'Stock adjusted', data: adjustment });
+
+    return serviceResponse({
+      message: 'Stock adjusted',
+      data: {
+        ...adjustment,
+        previousQuantity: current,
+        newQuantity,
+      },
+    });
   }
 
   async listAdjustments(user: AuthUser, productId?: number) {

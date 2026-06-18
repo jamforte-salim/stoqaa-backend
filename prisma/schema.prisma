@@ -42,6 +42,7 @@ enum SaleStatus {
 enum InventoryAdjustmentType {
   ADD
   REMOVE
+  SET
 }
 
 enum InventoryAdjustmentReason {
@@ -51,6 +52,7 @@ enum InventoryAdjustmentReason {
   MANUAL_CORRECTION
   RESTOCK
   RETURN
+  PHYSICAL_COUNT
   OTHER
 }
 
