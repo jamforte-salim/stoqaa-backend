@@ -17,6 +17,7 @@ import {
 import {
   PrismaService,
   generateReceiptNumber,
+  isAdmin,
   serviceResponse,
   paginate,
 } from '@app/service';
@@ -58,7 +59,7 @@ export class SalesService {
   }
 
   async checkoutForCashier(user: AuthUser, data: CashierCheckoutDto) {
-    if (user.role !== UserRole.CASHIER) {
+    if (!isAdmin(user) && user.role !== UserRole.CASHIER) {
       throw new ForbiddenException('Only cashiers can use this checkout');
     }
     if (data.signInPin) {
@@ -331,11 +332,14 @@ export class SalesService {
   }
 
   async refundForOwner(user: AuthUser, id: number, data: RefundSaleDto) {
-    if (user.role !== UserRole.STORE_OWNER) {
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can use this refund');
     }
     const sale = await this.prisma.sale.findFirst({
-      where: { id, store: { ownerId: user.id } },
+      where: {
+        id,
+        ...(isAdmin(user) ? {} : { store: { ownerId: user.id } }),
+      },
       include: { items: true },
     });
     if (!sale) throw new NotFoundException('Sale not found');

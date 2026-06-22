@@ -34,6 +34,7 @@ import {
 } from '@app/dto';
 import {
   isValidUniqueSixDigitPin,
+  isAdmin,
   PrismaService,
   serviceResponse,
   StaffPolicy,
@@ -62,15 +63,20 @@ export class StoreOwnerService {
   ) {}
 
   private assertOwner(user: AuthUser) {
+    if (isAdmin(user)) return;
     if (user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can use this API');
     }
   }
 
+  private ownerScope(user: AuthUser): { ownerId?: number } {
+    return isAdmin(user) ? {} : { ownerId: user.id };
+  }
+
   private async ownedStoreIds(user: AuthUser, businessId?: number) {
     const stores = await this.prisma.store.findMany({
       where: {
-        ownerId: user.id,
+        ...this.ownerScope(user),
         ...(businessId ? { businessId } : {}),
       },
       select: { id: true, organizationId: true, name: true, businessId: true },
@@ -125,7 +131,7 @@ export class StoreOwnerService {
   async getOnboarding(user: AuthUser) {
     this.assertOwner(user);
     const businesses = await this.prisma.business.findMany({
-      where: { ownerId: user.id },
+      where: this.ownerScope(user),
       include: { _count: { select: { stores: true } } },
       orderBy: { createdAt: 'asc' },
     });
@@ -179,7 +185,7 @@ export class StoreOwnerService {
         },
       }),
       this.prisma.store.findMany({
-        where: { ownerId: user.id },
+        where: this.ownerScope(user),
         include: {
           _count: {
             select: {
@@ -245,7 +251,10 @@ export class StoreOwnerService {
     }
 
     const store = await this.prisma.store.findFirst({
-      where: { organizationId: dto.organizationId, ownerId: user.id },
+      where: {
+        organizationId: dto.organizationId,
+        ...this.ownerScope(user),
+      },
       select: {
         id: true,
         organizationId: true,
@@ -372,7 +381,7 @@ export class StoreOwnerService {
   async getSubscription(user: AuthUser, businessId: number) {
     this.assertOwner(user);
     const business = await this.prisma.business.findFirst({
-      where: { id: businessId, ownerId: user.id },
+      where: { id: businessId, ...this.ownerScope(user) },
       select: {
         id: true,
         name: true,
@@ -398,7 +407,7 @@ export class StoreOwnerService {
       throw new BadRequestException('Invalid subscription plan');
     }
     const existing = await this.prisma.business.findFirst({
-      where: { id: businessId, ownerId: user.id },
+      where: { id: businessId, ...this.ownerScope(user) },
     });
     if (!existing) throw new NotFoundException('Business not found');
 
@@ -602,7 +611,7 @@ export class StoreOwnerService {
       where: { organizationId },
       select: { id: true, ownerId: true },
     });
-    if (!store || store.ownerId !== user.id) {
+    if (!store || (!isAdmin(user) && store.ownerId !== user.id)) {
       throw new ForbiddenException('Store not found');
     }
 
@@ -779,7 +788,7 @@ export class StoreOwnerService {
     const sale = await this.prisma.sale.findFirst({
       where: {
         id: saleId,
-        store: { ownerId: user.id },
+        store: this.ownerScope(user),
       },
       include: {
         items: true,
@@ -869,7 +878,7 @@ export class StoreOwnerService {
     const staff = await this.prisma.user.findFirst({
       where: {
         id: staffId,
-        store: { ownerId: user.id },
+        store: this.ownerScope(user),
         role: {
           in: [
             UserRole.MANAGER,
@@ -921,7 +930,7 @@ export class StoreOwnerService {
   async deactivateStaff(user: AuthUser, staffId: number) {
     this.assertOwner(user);
     const staff = await this.prisma.user.findFirst({
-      where: { id: staffId, store: { ownerId: user.id } },
+      where: { id: staffId, store: this.ownerScope(user) },
     });
     if (!staff) throw new NotFoundException('Staff not found');
 
@@ -1032,7 +1041,7 @@ export class StoreOwnerService {
 
   private async assertOwnsStore(user: AuthUser, organizationId: string) {
     const store = await this.prisma.store.findFirst({
-      where: { organizationId, ownerId: user.id },
+      where: { organizationId, ...this.ownerScope(user) },
     });
     if (!store) throw new NotFoundException('Store not found');
     return store;
@@ -1063,7 +1072,7 @@ export class StoreOwnerService {
     return this.prisma.store
       .findMany({
         where: {
-          ownerId: user.id,
+          ...this.ownerScope(user),
           ...(businessId ? { businessId } : {}),
         },
         include: {
@@ -1142,7 +1151,7 @@ export class StoreOwnerService {
       .findMany({
         where: {
           store: {
-            ownerId: user.id,
+            ...this.ownerScope(user),
             ...(businessId ? { businessId } : {}),
           },
           role: {
@@ -1201,7 +1210,7 @@ export class StoreOwnerService {
     const target = await this.prisma.user.findFirst({
       where: {
         id,
-        store: { ownerId: user.id },
+        store: this.ownerScope(user),
       },
     });
     if (!target) throw new NotFoundException('Staff not found');

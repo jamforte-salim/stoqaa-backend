@@ -59,7 +59,7 @@ import { StoreOwnerService } from './store-owner.service';
 
 @ApiBearerAuth('access-token')
 @ApiTags('Store Owner')
-@Roles(UserRole.STORE_OWNER)
+@Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
 @Controller('store-owner')
 export class StoreOwnerController {
   constructor(private readonly owner: StoreOwnerService) {}

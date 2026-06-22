@@ -57,7 +57,7 @@ export class AuthController {
     return this.auth.changePassword(user.id, dto);
   }
 
-  @Roles(UserRole.STORE_OWNER)
+  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Get('locations')
   @ApiOperation({ summary: 'List all locations owned by the current store owner' })
   @ApiOkResponse({ type: OwnerLocationsResponseDto })
@@ -66,14 +66,14 @@ export class AuthController {
   }
 
   /** @deprecated Use GET /auth/locations */
-  @Roles(UserRole.STORE_OWNER)
+  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Get('stores')
   @ApiOkResponse({ type: OwnerLocationsResponseDto })
   listMyStores(@CurrentUser() user: AuthUser) {
     return this.auth.listMyStores(user.id);
   }
 
-  @Roles(UserRole.STORE_OWNER)
+  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Post('locations/:id/switch')
   @ApiOperation({ summary: 'Switch active location and receive fresh tokens' })
   @ApiOkResponse({ type: SwitchLocationResponseDto })
@@ -82,7 +82,7 @@ export class AuthController {
   }
 
   /** @deprecated Use POST /auth/locations/:id/switch */
-  @Roles(UserRole.STORE_OWNER)
+  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Post('stores/:id/switch')
   @ApiOkResponse({ type: SwitchLocationResponseDto })
   switchStore(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {

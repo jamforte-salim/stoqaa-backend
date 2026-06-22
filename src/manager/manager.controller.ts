@@ -287,7 +287,6 @@ export class ManagerController {
   @Get('inventory/summary')
   @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
-    summary: 'Inventory KPI cards',
     description: 'Total products, in stock, low stock, and out of stock counts.',
   })
   @ApiOkResponse({ type: InventorySummaryResponseDto })
