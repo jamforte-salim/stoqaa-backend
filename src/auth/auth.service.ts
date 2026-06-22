@@ -14,6 +14,7 @@ import * as crypto from 'crypto';
 
 import {
   isValidUniqueSixDigitPin,
+  isAdmin,
   PrismaService,
   serviceResponse,
 } from '@app/service';
@@ -313,10 +314,10 @@ export class AuthService {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
-    if (user.role !== UserRole.STORE_OWNER)
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER)
       throw new ForbiddenException('Only store owners can list locations');
     const stores = await this.prisma.store.findMany({
-      where: { ownerId: userId },
+      where: isAdmin(user) ? {} : { ownerId: userId },
       select: {
         id: true,
         organizationId: true,
@@ -333,12 +334,12 @@ export class AuthService {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
-    if (user.role !== UserRole.STORE_OWNER)
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER)
       throw new ForbiddenException('Only store owners can switch locations');
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
     });
-    if (!store || store.ownerId !== userId)
+    if (!store || (!isAdmin(user) && store.ownerId !== userId))
       throw new NotFoundException('Store not found or not owned by you');
 
     await this.prisma.user.update({

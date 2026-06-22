@@ -20,6 +20,7 @@ import {
 import {
   generateOrganizationId,
   generateStaffUsername,
+  isAdmin,
   PrismaService,
   serviceResponse,
   StaffPolicy,
@@ -73,7 +74,7 @@ export class StoresService {
   }
 
   async createForOwner(user: AuthUser, data: CreateStoreDto) {
-    if (user.role !== UserRole.STORE_OWNER) {
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can create locations');
     }
 
@@ -113,7 +114,7 @@ export class StoresService {
         organizationId: orgId,
         location,
         businessId,
-        ownerId: user.id,
+        ownerId: isAdmin(user) ? business.ownerId : user.id,
         settings: { create: { currency: data.currency } },
       },
       include: {
@@ -157,7 +158,7 @@ export class StoresService {
     organizationId: string,
     data: UpdateStoreDto,
   ) {
-    if (user.role !== UserRole.STORE_OWNER) {
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can update locations');
     }
 
@@ -289,7 +290,7 @@ export class StoresService {
     organizationId: string,
     dto: BulkCreateStaffDto,
   ) {
-    if (user.role !== UserRole.STORE_OWNER) {
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can bulk-add staff');
     }
     const store = await this.requireStoreForStaff(user, organizationId);
@@ -368,6 +369,7 @@ export class StoresService {
 
   async update(user: AuthUser, data: UpdateStoreDto) {
     if (
+      !isAdmin(user) &&
       user.role !== UserRole.STORE_OWNER &&
       user.role !== UserRole.MANAGER
     ) {

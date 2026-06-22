@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InventoryAdjustmentType, Prisma, UserRole } from '@prisma/client';
 
-import { PrismaService, serviceResponse } from '@app/service';
+import { PrismaService, isAdmin, serviceResponse } from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { AdjustStockDto, LowStockQueryDto } from '@app/dto';
 import { UsersService } from '../users/users.service';
@@ -48,7 +48,7 @@ export class InventoryService {
   async adjust(user: AuthUser, data: AdjustStockDto) {
     const storeId = this.storeId(user);
 
-    if (user.role === UserRole.INVENTORY_MANAGER) {
+    if (user.role === UserRole.INVENTORY_MANAGER && !isAdmin(user)) {
       if (!data.pin) throw new UnauthorizedException('Stock PIN required');
       const ok = await this.users.verifyStockPin(user.id, data.pin);
       if (!ok) throw new UnauthorizedException('Invalid stock PIN');

@@ -7,7 +7,7 @@ import { UserRole } from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import { CreateBusinessDto, UpdateBusinessDto } from '@app/dto';
-import { PrismaService, serviceResponse } from '@app/service';
+import { PrismaService, serviceResponse, isAdmin } from '@app/service';
 
 const staffSelect = {
   id: true,
@@ -53,7 +53,7 @@ export class BusinessesService {
   async listMine(actor: AuthUser) {
     this.assertStoreOwner(actor);
     const businesses = await this.prisma.business.findMany({
-      where: { ownerId: actor.id },
+      where: this.businessScope(actor),
       include: {
         stores: {
           select: {
@@ -168,8 +168,13 @@ export class BusinessesService {
   }
 
   private assertStoreOwner(actor: AuthUser) {
+    if (isAdmin(actor)) return;
     if (actor.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can manage businesses');
     }
+  }
+
+  private businessScope(actor: AuthUser): { ownerId?: number } {
+    return isAdmin(actor) ? {} : { ownerId: actor.id };
   }
 }

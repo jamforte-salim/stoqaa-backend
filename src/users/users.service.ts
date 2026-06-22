@@ -9,6 +9,7 @@ import * as bcrypt from 'bcrypt';
 
 import {
   generateStaffUsername,
+  isAdmin,
   isValidUniqueSixDigitPin,
   PrismaService,
   serviceResponse,
@@ -119,7 +120,11 @@ export class UsersService {
     const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
     if (!target) throw new NotFoundException('Staff not found');
 
-    if (target.role === UserRole.MANAGER && actor.role !== UserRole.STORE_OWNER) {
+    if (
+      target.role === UserRole.MANAGER &&
+      !isAdmin(actor) &&
+      actor.role !== UserRole.STORE_OWNER
+    ) {
       throw new ForbiddenException('Only the store owner can edit a general manager');
     }
 
