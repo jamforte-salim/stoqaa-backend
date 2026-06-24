@@ -8,6 +8,7 @@ import {
   Body,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -43,6 +44,7 @@ export class UploadController {
   @ApiCreatedResponse({ type: UploadImageResponseDto })
   @UseInterceptors(
     FileInterceptor('image', {
+      storage: memoryStorage(),
       limits: { fileSize: IMAGE_MAX_BYTES },
       fileFilter: (_req, file, cb) => {
         if (!file.mimetype?.startsWith('image/')) {

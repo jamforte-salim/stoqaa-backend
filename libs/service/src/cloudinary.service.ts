@@ -19,11 +19,24 @@ export interface CloudinaryUploadResult {
   resourceType: string;
 }
 
+function trimEnvValue(value?: string): string | undefined {
+  if (value == null || value === '') return undefined;
+  let v = value.trim();
+  if (
+    (v.startsWith('"') && v.endsWith('"')) ||
+    (v.startsWith("'") && v.endsWith("'"))
+  ) {
+    v = v.slice(1, -1);
+  }
+  return v || undefined;
+}
+
 @Injectable()
 export class CloudinaryService implements OnModuleInit {
   private readonly logger = new Logger(CloudinaryService.name);
   private enabled = false;
   private defaultFolder = 'stoqaa';
+  private cloudName?: string;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -31,17 +44,18 @@ export class CloudinaryService implements OnModuleInit {
     return this.enabled;
   }
 
-  onModuleInit() {
+  async onModuleInit() {
     const explicitlyDisabled =
-      this.config.get<string>('CLOUDINARY_ENABLED')?.toLowerCase() === 'false';
+      trimEnvValue(this.config.get<string>('CLOUDINARY_ENABLED'))?.toLowerCase() ===
+      'false';
     if (explicitlyDisabled) {
       this.logger.log('Cloudinary disabled (CLOUDINARY_ENABLED=false)');
       return;
     }
 
-    const cloudName = this.config.get<string>('CLOUDINARY_CLOUD_NAME');
-    const apiKey = this.config.get<string>('CLOUDINARY_API_KEY');
-    const apiSecret = this.config.get<string>('CLOUDINARY_API_SECRET');
+    const cloudName = trimEnvValue(this.config.get<string>('CLOUDINARY_CLOUD_NAME'));
+    const apiKey = trimEnvValue(this.config.get<string>('CLOUDINARY_API_KEY'));
+    const apiSecret = trimEnvValue(this.config.get<string>('CLOUDINARY_API_SECRET'));
 
     if (!cloudName || !apiKey || !apiSecret) {
       this.logger.warn(
@@ -58,16 +72,31 @@ export class CloudinaryService implements OnModuleInit {
     });
 
     this.defaultFolder =
-      this.config.get<string>('CLOUDINARY_FOLDER')?.trim() || 'stoqaa';
-    this.enabled = true;
-    this.logger.log(`Cloudinary ready (folder: ${this.defaultFolder})`);
+      trimEnvValue(this.config.get<string>('CLOUDINARY_FOLDER')) || 'stoqaa';
+    this.cloudName = cloudName;
+
+    try {
+      await cloudinary.api.ping();
+      this.enabled = true;
+      this.logger.log(
+        `Cloudinary ready (cloud: ${cloudName}, folder: ${this.defaultFolder})`,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Cloudinary ping failed for cloud "${cloudName}": ${message}`,
+      );
+    }
   }
 
   private assertEnabled(): void {
     if (!this.enabled) {
-      throw new ServiceUnavailableException(
-        'Image storage is not available. Configure Cloudinary credentials.',
-      );
+      throw new ServiceUnavailableException({
+        message:
+          'Image storage is not available. Verify CLOUDINARY_* env vars and that CLOUDINARY_ENABLED is not false.',
+        code: 'CLOUDINARY_UNAVAILABLE',
+        cloudName: this.cloudName,
+      });
     }
   }
 
@@ -77,11 +106,16 @@ export class CloudinaryService implements OnModuleInit {
   ): Promise<CloudinaryUploadResult> {
     this.assertEnabled();
 
-    let buffer: Buffer = (file as any).buffer;
-    const tmpPath = (file as any).path as string | undefined;
+    let buffer: Buffer | undefined = file.buffer;
+    const tmpPath = file.path;
 
-    if (!buffer) {
-      if (!tmpPath) throw new Error('Uploaded file has no buffer or path');
+    if (!buffer?.length) {
+      if (!tmpPath) {
+        throw new ServiceUnavailableException({
+          message: 'Uploaded file is empty or unreadable',
+          code: 'UPLOAD_FILE_EMPTY',
+        });
+      }
       buffer = await readFile(tmpPath);
     }
 
@@ -90,8 +124,12 @@ export class CloudinaryService implements OnModuleInit {
       if (tmpPath) await unlink(tmpPath).catch(() => undefined);
       return result;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new ServiceUnavailableException(`Failed to upload image: ${message}`);
+      const message = this.formatCloudinaryError(error);
+      this.logger.error(`Cloudinary upload failed: ${message}`);
+      throw new ServiceUnavailableException({
+        message: `Failed to upload image: ${message}`,
+        code: 'CLOUDINARY_UPLOAD_FAILED',
+      });
     }
   }
 
@@ -130,8 +168,11 @@ export class CloudinaryService implements OnModuleInit {
       }
       return { publicId };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new ServiceUnavailableException(`Failed to delete image: ${message}`);
+      const message = this.formatCloudinaryError(error);
+      throw new ServiceUnavailableException({
+        message: `Failed to delete image: ${message}`,
+        code: 'CLOUDINARY_DELETE_FAILED',
+      });
     }
   }
 
@@ -155,6 +196,14 @@ export class CloudinaryService implements OnModuleInit {
       path = path.slice(0, lastDot);
     }
     return decodeURIComponent(path);
+  }
+
+  private formatCloudinaryError(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    if (typeof error === 'object' && error && 'message' in error) {
+      return String((error as { message: unknown }).message);
+    }
+    return String(error);
   }
 
   private toUploadResult(result: UploadApiResponse): CloudinaryUploadResult {

@@ -26,7 +26,6 @@ import {
   paymentMethodLabel,
   percentChange,
 } from '../manager/manager-report.util';
-import { BusinessesService } from '../businesses/businesses.service';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
 
 const COMPLETED_SALE: SaleStatus[] = [
@@ -53,7 +52,6 @@ const ORDER_STATUS_LABELS: Record<SaleStatus, string> = {
 export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly businesses: BusinessesService,
     private readonly analytics: StoreAnalyticsService,
   ) {}
 
@@ -408,7 +406,99 @@ export class AdminService {
   }
 
   async getBusiness(actor: AuthUser, id: number) {
-    return this.businesses.findOne(actor, id);
+    const business = await this.prisma.business.findUnique({
+      where: { id },
+      include: {
+        owner: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            role: true,
+            active: true,
+            isOnline: true,
+            lastLoginAt: true,
+            createdAt: true,
+            activeStore: {
+              select: {
+                id: true,
+                organizationId: true,
+                name: true,
+                location: true,
+              },
+            },
+          },
+        },
+        stores: {
+          include: {
+            settings: true,
+            users: {
+              where: { role: { in: STAFF_ROLES } },
+              select: {
+                id: true,
+                name: true,
+                username: true,
+                role: true,
+                email: true,
+                phone: true,
+                active: true,
+                isOnline: true,
+                lastLoginAt: true,
+                createdAt: true,
+                signInPinHash: true,
+              },
+              orderBy: { name: 'asc' },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+
+    if (!business) throw new NotFoundException('Business not found');
+
+    const stores = business.stores.map(({ users, ...store }) => ({
+      ...store,
+      staffCount: users.length,
+      staff: users.map((member) => ({
+        id: member.id,
+        name: member.name,
+        username: member.username,
+        role: member.role,
+        email: member.email,
+        phone: member.phone,
+        active: member.active,
+        isOnline: member.isOnline,
+        lastLoginAt: member.lastLoginAt,
+        createdAt: member.createdAt,
+        signInPinConfigured: Boolean(member.signInPinHash),
+        storeId: store.id,
+        organizationId: store.organizationId,
+        storeName: store.name,
+        storeLocation: store.location,
+      })),
+    }));
+
+    const staff = stores.flatMap((store) => store.staff);
+
+    const {
+      stores: _stores,
+      owner,
+      ...businessFields
+    } = business;
+
+    return serviceResponse({
+      message: 'Business retrieved with owner and staff',
+      data: {
+        ...businessFields,
+        owner,
+        storeCount: stores.length,
+        staffCount: staff.length,
+        staff,
+        stores,
+      },
+    });
   }
 
   async updateBusiness(id: number, dto: AdminUpdateBusinessDto) {
