@@ -33,6 +33,7 @@ import {
   AdminOwnersListResponseDto,
   AdminOwnerDetailResponseDto,
   AdminBusinessesListResponseDto,
+  AdminBusinessDetailResponseDto,
   AdminStoresListResponseDto,
   AdminOrdersListResponseDto,
   AdminOrderDetailResponseDto,
@@ -146,6 +147,7 @@ export class AdminController {
     description: 'Full business with stores and staff (support view).',
   })
   @ApiParam({ name: 'id', example: 1 })
+  @ApiOkResponse({ type: AdminBusinessDetailResponseDto })
   getBusiness(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,

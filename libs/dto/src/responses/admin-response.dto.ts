@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 
 import { ChartPointDto, FinancialKpiDto, RecentTransactionDto } from './manager-response.dto';
+import { BusinessDetailStoreDto, StoreSummaryDto } from './onboarding-response.dto';
 
 export class AdminProfileDto {
   @ApiProperty({ example: 1 })
@@ -251,6 +252,131 @@ export class AdminBusinessesListResponseDto {
 
   @ApiProperty({ type: AdminBusinessesListDataDto })
   data: AdminBusinessesListDataDto;
+}
+
+export class AdminBusinessOwnerDto {
+  @ApiProperty({ example: 5 })
+  id: number;
+
+  @ApiProperty({ example: 'Ada Okonkwo' })
+  name: string;
+
+  @ApiProperty({ example: 'ada@example.com' })
+  email: string;
+
+  @ApiPropertyOptional({ example: '08012345678' })
+  phone?: string | null;
+
+  @ApiProperty({ enum: UserRole, example: UserRole.STORE_OWNER })
+  role: UserRole;
+
+  @ApiProperty({ example: true })
+  active: boolean;
+
+  @ApiProperty({ example: false })
+  isOnline: boolean;
+
+  @ApiPropertyOptional()
+  lastLoginAt?: Date | null;
+
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiPropertyOptional({ type: StoreSummaryDto })
+  activeStore?: StoreSummaryDto | null;
+}
+
+export class AdminBusinessStaffMemberDto {
+  @ApiProperty({ example: 10 })
+  id: number;
+
+  @ApiProperty({ example: 'John Ade' })
+  name: string;
+
+  @ApiPropertyOptional({ example: 'johvi4821' })
+  username?: string | null;
+
+  @ApiProperty({ enum: UserRole, example: UserRole.CASHIER })
+  role: UserRole;
+
+  @ApiPropertyOptional({ example: 'john@example.com' })
+  email?: string | null;
+
+  @ApiPropertyOptional({ example: '08098765432' })
+  phone?: string | null;
+
+  @ApiProperty({ example: true })
+  active: boolean;
+
+  @ApiProperty({ example: false })
+  isOnline: boolean;
+
+  @ApiPropertyOptional()
+  lastLoginAt?: Date | null;
+
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiProperty({ example: true })
+  signInPinConfigured: boolean;
+
+  @ApiProperty({ example: 3 })
+  storeId: number;
+
+  @ApiProperty({ example: 'BLELAG4821' })
+  organizationId: string;
+
+  @ApiProperty({ example: 'VI Branch' })
+  storeName: string;
+
+  @ApiPropertyOptional({ example: 'VI' })
+  storeLocation?: string | null;
+}
+
+export class AdminBusinessDetailDataDto {
+  @ApiProperty({ example: 1 })
+  id: number;
+
+  @ApiProperty({ example: 'Blessing Retail Group' })
+  name: string;
+
+  @ApiPropertyOptional()
+  address?: string | null;
+
+  @ApiPropertyOptional()
+  phone?: string | null;
+
+  @ApiPropertyOptional()
+  email?: string | null;
+
+  @ApiProperty({ example: 'NGN' })
+  currency: string;
+
+  @ApiProperty({ example: 5 })
+  ownerId: number;
+
+  @ApiProperty({ type: AdminBusinessOwnerDto })
+  owner: AdminBusinessOwnerDto;
+
+  @ApiProperty({ example: 2 })
+  storeCount: number;
+
+  @ApiProperty({ example: 6 })
+  staffCount: number;
+
+  @ApiProperty({ type: [AdminBusinessStaffMemberDto] })
+  staff: AdminBusinessStaffMemberDto[];
+
+  @ApiProperty({ type: [BusinessDetailStoreDto] })
+  stores: BusinessDetailStoreDto[];
+}
+
+export class AdminBusinessDetailResponseDto {
+  @ApiProperty({ example: 'Business retrieved with owner and staff' })
+  message: string;
+
+  @ApiProperty({ type: AdminBusinessDetailDataDto })
+  data: AdminBusinessDetailDataDto;
 }
 
 export class AdminStoreListItemDto {
