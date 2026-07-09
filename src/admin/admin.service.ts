@@ -873,6 +873,7 @@ export class AdminService {
       this.prisma.product.count({ where }),
     ]);
 
+    const items = rows.map((p) => this.mapProductRow(p));
     return paginatedServiceResponse({
       message: 'Products retrieved',
       data: items,

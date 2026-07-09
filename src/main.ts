@@ -102,16 +102,24 @@ async function bootstrap() {
   const docsBuildPath = join(__dirname, "..", "..", "website", "build");
   if (existsSync(docsBuildPath)) {
     const expressApp = app.getHttpAdapter().getInstance();
-    expressApp.get("/api-documentation", (_req, res) =>
-      res.redirect(301, "/api-documentation/"),
+    const sendDocsIndex = (_req: express.Request, res: express.Response) => {
+      res.sendFile(join(docsBuildPath, "index.html"));
+    };
+    expressApp.use(
+      "/api-documentation",
+      express.static(docsBuildPath, {
+        index: "index.html",
+        redirect: false,
+      }),
     );
-    app.useStaticAssets(docsBuildPath, { prefix: "/api-documentation" });
+    // SPA fallback for client-side routes (no trailing-slash redirects)
+    expressApp.get(["/api-documentation", "/api-documentation/*"], sendDocsIndex);
     Logger.log(
       "API documentation at http://localhost:" + port + "/api-documentation/",
     );
   } else {
     Logger.warn(
-      "API documentation not built — run yarn install from the repo root, then restart the server",
+      "API documentation not built — run yarn docs:build, then restart the server",
     );
   }
 

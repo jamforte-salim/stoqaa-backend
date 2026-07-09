@@ -1,3 +1,7 @@
+---
+slug: /
+---
+
 # Stoqaa API
 
 Stoqaa is a mobile-first supermarket POS backend built with **NestJS**, **PostgreSQL**, and **Prisma**.
