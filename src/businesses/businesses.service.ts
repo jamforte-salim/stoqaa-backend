@@ -27,18 +27,24 @@ export class BusinessesService {
 
   async create(actor: AuthUser, data: CreateBusinessDto) {
     this.assertStoreOwner(actor);
-    const business = await this.prisma.business.create({
-      data: {
-        name: data.name,
-        category: data.category,
-        country: data.country,
-        stateCity: data.stateCity,
-        address: data.address,
-        phone: data.phone,
-        email: data.email,
-        currency: data.currency,
-        ownerId: actor.id,
-      },
+    const business = await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: actor.id },
+        data: { name: data.ownerName },
+      });
+      return tx.business.create({
+        data: {
+          name: data.businessName,
+          category: data.category,
+          country: data.country,
+          stateCity: data.stateCity,
+          address: data.address,
+          phone: data.phone,
+          email: data.email,
+          currency: data.currency,
+          ownerId: actor.id,
+        },
+      });
     });
     return serviceResponse({
       message: 'Business created',

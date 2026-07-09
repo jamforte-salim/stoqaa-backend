@@ -24,6 +24,29 @@ export class PaginationDto {
   search?: string;
 }
 
+/** Standard pagination metadata returned at the top-level `metadata` field. */
+export interface PaginationMetadata {
+  currentPage: number;
+  totalPage: number;
+  limit: number;
+  total: number;
+}
+
+export function buildPaginationMetadata(
+  total: number,
+  page: number,
+  limit: number,
+): PaginationMetadata {
+  const totalPage = total === 0 ? 0 : Math.ceil(total / limit);
+  return {
+    currentPage: page,
+    totalPage,
+    limit,
+    total,
+  };
+}
+
+/** @deprecated Use `buildPaginationMetadata` with top-level `data` + `metadata`. */
 export interface Paginated<T> {
   data: T[];
   meta: {
@@ -34,9 +57,20 @@ export interface Paginated<T> {
   };
 }
 
-export function buildPaginated<T>(rows: T[], total: number, page: number, limit: number): Paginated<T> {
+/** @deprecated Use `paginatedServiceResponse` from `@app/service`. */
+export function buildPaginated<T>(
+  rows: T[],
+  total: number,
+  page: number,
+  limit: number,
+): Paginated<T> {
   return {
     data: rows,
-    meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+    },
   };
 }

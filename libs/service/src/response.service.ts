@@ -1,8 +1,10 @@
+import { buildPaginationMetadata, PaginationMetadata } from '@app/dto';
+
 export interface ObjectReturnType {
   message?: string;
   data?: any[] | any;
   status?: boolean;
-  metadata?: any;
+  metadata?: PaginationMetadata | Record<string, unknown>;
 }
 
 export interface PaginateOptions<T = any> {
@@ -13,18 +15,39 @@ export interface PaginateOptions<T = any> {
 
 export interface PaginatedResult<T> {
   data: T[];
-  pagination: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  };
+  metadata: PaginationMetadata;
 }
 
 export function serviceResponse({ message, data, status, metadata }: ObjectReturnType) {
   return { message, data, status, metadata };
 }
 
+export function paginatedServiceResponse<T>({
+  message,
+  data,
+  total,
+  page,
+  limit,
+  metadata: extraMetadata,
+}: {
+  message: string;
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  metadata?: Record<string, unknown>;
+}) {
+  return serviceResponse({
+    message,
+    data,
+    metadata: {
+      ...buildPaginationMetadata(total, page, limit),
+      ...extraMetadata,
+    },
+  });
+}
+
+/** @deprecated Use `buildPaginationMetadata` from `@app/dto`. */
 export function getMetadata({
   total,
   query,
@@ -34,12 +57,7 @@ export function getMetadata({
 }) {
   const page = Number(query?.page ?? 1);
   const limit = Number(query?.limit ?? 10);
-  return {
-    total,
-    totalPage: Math.ceil(total / limit),
-    currentPage: page,
-    limit,
-  };
+  return buildPaginationMetadata(total, page, limit);
 }
 
 export async function paginate<T>({
@@ -58,11 +76,6 @@ export async function paginate<T>({
 
   return {
     data,
-    pagination: {
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    },
+    metadata: buildPaginationMetadata(total, page, limit),
   };
 }

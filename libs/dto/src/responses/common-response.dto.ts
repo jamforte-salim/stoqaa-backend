@@ -1,5 +1,20 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+/** Standard pagination block on list responses. */
+export class PaginationMetadataDto {
+  @ApiProperty({ example: 1 })
+  currentPage: number;
+
+  @ApiProperty({ example: 3 })
+  totalPage: number;
+
+  @ApiProperty({ example: 20 })
+  limit: number;
+
+  @ApiProperty({ example: 52 })
+  total: number;
+}
+
 /** Standard API envelope returned by `serviceResponse()`. */
 export class ApiEnvelopeDto<T = object> {
   @ApiProperty({ example: 'Operation successful' })
@@ -11,8 +26,8 @@ export class ApiEnvelopeDto<T = object> {
   @ApiPropertyOptional()
   status?: boolean;
 
-  @ApiPropertyOptional()
-  metadata?: Record<string, unknown>;
+  @ApiPropertyOptional({ type: PaginationMetadataDto })
+  metadata?: PaginationMetadataDto;
 }
 
 export class MessageOnlyResponseDto {

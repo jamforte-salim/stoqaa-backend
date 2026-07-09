@@ -8,6 +8,7 @@ import {
 
 import { ChartPointDto, FinancialKpiDto, RecentTransactionDto } from './manager-response.dto';
 import { BusinessDetailStoreDto, StoreSummaryDto } from './onboarding-response.dto';
+import { PaginationMetadataDto } from './common-response.dto';
 
 export class AdminProfileDto {
   @ApiProperty({ example: 1 })
@@ -142,29 +143,15 @@ export class AdminOwnerListItemDto {
   createdAt: Date;
 }
 
-export class AdminOwnersListDataDto {
-  @ApiProperty({ type: [AdminOwnerListItemDto] })
-  items: AdminOwnerListItemDto[];
-
-  @ApiProperty({ example: 42 })
-  total: number;
-
-  @ApiProperty({ example: 1 })
-  page: number;
-
-  @ApiProperty({ example: 20 })
-  limit: number;
-
-  @ApiProperty({ example: 3 })
-  totalPages: number;
-}
-
 export class AdminOwnersListResponseDto {
   @ApiProperty({ example: 'Store owners retrieved' })
   message: string;
 
-  @ApiProperty({ type: AdminOwnersListDataDto })
-  data: AdminOwnersListDataDto;
+  @ApiProperty({ type: [AdminOwnerListItemDto] })
+  data: AdminOwnerListItemDto[];
+
+  @ApiProperty({ type: PaginationMetadataDto })
+  metadata: PaginationMetadataDto;
 }
 
 export class AdminOwnerBusinessDto {
@@ -229,29 +216,113 @@ export class AdminBusinessListItemDto {
   createdAt: Date;
 }
 
-export class AdminBusinessesListDataDto {
-  @ApiProperty({ type: [AdminBusinessListItemDto] })
-  items: AdminBusinessListItemDto[];
-
-  @ApiProperty({ example: 38 })
-  total: number;
-
-  @ApiProperty({ example: 1 })
-  page: number;
-
-  @ApiProperty({ example: 20 })
-  limit: number;
-
-  @ApiProperty({ example: 2 })
-  totalPages: number;
-}
-
 export class AdminBusinessesListResponseDto {
   @ApiProperty({ example: 'Businesses retrieved' })
   message: string;
 
-  @ApiProperty({ type: AdminBusinessesListDataDto })
-  data: AdminBusinessesListDataDto;
+  @ApiProperty({ type: [AdminBusinessListItemDto] })
+  data: AdminBusinessListItemDto[];
+
+  @ApiProperty({ type: PaginationMetadataDto })
+  metadata: PaginationMetadataDto;
+}
+
+export class AdminBusinessStoreSummaryDto {
+  @ApiProperty({ example: 3 })
+  id: number;
+
+  @ApiProperty({ example: 'BLELAG4821' })
+  organizationId: string;
+
+  @ApiProperty({ example: 'VI Branch' })
+  name: string;
+
+  @ApiPropertyOptional({ example: 'VI' })
+  location?: string | null;
+
+  @ApiPropertyOptional()
+  address?: string | null;
+
+  @ApiProperty({ example: true })
+  active: boolean;
+
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiProperty({ example: 4 })
+  staffCount: number;
+
+  @ApiProperty({ example: 120 })
+  productCount: number;
+}
+
+export class AdminBusinessOwnerSummaryDto {
+  @ApiProperty({ example: 5 })
+  id: number;
+
+  @ApiProperty({ example: 'Ada Okonkwo' })
+  name: string;
+
+  @ApiProperty({ example: 'ada@example.com' })
+  email: string;
+
+  @ApiPropertyOptional({ example: '08012345678' })
+  phone?: string | null;
+
+  @ApiProperty({ example: true })
+  active: boolean;
+}
+
+export class AdminBusinessAllItemDto {
+  @ApiProperty({ example: 1 })
+  id: number;
+
+  @ApiProperty({ example: 'Blessing Retail Group' })
+  name: string;
+
+  @ApiPropertyOptional()
+  category?: string | null;
+
+  @ApiProperty({ enum: SubscriptionPlan })
+  subscriptionPlan: SubscriptionPlan;
+
+  @ApiProperty({ example: 'NGN' })
+  currency: string;
+
+  @ApiPropertyOptional()
+  address?: string | null;
+
+  @ApiPropertyOptional()
+  phone?: string | null;
+
+  @ApiPropertyOptional()
+  email?: string | null;
+
+  @ApiProperty({ example: 5 })
+  ownerId: number;
+
+  @ApiProperty({ type: AdminBusinessOwnerSummaryDto })
+  owner: AdminBusinessOwnerSummaryDto;
+
+  @ApiProperty({ example: 2 })
+  storeCount: number;
+
+  @ApiProperty({ type: [AdminBusinessStoreSummaryDto] })
+  stores: AdminBusinessStoreSummaryDto[];
+
+  @ApiProperty()
+  createdAt: Date;
+}
+
+export class AdminBusinessesAllResponseDto {
+  @ApiProperty({ example: 'All businesses retrieved' })
+  message: string;
+
+  @ApiProperty({ type: [AdminBusinessAllItemDto] })
+  data: AdminBusinessAllItemDto[];
+
+  @ApiProperty({ type: PaginationMetadataDto })
+  metadata: PaginationMetadataDto;
 }
 
 export class AdminBusinessOwnerDto {
@@ -411,29 +482,15 @@ export class AdminStoreListItemDto {
   productCount: number;
 }
 
-export class AdminStoresListDataDto {
-  @ApiProperty({ type: [AdminStoreListItemDto] })
-  items: AdminStoreListItemDto[];
-
-  @ApiProperty({ example: 56 })
-  total: number;
-
-  @ApiProperty({ example: 1 })
-  page: number;
-
-  @ApiProperty({ example: 20 })
-  limit: number;
-
-  @ApiProperty({ example: 3 })
-  totalPages: number;
-}
-
 export class AdminStoresListResponseDto {
   @ApiProperty({ example: 'Stores retrieved' })
   message: string;
 
-  @ApiProperty({ type: AdminStoresListDataDto })
-  data: AdminStoresListDataDto;
+  @ApiProperty({ type: [AdminStoreListItemDto] })
+  data: AdminStoreListItemDto[];
+
+  @ApiProperty({ type: PaginationMetadataDto })
+  metadata: PaginationMetadataDto;
 }
 
 export class AdminOrderListItemDto {
@@ -471,19 +528,7 @@ export class AdminOrderListItemDto {
   soldAt: Date;
 }
 
-export class AdminOrdersListDataDto {
-  @ApiProperty({ type: [AdminOrderListItemDto] })
-  items: AdminOrderListItemDto[];
-
-  @ApiProperty({ example: 256 })
-  total: number;
-
-  @ApiProperty({ example: 1 })
-  page: number;
-
-  @ApiProperty({ example: 20 })
-  limit: number;
-
+export class OrderPaginationMetadataDto extends PaginationMetadataDto {
   @ApiProperty({ example: 'Today' })
   periodLabel: string;
 }
@@ -492,8 +537,11 @@ export class AdminOrdersListResponseDto {
   @ApiProperty({ example: 'Orders retrieved' })
   message: string;
 
-  @ApiProperty({ type: AdminOrdersListDataDto })
-  data: AdminOrdersListDataDto;
+  @ApiProperty({ type: [AdminOrderListItemDto] })
+  data: AdminOrderListItemDto[];
+
+  @ApiProperty({ type: OrderPaginationMetadataDto })
+  metadata: OrderPaginationMetadataDto;
 }
 
 export class AdminOrderDetailResponseDto {
@@ -533,29 +581,15 @@ export class AdminProductListItemDto {
   organizationId: string;
 }
 
-export class AdminProductsListDataDto {
-  @ApiProperty({ type: [AdminProductListItemDto] })
-  items: AdminProductListItemDto[];
-
-  @ApiProperty({ example: 1240 })
-  total: number;
-
-  @ApiProperty({ example: 1 })
-  page: number;
-
-  @ApiProperty({ example: 20 })
-  limit: number;
-
-  @ApiProperty({ example: 62 })
-  totalPages: number;
-}
-
 export class AdminProductsListResponseDto {
   @ApiProperty({ example: 'Products retrieved' })
   message: string;
 
-  @ApiProperty({ type: AdminProductsListDataDto })
-  data: AdminProductsListDataDto;
+  @ApiProperty({ type: [AdminProductListItemDto] })
+  data: AdminProductListItemDto[];
+
+  @ApiProperty({ type: PaginationMetadataDto })
+  metadata: PaginationMetadataDto;
 }
 
 export class AdminMessageDataResponseDto {

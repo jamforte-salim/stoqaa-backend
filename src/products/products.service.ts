@@ -34,14 +34,14 @@ export class ProductsService {
       ...(q.barcode ? { barcode: q.barcode } : {}),
     };
 
-    const { data, pagination } = await paginate({
+    const { data, metadata } = await paginate({
       findMany: (args) =>
         this.prisma.product.findMany({ where, include: { inventory: true }, orderBy: { name: 'asc' }, ...args }),
       count: () => this.prisma.product.count({ where }),
       query: q,
     });
 
-    return serviceResponse({ message: 'Products retrieved', data: { data, pagination } });
+    return serviceResponse({ message: 'Products retrieved', data, metadata });
   }
 
   async findByBarcode(user: AuthUser, barcode: string) {

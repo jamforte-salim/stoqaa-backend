@@ -81,7 +81,7 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Create business profile (step 2)',
     description:
-      'Returns businessId. Each store location gets its own organizationId (e.g. BLELAG4821) when created.',
+      'Provide businessName and ownerName. Returns businessId. Each store location gets its own organizationId when created.',
   })
   @ApiCreatedResponse({ type: BusinessCreatedResponseDto })
   createBusiness(

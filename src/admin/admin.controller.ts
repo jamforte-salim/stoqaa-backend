@@ -5,10 +5,12 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Post,
   Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -34,11 +36,16 @@ import {
   AdminOwnerDetailResponseDto,
   AdminBusinessesListResponseDto,
   AdminBusinessDetailResponseDto,
+  AdminBusinessesAllResponseDto,
   AdminStoresListResponseDto,
   AdminOrdersListResponseDto,
   AdminOrderDetailResponseDto,
   AdminProductsListResponseDto,
   AdminMessageDataResponseDto,
+  BulkCreateStaffDto,
+  CreateStaffDto,
+  StaffCreatedResponseDto,
+  BulkStaffCreatedResponseDto,
 } from '@app/dto';
 import { AdminService } from './admin.service';
 
@@ -141,6 +148,17 @@ export class AdminController {
     return this.admin.listBusinesses(query);
   }
 
+  @Get('businesses/all')
+  @ApiOperation({
+    summary: 'List all businesses',
+    description:
+      'Paginated tenant list with owner profile and every store location. Supports search and subscription filters.',
+  })
+  @ApiOkResponse({ type: AdminBusinessesAllResponseDto })
+  listAllBusinesses(@Query() query: AdminBusinessesQueryDto) {
+    return this.admin.listAllBusinesses(query);
+  }
+
   @Get('businesses/:id')
   @ApiOperation({
     summary: 'Business detail',
@@ -179,6 +197,38 @@ export class AdminController {
   @ApiOkResponse({ type: AdminStoresListResponseDto })
   listStores(@Query() query: AdminStoresQueryDto) {
     return this.admin.listStores(query);
+  }
+
+  @Post('stores/:organizationId/staff')
+  @ApiOperation({
+    summary: 'Add staff member to a store',
+    description:
+      'Platform admin can add manager, cashier, inventory manager, or accountant to any store by organizationId.',
+  })
+  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  @ApiCreatedResponse({ type: StaffCreatedResponseDto })
+  addStoreStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: CreateStaffDto,
+  ) {
+    return this.admin.addStoreStaff(user, organizationId, dto);
+  }
+
+  @Post('stores/:organizationId/team')
+  @ApiOperation({
+    summary: 'Bulk-add staff to a store',
+    description:
+      'Add multiple staff members in one request. At most one manager per batch.',
+  })
+  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  @ApiCreatedResponse({ type: BulkStaffCreatedResponseDto })
+  addStoreStaffBulk(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: BulkCreateStaffDto,
+  ) {
+    return this.admin.addStoreStaffBulk(user, organizationId, dto);
   }
 
   // ─── Orders ────────────────────────────────────────────────────────────────

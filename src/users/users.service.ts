@@ -97,14 +97,14 @@ export class UsersService {
         : {}),
     };
 
-    const { data, pagination } = await paginate({
+    const { data, metadata } = await paginate({
       findMany: (args) =>
         this.prisma.user.findMany({ where, select: this.publicSelect(), orderBy: { createdAt: 'desc' }, ...args }),
       count: () => this.prisma.user.count({ where }),
       query: q,
     });
 
-    return serviceResponse({ message: 'Staff list retrieved', data: { data, pagination } });
+    return serviceResponse({ message: 'Staff list retrieved', data, metadata });
   }
 
   async findOne(actor: AuthUser, id: number) {

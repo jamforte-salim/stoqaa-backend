@@ -1,10 +1,13 @@
 import "./register-paths";
 import { NestFactory } from "@nestjs/core";
+import { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { Logger, ValidationPipe } from "@nestjs/common";
 import { HttpExceptionFilter, validationExceptionFactory } from "@app/filter";
 import { ConfigService } from "@nestjs/config";
 import * as express from "express";
+import { existsSync } from "fs";
+import { join } from "path";
 import {
   DocumentBuilder,
   SwaggerDocumentOptions,
@@ -18,7 +21,7 @@ import { swaggerBasicAuth } from "./middleware/swagger-auth.middleware";
 
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // app.useGlobalInterceptors(new DecryptInterceptor());
   // app.useGlobalInterceptors(new EncryptionInterceptor());
@@ -96,10 +99,31 @@ async function bootstrap() {
     );
   }
 
+  const docsBuildPath = join(__dirname, "..", "..", "website", "build");
+  if (existsSync(docsBuildPath)) {
+    const expressApp = app.getHttpAdapter().getInstance();
+    expressApp.get("/api-documentation", (_req, res) =>
+      res.redirect(301, "/api-documentation/"),
+    );
+    app.useStaticAssets(docsBuildPath, { prefix: "/api-documentation" });
+    Logger.log(
+      "API documentation at http://localhost:" + port + "/api-documentation/",
+    );
+  } else {
+    Logger.warn(
+      "API documentation not built — run yarn install from the repo root, then restart the server",
+    );
+  }
+
   await app.listen(port, () => {
     Logger.log("Listening at http://localhost:" + port + "/" + globalPrefix);
     if (swaggerUser && swaggerPassword) {
       Logger.log("Documentation at http://localhost:" + port + "/docs");
+    }
+    if (existsSync(docsBuildPath)) {
+      Logger.log(
+        "API documentation at http://localhost:" + port + "/api-documentation/",
+      );
     }
     Logger.log(`Running in ${config.get("environment")} mode`);
   });

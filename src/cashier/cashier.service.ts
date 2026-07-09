@@ -16,7 +16,7 @@ import {
   CashierSyncSalesDto,
   ProductQueryDto,
 } from '@app/dto';
-import { PrismaService, serviceResponse } from '@app/service';
+import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
 import { paymentMethodLabel } from '../manager/manager-report.util';
 import { formatTime } from '../manager/manager-report.util';
 import { ProductsService } from '../products/products.service';
@@ -219,9 +219,12 @@ export class CashierService {
       { userId: user.id },
     );
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Sales retrieved',
-      data: { ...result, page, limit },
+      data: result.items,
+      total: result.total,
+      page,
+      limit,
     });
   }
 
