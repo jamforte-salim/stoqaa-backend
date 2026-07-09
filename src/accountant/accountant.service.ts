@@ -14,7 +14,7 @@ import {
   ManagerReportPeriod,
   UpdateExpenseDto,
 } from '@app/dto';
-import { PrismaService, serviceResponse } from '@app/service';
+import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
 import {
   paymentMethodLabelAccountant,
   percentChange,
@@ -208,9 +208,12 @@ export class AccountantService {
         q: query.q,
       })
       .then((result) =>
-        serviceResponse({
+        paginatedServiceResponse({
           message: 'Transactions retrieved',
-          data: { ...result, page, limit },
+          data: result.items,
+          total: result.total,
+          page,
+          limit,
         }),
       );
   }
@@ -270,20 +273,20 @@ export class AccountantService {
       }),
     ]);
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Expenses retrieved',
-      data: {
-        total,
-        totalAmount: Number(sum._sum.amount ?? 0),
-        items: items.map((e) => ({
-          id: e.id,
-          amount: Number(e.amount),
-          category: e.category,
-          description: e.description,
-          createdAt: e.createdAt,
-          recordedBy: e.user.name,
-        })),
-      },
+      data: items.map((e) => ({
+        id: e.id,
+        amount: Number(e.amount),
+        category: e.category,
+        description: e.description,
+        createdAt: e.createdAt,
+        recordedBy: e.user.name,
+      })),
+      total,
+      page,
+      limit,
+      metadata: { totalAmount: Number(sum._sum.amount ?? 0) },
     });
   }
 

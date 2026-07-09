@@ -15,18 +15,20 @@ import {
   AdminProductsQueryDto,
   AdminStoresQueryDto,
   AdminUpdateBusinessDto,
+  BulkCreateStaffDto,
+  CreateStaffDto,
   ManagerReportPeriod,
   UpdateAdminProfileDto,
   UpdateStoreOwnerDto,
-  buildPaginated,
 } from '@app/dto';
-import { PrismaService, serviceResponse } from '@app/service';
+import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
 import {
   formatTime,
   paymentMethodLabel,
   percentChange,
 } from '../manager/manager-report.util';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
+import { StoresService } from '../stores/stores.service';
 
 const COMPLETED_SALE: SaleStatus[] = [
   SaleStatus.COMPLETED,
@@ -53,6 +55,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly analytics: StoreAnalyticsService,
+    private readonly stores: StoresService,
   ) {}
 
   // ─── Profile ───────────────────────────────────────────────────────────────
@@ -265,10 +268,12 @@ export class AdminService {
       createdAt: u.createdAt,
     }));
 
-    const paginated = buildPaginated(items, total, page, limit);
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Store owners retrieved',
-      data: paginated,
+      data: items,
+      total,
+      page,
+      limit,
     });
   }
 
@@ -398,11 +403,114 @@ export class AdminService {
       createdAt: b.createdAt,
     }));
 
-    const paginated = buildPaginated(items, total, page, limit);
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Businesses retrieved',
-      data: paginated,
+      data: items,
+      total,
+      page,
+      limit,
     });
+  }
+
+  async listAllBusinesses(query: AdminBusinessesQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const skip = (page - 1) * limit;
+    const search = query.search?.trim();
+
+    const where: Prisma.BusinessWhereInput = {
+      ...(query.subscriptionPlan
+        ? { subscriptionPlan: query.subscriptionPlan }
+        : {}),
+      ...(search
+        ? { name: { contains: search, mode: 'insensitive' } }
+        : {}),
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.business.findMany({
+        where,
+        include: {
+          owner: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+              active: true,
+            },
+          },
+          stores: {
+            select: {
+              id: true,
+              organizationId: true,
+              name: true,
+              location: true,
+              address: true,
+              active: true,
+              createdAt: true,
+              _count: { select: { users: true, products: true } },
+            },
+            orderBy: { createdAt: 'asc' },
+          },
+          _count: { select: { stores: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.business.count({ where }),
+    ]);
+
+    const items = rows.map((b) => ({
+      id: b.id,
+      name: b.name,
+      category: b.category,
+      subscriptionPlan: b.subscriptionPlan,
+      currency: b.currency,
+      address: b.address,
+      phone: b.phone,
+      email: b.email,
+      ownerId: b.ownerId,
+      owner: b.owner,
+      storeCount: b._count.stores,
+      stores: b.stores.map((s) => ({
+        id: s.id,
+        organizationId: s.organizationId,
+        name: s.name,
+        location: s.location,
+        address: s.address,
+        active: s.active,
+        createdAt: s.createdAt,
+        staffCount: s._count.users,
+        productCount: s._count.products,
+      })),
+      createdAt: b.createdAt,
+    }));
+
+    return paginatedServiceResponse({
+      message: 'All businesses retrieved',
+      data: items,
+      total,
+      page,
+      limit,
+    });
+  }
+
+  async addStoreStaff(
+    actor: AuthUser,
+    organizationId: string,
+    dto: CreateStaffDto,
+  ) {
+    return this.stores.addMember(actor, organizationId, dto);
+  }
+
+  async addStoreStaffBulk(
+    actor: AuthUser,
+    organizationId: string,
+    dto: BulkCreateStaffDto,
+  ) {
+    return this.stores.createTeam(actor, organizationId, dto);
   }
 
   async getBusiness(actor: AuthUser, id: number) {
@@ -585,10 +693,12 @@ export class AdminService {
       productCount: s._count.products,
     }));
 
-    const paginated = buildPaginated(items, total, page, limit);
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Stores retrieved',
-      data: paginated,
+      data: items,
+      total,
+      page,
+      limit,
     });
   }
 
@@ -613,9 +723,13 @@ export class AdminService {
       },
     );
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Orders retrieved',
-      data: { ...result, page, limit, periodLabel: range.label },
+      data: result.items,
+      total: result.total,
+      page,
+      limit,
+      metadata: { periodLabel: range.label },
     });
   }
 
@@ -676,9 +790,12 @@ export class AdminService {
         select: { id: true },
       });
       if (!store) {
-        return serviceResponse({
+        return paginatedServiceResponse({
           message: 'Products retrieved',
-          data: buildPaginated([], 0, page, limit),
+          data: [],
+          total: 0,
+          page,
+          limit,
         });
       }
       storeId = store.id;
@@ -721,9 +838,12 @@ export class AdminService {
         }),
       );
 
-      return serviceResponse({
+      return paginatedServiceResponse({
         message: 'Products retrieved',
-        data: buildPaginated(items, total, page, limit),
+        data: items,
+        total,
+        page,
+        limit,
       });
     }
 
@@ -754,10 +874,12 @@ export class AdminService {
     ]);
 
     const items = rows.map((p) => this.mapProductRow(p));
-    const paginated = buildPaginated(items, total, page, limit);
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Products retrieved',
-      data: paginated,
+      data: items,
+      total,
+      page,
+      limit,
     });
   }
 

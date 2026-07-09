@@ -21,6 +21,7 @@ import {
   generateOrganizationId,
   generateStaffUsername,
   isAdmin,
+  paginatedServiceResponse,
   PrismaService,
   serviceResponse,
   StaffPolicy,
@@ -291,7 +292,9 @@ export class StoresService {
     dto: BulkCreateStaffDto,
   ) {
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
-      throw new ForbiddenException('Only store owners can bulk-add staff');
+      throw new ForbiddenException(
+        'Only store owners or admins can bulk-add staff',
+      );
     }
     const store = await this.requireStoreForStaff(user, organizationId);
 
@@ -335,20 +338,27 @@ export class StoresService {
         : {}),
     };
 
+    const page = q.page ?? 1;
+    const limit = q.limit ?? 20;
+
     const [members, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
         select: this.memberSelect(),
         orderBy: { createdAt: 'desc' },
-        skip: ((q.page ?? 1) - 1) * (q.limit ?? 20),
-        take: q.limit ?? 20,
+        skip: (page - 1) * limit,
+        take: limit,
       }),
       this.prisma.user.count({ where }),
     ]);
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Staff retrieved',
-      data: { members, total, storeId: organizationId },
+      data: members,
+      total,
+      page,
+      limit,
+      metadata: { storeId: organizationId },
     });
   }
 

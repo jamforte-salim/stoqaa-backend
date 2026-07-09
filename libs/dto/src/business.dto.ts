@@ -2,10 +2,21 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsOptional, IsString, Length, MinLength } from 'class-validator';
 
 export class CreateBusinessDto {
-  @ApiProperty({ example: 'Blessing Retail Group' })
+  @ApiProperty({
+    example: 'Blessing Retail Group',
+    description: 'Legal or trading name of the business',
+  })
   @IsString()
   @MinLength(2)
-  name: string;
+  businessName: string;
+
+  @ApiProperty({
+    example: 'Ada Okonkwo',
+    description: 'Full name of the store owner (updates your profile)',
+  })
+  @IsString()
+  @MinLength(2)
+  ownerName: string;
 
   @ApiPropertyOptional({ example: 'Retail & Supermarket' })
   @IsOptional()

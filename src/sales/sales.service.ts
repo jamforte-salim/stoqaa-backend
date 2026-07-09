@@ -297,7 +297,7 @@ export class SalesService {
         : {}),
     };
 
-    const { data, pagination } = await paginate({
+    const { data, metadata } = await paginate({
       findMany: (args) =>
         this.prisma.sale.findMany({
           where,
@@ -314,7 +314,8 @@ export class SalesService {
 
     return serviceResponse({
       message: 'Sales retrieved',
-      data: { data, pagination },
+      data,
+      metadata,
     });
   }
 

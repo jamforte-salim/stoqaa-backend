@@ -35,6 +35,7 @@ import {
 import {
   isValidUniqueSixDigitPin,
   isAdmin,
+  paginatedServiceResponse,
   PrismaService,
   serviceResponse,
   StaffPolicy,
@@ -777,9 +778,13 @@ export class StoreOwnerService {
       },
     );
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Orders retrieved',
-      data: { ...result, page, limit, periodLabel: range.label },
+      data: result.items,
+      total: result.total,
+      page,
+      limit,
+      metadata: { periodLabel: range.label },
     });
   }
 
@@ -818,16 +823,13 @@ export class StoreOwnerService {
     const skip = (page - 1) * limit;
 
     if (!storeIds.length) {
-      return serviceResponse({
+      return paginatedServiceResponse({
         message: 'Expenses retrieved',
-        data: {
-          total: 0,
-          totalAmount: 0,
-          items: [],
-          page,
-          limit,
-          periodLabel: range.label,
-        },
+        data: [],
+        total: 0,
+        page,
+        limit,
+        metadata: { periodLabel: range.label, totalAmount: 0 },
       });
     }
 
@@ -851,24 +853,26 @@ export class StoreOwnerService {
       this.prisma.expense.aggregate({ where, _sum: { amount: true } }),
     ]);
 
-    return serviceResponse({
+    const mapped = items.map((e) => ({
+      id: e.id,
+      amount: Number(e.amount),
+      category: e.category,
+      description: e.description,
+      storeName: e.store.name,
+      organizationId: e.store.organizationId,
+      recordedBy: e.user.name,
+      createdAt: e.createdAt,
+    }));
+
+    return paginatedServiceResponse({
       message: 'Expenses retrieved',
-      data: {
-        total,
-        totalAmount: Number(sum._sum.amount ?? 0),
+      data: mapped,
+      total,
+      page,
+      limit,
+      metadata: {
         periodLabel: range.label,
-        page,
-        limit,
-        items: items.map((e) => ({
-          id: e.id,
-          amount: Number(e.amount),
-          category: e.category,
-          description: e.description,
-          storeName: e.store.name,
-          organizationId: e.store.organizationId,
-          recordedBy: e.user.name,
-          createdAt: e.createdAt,
-        })),
+        totalAmount: Number(sum._sum.amount ?? 0),
       },
     });
   }

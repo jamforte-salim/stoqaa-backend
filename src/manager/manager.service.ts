@@ -26,7 +26,7 @@ import {
   UpdateStaffDto,
 } from '@app/dto';
 import { STAFF_ROLE_LABELS } from '@app/enum';
-import { PrismaService, serviceResponse } from '@app/service';
+import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
 import { StoresService } from '../stores/stores.service';
 import { ProductsService } from '../products/products.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -646,9 +646,13 @@ export class ManagerService {
       },
     );
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Transactions retrieved',
-      data: { ...result, page, limit, periodLabel: range.label },
+      data: result.items,
+      total: result.total,
+      page,
+      limit,
+      metadata: { periodLabel: range.label },
     });
   }
 
