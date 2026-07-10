@@ -12,7 +12,7 @@ Stoqaa is a mobile-first supermarket POS backend built with **NestJS**, **Postgr
 |-------------|----------|-------------------|
 | Production | `https://<your-host>/v1` | `https://<your-host>/api-documentation/` |
 
-Docs are served from the **same host** as the API and Swagger (`/docs`), not under `/v1`. Uses the same HTTP Basic Auth credentials when `SWAGGER_USER` / `SWAGGER_PASSWORD` are set.
+Docs are served from the **same host** as the API (`/api-documentation/`), not under `/v1`. This guide is **public** — no login required. Swagger at `/docs` remains password-protected when `SWAGGER_USER` / `SWAGGER_PASSWORD` are set.
 
 ## Response envelope
 

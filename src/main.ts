@@ -106,13 +106,6 @@ async function bootstrap() {
 
   if (docsBuildPath) {
     const expressApp = app.getHttpAdapter().getInstance();
-
-    // Same host + optional basic auth as Swagger (/docs)
-    if (swaggerUser && swaggerPassword) {
-      const protectDocs = swaggerBasicAuth(swaggerUser, swaggerPassword);
-      expressApp.use("/api-documentation", protectDocs);
-    }
-
     expressApp.use(
       "/api-documentation",
       express.static(docsBuildPath, {
@@ -121,9 +114,7 @@ async function bootstrap() {
       }),
     );
 
-    Logger.log(
-      `API documentation at /api-documentation/ (same host as /docs)`,
-    );
+    Logger.log("API documentation at /api-documentation/ (public)");
   } else {
     Logger.warn(
       "API documentation not available — website/build missing in the image",
