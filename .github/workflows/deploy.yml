@@ -26,8 +26,11 @@ jobs:
           echo "IMAGE_TAG=main-$SHORT_SHA" >> "$GITHUB_ENV"
 
       - name: Build Docker image
+        env:
+          DOCUSAURUS_URL: ${{ secrets.API_PUBLIC_URL }}
         run: |
           docker build \
+            --build-arg DOCUSAURUS_URL="${DOCUSAURUS_URL:-https://dev.stoqaa.com}" \
             --tag "$IMAGE_NAME:$IMAGE_TAG" \
             --tag "$IMAGE_NAME:latest" \
             .

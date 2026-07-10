@@ -10,11 +10,9 @@ Stoqaa is a mobile-first supermarket POS backend built with **NestJS**, **Postgr
 
 | Environment | API base | API documentation |
 |-------------|----------|-------------------|
-| Local / production | `http://localhost:1914/v1` | `http://localhost:1914/api-documentation/` |
+| Production | `https://<your-host>/v1` | `https://<your-host>/api-documentation/` |
 
-Docs are rebuilt automatically each time you run `yarn dev`, `yarn start`, or `yarn start:prod`.
-
-Install dependencies with **yarn** from the repo root — the `website` package is a Yarn workspace and shares the root `yarn.lock`.
+Docs are served from the **same host** as the API and Swagger (`/docs`), not under `/v1`. Uses the same HTTP Basic Auth credentials when `SWAGGER_USER` / `SWAGGER_PASSWORD` are set.
 
 ## Response envelope
 

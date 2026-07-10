@@ -9,21 +9,19 @@ RUN apk add --no-cache openssl libc6-compat
 ENV DATABASE_URL="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 ENV DATABASE_URL_DEV="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 
-COPY package*.json ./
+# Public site URL for Docusaurus (asset paths use baseUrl; canonical links use this)
+ARG DOCUSAURUS_URL=http://localhost:3000
+ENV DOCUSAURUS_URL=$DOCUSAURUS_URL
+
+COPY package.json yarn.lock ./
+COPY website/package.json ./website/package.json
 COPY prisma ./prisma
 
-RUN if [ -f package-lock.json ]; then \
-      npm ci; \
-    else \
-      npm install; \
-    fi
+RUN yarn install --frozen-lockfile
 
 COPY . .
 
-RUN npx prisma generate
-
-RUN npm run build
-
+RUN yarn prisma:generate && yarn build && yarn workspace stoqaa-api-docs build
 
 FROM node:20-alpine AS runner
 
@@ -36,20 +34,17 @@ RUN apk add --no-cache openssl libc6-compat
 ENV DATABASE_URL="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 ENV DATABASE_URL_DEV="postgresql://user:password@localhost:5432/stoqaa?schema=public"
 
-COPY package*.json ./
+COPY package.json yarn.lock ./
+COPY website/package.json ./website/package.json
 COPY prisma ./prisma
 
-# Important:
-# Do NOT use --omit=dev because app needs tsconfig-paths at runtime
-RUN if [ -f package-lock.json ]; then \
-      npm ci; \
-    else \
-      npm install; \
-    fi
+# Do NOT use --production — app needs tsconfig-paths at runtime
+RUN yarn install --frozen-lockfile
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/generated ./generated
 COPY --from=builder /app/dist/generated ./dist/generated
+COPY --from=builder /app/website/build ./website/build
 
 EXPOSE 3000
 
