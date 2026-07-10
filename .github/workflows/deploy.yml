@@ -4,101 +4,525 @@ on:
   push:
     branches:
       - main
+
   pull_request:
+
   workflow_dispatch:
+
+concurrency:
+  group: stoqaa-backend-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   IMAGE_NAME: stoqaa-backend-wrvqes
   SERVICE_NAME: stoqaa-backend-wrvqes
+  SERVER_ENV_FILE: /home/ubuntu/env/stoqaa.env
 
 jobs:
-  build:
-    name: Build Stoqaa Backend
+  build-and-deploy:
+    name: Build and Deploy Stoqaa Backend
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Generate image tag
+        shell: bash
         run: |
+          set -euo pipefail
+
           SHORT_SHA="${GITHUB_SHA::7}"
-          echo "IMAGE_TAG=main-$SHORT_SHA" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=main-${SHORT_SHA}" >> "$GITHUB_ENV"
 
       - name: Build Docker image
+<<<<<<< HEAD
         env:
           DOCUSAURUS_URL: ${{ secrets.API_PUBLIC_URL }}
+=======
+        shell: bash
+>>>>>>> origin/main
         run: |
+          set -euo pipefail
+
           docker build \
+<<<<<<< HEAD
             --build-arg DOCUSAURUS_URL="${DOCUSAURUS_URL:-https://dev.stoqaa.com}" \
             --tag "$IMAGE_NAME:$IMAGE_TAG" \
             --tag "$IMAGE_NAME:latest" \
+=======
+            --tag "${IMAGE_NAME}:${IMAGE_TAG}" \
+            --tag "${IMAGE_NAME}:latest" \
+>>>>>>> origin/main
             .
 
-      - name: Save Docker image
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      - name: Verify built image
+        shell: bash
         run: |
-          docker save "$IMAGE_NAME:latest" | gzip > stoqaa-image.tar.gz
+          set -euo pipefail
 
-      - name: Upload Docker image artifact
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: stoqaa-docker-image
-          path: stoqaa-image.tar.gz
-          retention-days: 1
+          docker image inspect "${IMAGE_NAME}:${IMAGE_TAG}" >/dev/null
+          docker image inspect "${IMAGE_NAME}:latest" >/dev/null
 
-  deploy:
-    name: Deploy Stoqaa to Dokploy
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
-    steps:
-      - name: Download Docker image artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: stoqaa-docker-image
+          echo "Successfully built:"
+          docker image ls "${IMAGE_NAME}"
 
       - name: Install SSH tools
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y openssh-client sshpass
+          set -euo pipefail
 
-      - name: Transfer Docker image to Dokploy server
+          sudo apt-get update
+          sudo apt-get install --yes openssh-client sshpass
+
+      - name: Validate deployment secrets
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PASSWORD: ${{ secrets.SSH_PASSWORD }}
         run: |
-          cat stoqaa-image.tar.gz | \
-            sshpass -p "$SSH_PASSWORD" ssh \
-              -o StrictHostKeyChecking=no \
+          set -euo pipefail
+
+          : "${SSH_HOST:?SSH_HOST repository secret is missing}"
+          : "${SSH_USER:?SSH_USER repository secret is missing}"
+          : "${SSH_PASSWORD:?SSH_PASSWORD repository secret is missing}"
+
+      - name: Configure SSH host
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          ssh-keyscan -H "$SSH_HOST" >> "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Test SSH connection
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          sshpass -e ssh \
+            -o ConnectTimeout=15 \
+            "$SSH_USER@$SSH_HOST" \
+            "echo 'SSH connection successful'"
+
+      - name: Transfer and load Docker image
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          echo "Transferring Stoqaa Backend image to the Dokploy server..."
+
+          docker save \
+            "${IMAGE_NAME}:${IMAGE_TAG}" \
+            "${IMAGE_NAME}:latest" |
+            gzip |
+            sshpass -e ssh \
               "$SSH_USER@$SSH_HOST" \
               "gunzip | docker load"
 
-      - name: Update Stoqaa Docker service
+          echo "Docker image transferred successfully."
+
+      - name: Update image and runtime environment
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_PASSWORD: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
         run: |
-          sshpass -p "$SSH_PASSWORD" ssh \
-            -o StrictHostKeyChecking=no \
-            "$SSH_USER@$SSH_HOST" \
-            "docker service update \
-              --force \
-              --image '$IMAGE_NAME:latest' \
-              '$SERVICE_NAME'"
+          set -euo pipefail
 
+          sshpass -e ssh \
+            "$SSH_USER@$SSH_HOST" \
+            "IMAGE_NAME='$IMAGE_NAME' \
+             IMAGE_TAG='$IMAGE_TAG' \
+             SERVICE_NAME='$SERVICE_NAME' \
+             ENV_FILE='$SERVER_ENV_FILE' \
+             bash -s" <<'REMOTE_SCRIPT'
+          set -euo pipefail
+
+          FULL_IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
+
+          echo "Checking transferred Docker image..."
+
+          if ! docker image inspect "$FULL_IMAGE" >/dev/null 2>&1; then
+            echo "Docker image $FULL_IMAGE was not found on the server."
+            exit 1
+          fi
+
+          echo "Checking Docker Swarm service..."
+
+          if ! docker service inspect "$SERVICE_NAME" >/dev/null 2>&1; then
+            echo "Docker service $SERVICE_NAME does not exist."
+            echo "Available Stoqaa services:"
+
+            docker service ls \
+              --format '{{.Name}}' |
+              grep -i stoqaa || true
+
+            exit 1
+          fi
+
+          echo "Checking environment file..."
+
+          if [ ! -f "$ENV_FILE" ]; then
+            echo "Environment file does not exist: $ENV_FILE"
+            exit 1
+          fi
+
+          if [ ! -r "$ENV_FILE" ]; then
+            echo "Environment file is not readable: $ENV_FILE"
+            exit 1
+          fi
+
+          if [ ! -s "$ENV_FILE" ]; then
+            echo "Environment file is empty: $ENV_FILE"
+            exit 1
+          fi
+
+          declare -A ENV_FILE_VALUES=()
+          declare -A FIRST_LINE=()
+          declare -A LAST_LINE=()
+          declare -A DUPLICATE_KEYS=()
+
+          ENV_KEY_ORDER=()
+          ENV_UPDATE_ARGS=()
+          REPLICA_ARGS=()
+
+          LINE_NUMBER=0
+          TOTAL_ENTRIES=0
+
+          echo "Reading environment variables from $ENV_FILE..."
+
+          while IFS= read -r line || [ -n "$line" ]; do
+            LINE_NUMBER=$((LINE_NUMBER + 1))
+
+            # Remove Windows carriage return.
+            line="${line%$'\r'}"
+
+            # Remove UTF-8 BOM from the first line.
+            if [ "$LINE_NUMBER" -eq 1 ]; then
+              line="${line#$'\xEF\xBB\xBF'}"
+            fi
+
+            # Ignore empty and whitespace-only lines.
+            if [[ "$line" =~ ^[[:space:]]*$ ]]; then
+              continue
+            fi
+
+            # Ignore comments, including comments with leading spaces.
+            if [[ "$line" =~ ^[[:space:]]*# ]]; then
+              continue
+            fi
+
+            # Require KEY=value format.
+            if [[ ! "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then
+              echo "Invalid environment entry on line $LINE_NUMBER."
+              echo "Supported formats:"
+              echo "  KEY=value"
+              echo "  KEY=\"value\""
+              echo "  KEY='value'"
+              exit 1
+            fi
+
+            key="${line%%=*}"
+            raw_value="${line#*=}"
+            normalized_value="$raw_value"
+            was_double_quoted=false
+
+            # Remove one matching pair of surrounding quotes.
+            if [ "${#raw_value}" -ge 2 ]; then
+              first_character="${raw_value:0:1}"
+              last_character="${raw_value: -1}"
+
+              if [ "$first_character" = '"' ] &&
+                 [ "$last_character" = '"' ]; then
+                normalized_value="${raw_value:1:${#raw_value}-2}"
+                was_double_quoted=true
+
+              elif [ "$first_character" = "'" ] &&
+                   [ "$last_character" = "'" ]; then
+                normalized_value="${raw_value:1:${#raw_value}-2}"
+
+              elif [ "$first_character" = '"' ] ||
+                   [ "$first_character" = "'" ] ||
+                   [ "$last_character" = '"' ] ||
+                   [ "$last_character" = "'" ]; then
+                echo "Unmatched quote on line $LINE_NUMBER for variable $key."
+                exit 1
+              fi
+
+            elif [ "$raw_value" = '"' ] ||
+                 [ "$raw_value" = "'" ]; then
+              echo "Unmatched quote on line $LINE_NUMBER for variable $key."
+              exit 1
+            fi
+
+            # Convert literal \n sequences in double-quoted values
+            # into actual newline characters.
+            if [ "$was_double_quoted" = true ]; then
+              normalized_value="${normalized_value//\\n/$'\n'}"
+            fi
+
+            normalized_line="${key}=${normalized_value}"
+            TOTAL_ENTRIES=$((TOTAL_ENTRIES + 1))
+
+            if [[ -n "${ENV_FILE_VALUES[$key]+exists}" ]]; then
+              DUPLICATE_KEYS["$key"]=1
+              LAST_LINE["$key"]="$LINE_NUMBER"
+            else
+              FIRST_LINE["$key"]="$LINE_NUMBER"
+              LAST_LINE["$key"]="$LINE_NUMBER"
+              ENV_KEY_ORDER+=("$key")
+            fi
+
+            # The last occurrence of a duplicate key replaces
+            # the previous occurrence.
+            ENV_FILE_VALUES["$key"]="$normalized_line"
+          done < "$ENV_FILE"
+
+          if [ "${#ENV_FILE_VALUES[@]}" -eq 0 ]; then
+            echo "No valid environment variables were found in $ENV_FILE."
+            exit 1
+          fi
+
+          # Create exactly one --env-add argument for each unique key.
+          for key in "${ENV_KEY_ORDER[@]}"; do
+            ENV_UPDATE_ARGS+=(
+              --env-add "${ENV_FILE_VALUES[$key]}"
+            )
+          done
+
+          echo "Environment file is valid."
+          echo "Total environment entries: $TOTAL_ENTRIES"
+          echo "Unique environment variables: ${#ENV_FILE_VALUES[@]}"
+
+          if [ "${#DUPLICATE_KEYS[@]}" -gt 0 ]; then
+            echo ""
+            echo "Duplicate environment variables detected:"
+            echo "The last occurrence of each variable will be applied."
+
+            while IFS= read -r key; do
+              echo "  - $key: first line ${FIRST_LINE[$key]}, last line ${LAST_LINE[$key]}"
+            done < <(
+              printf '%s\n' "${!DUPLICATE_KEYS[@]}" | sort
+            )
+
+            echo ""
+          else
+            echo "No duplicate environment variables detected."
+          fi
+
+          PREVIOUS_IMAGE=$(docker service inspect "$SERVICE_NAME" \
+            --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+
+          SERVICE_MODE=$(docker service inspect "$SERVICE_NAME" \
+            --format '{{if .Spec.Mode.Replicated}}replicated{{else}}global{{end}}')
+
+          if [ "$SERVICE_MODE" = "replicated" ]; then
+            DESIRED_REPLICAS=$(docker service inspect "$SERVICE_NAME" \
+              --format '{{.Spec.Mode.Replicated.Replicas}}')
+
+            if [ "$DESIRED_REPLICAS" -eq 0 ]; then
+              echo "Service currently has zero replicas."
+              echo "It will be started with one replica."
+
+              REPLICA_ARGS+=(--replicas 1)
+            else
+              echo "Service desired replicas: $DESIRED_REPLICAS"
+            fi
+          else
+            echo "Service uses global mode."
+            echo "Replica scaling is not required."
+          fi
+
+          echo "Previous image: $PREVIOUS_IMAGE"
+          echo "New image: $FULL_IMAGE"
+          echo "Environment variables to add or update: ${#ENV_FILE_VALUES[@]}"
+          echo "Variables absent from stoqaa.env will remain unchanged."
+
+          docker service update \
+            --image "$FULL_IMAGE" \
+            --force \
+            --update-order start-first \
+            --update-parallelism 1 \
+            --update-delay 5s \
+            --update-monitor 30s \
+            --update-failure-action rollback \
+            --rollback-order stop-first \
+            "${ENV_UPDATE_ARGS[@]}" \
+            "${REPLICA_ARGS[@]}" \
+            "$SERVICE_NAME"
+
+          echo "Stoqaa image and environment update submitted."
+          REMOTE_SCRIPT
 
       - name: Verify deployment
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_PASSWORD: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD }}
         run: |
-          sshpass -p "$SSH_PASSWORD" ssh \
-            -o StrictHostKeyChecking=no \
+          set -euo pipefail
+
+          sshpass -e ssh \
             "$SSH_USER@$SSH_HOST" \
-            "docker service ps '$SERVICE_NAME' --no-trunc"
+            "IMAGE_NAME='$IMAGE_NAME' \
+             IMAGE_TAG='$IMAGE_TAG' \
+             SERVICE_NAME='$SERVICE_NAME' \
+             bash -s" <<'REMOTE_SCRIPT'
+          set -euo pipefail
+
+          FULL_IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
+
+          for attempt in $(seq 1 60); do
+            SERVICE_MODE=$(docker service inspect "$SERVICE_NAME" \
+              --format '{{if .Spec.Mode.Replicated}}replicated{{else}}global{{end}}')
+
+            if [ "$SERVICE_MODE" = "replicated" ]; then
+              DESIRED=$(docker service inspect "$SERVICE_NAME" \
+                --format '{{.Spec.Mode.Replicated.Replicas}}')
+            else
+              DESIRED=$(docker service ps "$SERVICE_NAME" \
+                --filter desired-state=running \
+                --format '{{.ID}}' |
+                wc -l)
+            fi
+
+            RUNNING=$(docker service ps "$SERVICE_NAME" \
+              --filter desired-state=running \
+              --format '{{.CurrentState}}' |
+              grep -c '^Running' || true)
+
+            CURRENT_IMAGE=$(docker service inspect "$SERVICE_NAME" \
+              --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+
+            CURRENT_IMAGE_WITHOUT_DIGEST="${CURRENT_IMAGE%%@*}"
+
+            UPDATE_STATE=$(docker service inspect "$SERVICE_NAME" \
+              --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{else}}unknown{{end}}')
+
+            UPDATE_MESSAGE=$(docker service inspect "$SERVICE_NAME" \
+              --format '{{if .UpdateStatus}}{{.UpdateStatus.Message}}{{else}}No update status{{end}}')
+
+            echo "Attempt ${attempt}/60"
+            echo "Running replicas: ${RUNNING}/${DESIRED}"
+            echo "Expected image: ${FULL_IMAGE}"
+            echo "Current image: ${CURRENT_IMAGE}"
+            echo "Update state: ${UPDATE_STATE}"
+            echo "Update message: ${UPDATE_MESSAGE}"
+
+            if [ "$UPDATE_STATE" = "rollback_started" ] ||
+               [ "$UPDATE_STATE" = "rollback_paused" ] ||
+               [ "$UPDATE_STATE" = "rollback_completed" ]; then
+              echo "The deployment was rolled back by Docker Swarm."
+
+              docker service ps "$SERVICE_NAME" --no-trunc
+
+              echo "Recent service logs:"
+              docker service logs "$SERVICE_NAME" \
+                --tail 100 \
+                --timestamps || true
+
+              exit 1
+            fi
+
+            if [ "$UPDATE_STATE" = "paused" ]; then
+              echo "The Docker Swarm update is paused."
+
+              docker service ps "$SERVICE_NAME" --no-trunc
+              exit 1
+            fi
+
+            if [ "$DESIRED" -gt 0 ] &&
+               [ "$RUNNING" -ge "$DESIRED" ] &&
+               [ "$CURRENT_IMAGE_WITHOUT_DIGEST" = "$FULL_IMAGE" ] &&
+               {
+                 [ "$UPDATE_STATE" = "completed" ] ||
+                 [ "$UPDATE_STATE" = "unknown" ]
+               }; then
+              echo "Stoqaa Backend deployment completed successfully."
+              echo "The service is running."
+              echo "Runtime environment was applied without printing secret values."
+
+              docker service ps "$SERVICE_NAME" --no-trunc
+              exit 0
+            fi
+
+            sleep 5
+          done
+
+          echo "Deployment failed to reach the expected running state."
+
+          echo "Service details:"
+          docker service inspect "$SERVICE_NAME" --pretty || true
+
+          echo "Service tasks:"
+          docker service ps "$SERVICE_NAME" --no-trunc || true
+
+          echo "Recent service logs:"
+          docker service logs "$SERVICE_NAME" \
+            --tail 100 \
+            --timestamps || true
+
+          exit 1
+          REMOTE_SCRIPT
+
+      - name: Deployment summary
+        if: >
+          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        shell: bash
+        run: |
+          {
+            echo "## Stoqaa Backend Deployment"
+            echo ""
+            echo "- Image: \`${IMAGE_NAME}:${IMAGE_TAG}\`"
+            echo "- Service: \`${SERVICE_NAME}\`"
+            echo "- Environment file: \`${SERVER_ENV_FILE}\`"
+            echo "- Environment mode: \`--env-add\`"
+            echo "- Quoted values: supported"
+            echo "- Escaped newlines: decoded for double-quoted values"
+            echo "- Duplicate handling: last occurrence wins"
+            echo "- Zero replicas: automatically started with one replica"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Status: Successfully deployed"
+          } >> "$GITHUB_STEP_SUMMARY"
