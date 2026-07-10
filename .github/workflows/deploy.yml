@@ -40,10 +40,13 @@ jobs:
 
       - name: Build Docker image
         shell: bash
+        env:
+          DOCUSAURUS_URL: ${{ secrets.API_PUBLIC_URL }}
         run: |
           set -euo pipefail
 
           docker build \
+            --build-arg DOCUSAURUS_URL="${DOCUSAURUS_URL:-https://dev.stoqaa.com}" \
             --tag "${IMAGE_NAME}:${IMAGE_TAG}" \
             --tag "${IMAGE_NAME}:latest" \
             .

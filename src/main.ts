@@ -99,12 +99,13 @@ async function bootstrap() {
     );
   }
 
-  const docsBuildPath = join(__dirname, "..", "..", "website", "build");
-  if (existsSync(docsBuildPath)) {
+  const docsBuildPath = [
+    join(__dirname, "..", "..", "website", "build"),
+    join(process.cwd(), "website", "build"),
+  ].find((p) => existsSync(join(p, "index.html")));
+
+  if (docsBuildPath) {
     const expressApp = app.getHttpAdapter().getInstance();
-    const sendDocsIndex = (_req: express.Request, res: express.Response) => {
-      res.sendFile(join(docsBuildPath, "index.html"));
-    };
     expressApp.use(
       "/api-documentation",
       express.static(docsBuildPath, {
@@ -112,23 +113,20 @@ async function bootstrap() {
         redirect: false,
       }),
     );
-    // SPA fallback for client-side routes (no trailing-slash redirects)
-    expressApp.get(["/api-documentation", "/api-documentation/*"], sendDocsIndex);
-    Logger.log(
-      "API documentation at http://localhost:" + port + "/api-documentation/",
-    );
+
+    Logger.log("API documentation at /api-documentation/ (public)");
   } else {
     Logger.warn(
-      "API documentation not built — run yarn docs:build, then restart the server",
+      "API documentation not available — website/build missing in the image",
     );
   }
 
   await app.listen(port, () => {
     Logger.log("Listening at http://localhost:" + port + "/" + globalPrefix);
     if (swaggerUser && swaggerPassword) {
-      Logger.log("Documentation at http://localhost:" + port + "/docs");
+      Logger.log("Swagger at http://localhost:" + port + "/docs");
     }
-    if (existsSync(docsBuildPath)) {
+    if (docsBuildPath) {
       Logger.log(
         "API documentation at http://localhost:" + port + "/api-documentation/",
       );

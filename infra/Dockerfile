@@ -1,5 +1,5 @@
 # --- build stage ---
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache openssl
@@ -19,7 +19,7 @@ COPY website ./website
 RUN yarn prisma:generate && yarn build && yarn workspace stoqaa-api-docs build
 
 # --- runtime stage ---
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
