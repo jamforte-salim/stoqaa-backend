@@ -110,7 +110,10 @@ export class CashierService {
     return this.products.list(user, q).then((res) =>
       serviceResponse({
         message: 'Products retrieved',
-        data: (res.data.data as any[]).map((p) => this.mapProduct(p)),
+        data: (Array.isArray(res.data) ? res.data : []).map((p) =>
+          this.mapProduct(p),
+        ),
+        metadata: res.metadata,
       }),
     );
   }

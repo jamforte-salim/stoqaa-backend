@@ -337,7 +337,13 @@ export class AccountantService {
       page: 1,
       limit: query.limit ?? 500,
     });
-    const items = (list.data as { items: { category: string | null; amount: number; description: string | null; createdAt: Date; recordedBy: string }[] }).items;
+    const items = (Array.isArray(list.data) ? list.data : []) as {
+      category: string | null;
+      amount: number;
+      description: string | null;
+      createdAt: Date;
+      recordedBy: string;
+    }[];
     const header = 'Category,Amount,Description,Recorded By,Date';
     const rows = items.map(
       (e) =>
