@@ -961,14 +961,23 @@ export class StoreOwnerService {
       page: 1,
       limit: query.limit ?? 500,
     });
-    const items = (list.data as { items: { receiptNumber: string; totalAmount: number; cashierName: string; storeName: string; paymentMethod: string; soldAt: Date }[] }).items;
+    const items = (Array.isArray(list.data) ? list.data : []) as {
+      receiptNumber: string;
+      totalAmount: number;
+      cashierName: string;
+      storeName: string;
+      paymentMethod: string;
+      soldAt: Date;
+    }[];
     const header = 'Receipt,Store,Cashier,Amount,Payment Method,Date';
     const rows = items.map(
       (o) =>
         `"${o.receiptNumber}","${o.storeName}","${o.cashierName}",${o.totalAmount},${o.paymentMethod},${new Date(o.soldAt).toISOString()}`,
     );
-    const periodLabel = (list.data as { periodLabel: string }).periodLabel;
-    const safeLabel = periodLabel.replace(/[^a-zA-Z0-9]/g, '-');
+    const periodLabel =
+      (list.metadata as { periodLabel?: string } | undefined)?.periodLabel ??
+      'export';
+    const safeLabel = periodLabel.replace(/[^a-zA-Z0-9]+/g, '-');
     return serviceResponse({
       message: 'Orders export ready',
       data: {
