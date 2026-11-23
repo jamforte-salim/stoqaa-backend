@@ -28,7 +28,13 @@ import {
 } from '@app/dto';
 import { JwtPayload } from '@app/strategy';
 
-const EMAIL_LOGIN_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.STORE_OWNER];
+const EMAIL_LOGIN_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.STORE_OWNER,
+  UserRole.MANAGER,
+  UserRole.INVENTORY_MANAGER,
+  UserRole.ACCOUNTANT,
+];
 
 @Injectable()
 export class AuthService {
@@ -96,7 +102,7 @@ export class AuthService {
 
     if (!EMAIL_LOGIN_ROLES.includes(user.role)) {
       throw new ForbiddenException(
-        'Staff must sign in with store id, username, and PIN',
+        'Cashiers must sign in with store id, cashier id, and PIN',
       );
     }
 
@@ -189,25 +195,22 @@ export class AuthService {
   }
 
   async loginStaff(data: StaffLoginDto) {
+    const store = await this.prisma.store.findUnique({
+      where: { organizationId: data.storeId },
+      select: { id: true },
+    });
+    if (!store) throw new UnauthorizedException('Invalid credentials');
+
+    const username = `${data.storeId}/${data.cashierId}`;
     const user = await this.prisma.user.findFirst({
       where: {
-        username: data.username,
+        username,
+        storeId: store.id,
         active: true,
-        role: {
-          in: [
-            UserRole.MANAGER,
-            UserRole.CASHIER,
-            UserRole.INVENTORY_MANAGER,
-            UserRole.ACCOUNTANT,
-          ],
-        },
+        role: UserRole.CASHIER,
       },
     });
-    if (!user?.signInPinHash)
-      throw new UnauthorizedException('Invalid credentials');
-
-    const ok = await bcrypt.compare(data.signInPin, user.signInPinHash);
-    if (!ok) throw new UnauthorizedException('Invalid credentials');
+    if (!user) throw new UnauthorizedException('Invalid credentials');
 
     await this.setOnline(user.id, true);
     return serviceResponse({

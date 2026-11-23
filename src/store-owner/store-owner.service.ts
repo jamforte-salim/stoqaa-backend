@@ -16,7 +16,7 @@ import { AuthUser } from '@app/decorator';
 import {
   CreateBusinessDto,
   CreateStaffDto,
-  CreateStoreWithTeamDto,
+  CreateStoreDto,
   ManagerReportPeriod,
   PaginationDto,
   RefundSaleDto,
@@ -33,7 +33,6 @@ import {
   UpdateStoreDto,
 } from '@app/dto';
 import {
-  isValidUniqueSixDigitPin,
   isAdmin,
   paginatedServiceResponse,
   PrismaService,
@@ -1128,7 +1127,7 @@ export class StoreOwnerService {
     return this.stores.previewOrganizationId(businessId, location);
   }
 
-  createStore(user: AuthUser, dto: CreateStoreWithTeamDto) {
+  createStore(user: AuthUser, dto: CreateStoreDto) {
     this.assertOwner(user);
     return this.stores.createWithTeam(user, dto);
   }
@@ -1245,14 +1244,9 @@ export class StoreOwnerService {
       active: dto.active,
     };
 
-    if (dto.signInPin) {
-      if (!isValidUniqueSixDigitPin(dto.signInPin)) {
-        throw new ForbiddenException(
-          'Sign-in PIN must be 6 unique digits',
-        );
-      }
-      payload.signInPinHash = await bcrypt.hash(dto.signInPin, 10);
-      payload.passwordHash = await bcrypt.hash(dto.signInPin, 10);
+    if (dto.checkoutPin) {
+      payload.signInPinHash = await bcrypt.hash(dto.checkoutPin, 10);
+      payload.passwordHash = await bcrypt.hash(dto.checkoutPin, 10);
     }
     if (dto.password) {
       payload.passwordHash = await bcrypt.hash(dto.password, 10);

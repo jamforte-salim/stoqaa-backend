@@ -4,7 +4,7 @@ import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Min, ValidateIf } from 'class-validator';
 
 export class AdjustStockDto {
-  @ApiProperty() @Type(() => Number) @IsInt() productId: number;
+  @ApiProperty({ description: 'Product UUID' }) @IsString() productId: string;
 
   @ApiProperty({
     enum: InventoryAdjustmentType,

@@ -5,7 +5,7 @@ import { AuthUserSummaryDto } from './auth-response.dto';
 
 export class BusinessDto {
   @ApiProperty({ example: 1 })
-  id: number;
+  id: string;
 
   @ApiProperty({ example: 'Blessing Retail Group' })
   name: string;
@@ -36,7 +36,7 @@ export class BusinessCreatedResponseDto {
 
 export class StoreSummaryDto {
   @ApiProperty({ example: 3 })
-  id: number;
+  id: string;
 
   @ApiProperty({ example: 'BLELAG4821' })
   organizationId: string;
@@ -49,8 +49,8 @@ export class StoreSummaryDto {
 }
 
 export class StaffMemberDto {
-  @ApiProperty({ example: 10 })
-  id: number;
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
 
   @ApiProperty({ example: 'John Ade' })
   name: string;
@@ -94,7 +94,7 @@ export class StoreWithStaffDto extends StoreSummaryDto {
       currency: { type: 'string' },
     },
   })
-  business: { id: number; name: string; currency: string };
+  business: { id: string; name: string; currency: string };
 
   @ApiProperty({ type: [StaffMemberDto] })
   staff: StaffMemberDto[];

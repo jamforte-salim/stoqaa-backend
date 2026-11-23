@@ -4,12 +4,14 @@ import { Prisma } from '@prisma/client';
 import { PrismaService, S3Service, serviceResponse, paginate } from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { CreateProductDto, ProductQueryDto, UpdateProductDto } from '@app/dto';
+import { DualWriteService } from '../stores/dual-write.service';
 
 @Injectable()
 export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: S3Service,
+    private readonly dual: DualWriteService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -91,6 +93,22 @@ export class ProductsService {
       });
     });
 
+    // Mirror into the store's isolated database (best-effort).
+    await this.dual.create(storeId, 'product', {
+      storeId,
+      name: data.name,
+      barcode: data.barcode,
+      costPrice: data.costPrice,
+      sellingPrice: data.sellingPrice,
+      lowStockThreshold: data.lowStockThreshold ?? 5,
+      photoUrl,
+    });
+    await this.dual.create(storeId, 'inventory', {
+      productId: product.id,
+      storeId,
+      quantity: data.initialQuantity ?? 0,
+    });
+
     return serviceResponse({ message: 'Product created', data: product });
   }
 
@@ -112,6 +130,8 @@ export class ProductsService {
       include: { inventory: true },
     });
 
+    await this.dual.update(storeId, 'product', { id }, { ...updateData, photoUrl });
+
     return serviceResponse({ message: 'Product updated', data: updated });
   }
 
@@ -120,6 +140,7 @@ export class ProductsService {
     const product = await this.prisma.product.findFirst({ where: { id, storeId } });
     if (!product) throw new NotFoundException('Product not found');
     await this.prisma.product.update({ where: { id }, data: { active: false } });
+    await this.dual.update(storeId, 'product', { id }, { active: false });
     return serviceResponse({ message: 'Product archived' });
   }
 }

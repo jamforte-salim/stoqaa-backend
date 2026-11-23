@@ -7,7 +7,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 
-import { PrismaModule, S3Module, CloudinaryModule } from '@app/service';
+import { PrismaModule, S3Module, CloudinaryModule, MailModule } from '@app/service';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { StoresModule } from './stores/stores.module';
@@ -23,6 +23,7 @@ import { CashierModule } from './cashier/cashier.module';
 import { InventoryManagerModule } from './inventory-manager/inventory-manager.module';
 import { AccountantModule } from './accountant/accountant.module';
 import { StoreOwnerModule } from './store-owner/store-owner.module';
+import { TenantDbModule } from './stores/tenant-db.module';
 import { UploadModule } from './upload/upload.module';
 
 @Module({
@@ -39,6 +40,7 @@ import { UploadModule } from './upload/upload.module';
     MulterModule.registerAsync({ useFactory: () => ({ dest: './uploads' }) }),
     S3Module,
     CloudinaryModule,
+    MailModule,
     PrismaModule,
     AuthModule,
     BusinessesModule,
@@ -48,6 +50,7 @@ import { UploadModule } from './upload/upload.module';
     InventoryManagerModule,
     AccountantModule,
     StoreOwnerModule,
+    TenantDbModule,
     UsersModule,
     StoresModule,
     ProductsModule,

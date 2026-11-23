@@ -24,9 +24,8 @@ export class StoreOwnerDashboardQueryDto {
     description: 'Numeric business id — omit for all businesses owned',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  businessId?: number;
+  @IsString()
+  businessId?: string;
 }
 
 export class StoreOwnerOrdersQueryDto {
@@ -46,9 +45,8 @@ export class StoreOwnerOrdersQueryDto {
 
   @ApiPropertyOptional({ description: 'Filter by business' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  businessId?: number;
+  @IsString()
+  businessId?: string;
 
   @ApiPropertyOptional({ example: 'BLELAG4821' })
   @IsOptional()
@@ -105,9 +103,8 @@ export class StoreOwnerExpensesQueryDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  businessId?: number;
+  @IsString()
+  businessId?: string;
 
   @ApiPropertyOptional({ example: 'BLELAG4821' })
   @IsOptional()

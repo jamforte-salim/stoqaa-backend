@@ -6,14 +6,16 @@ export function letterPrefix(input: string, len: number): string {
 }
 
 /**
- * Store organization id: first 3 letters of business name + first 3 of location + 4 random digits.
- * Example: `BLELAG4821`
+ * Store organization id: first 3 letters of business name + (optional) first 3
+ * of location + 4 random digits. Example: `BLELAG4821` / `BLE4821`.
  */
 export function generateOrganizationId(
   businessName: string,
-  location: string,
+  location?: string,
 ): string {
-  const prefix = letterPrefix(businessName, 3) + letterPrefix(location, 3);
+  const prefix =
+    letterPrefix(businessName, 3) +
+    (location ? letterPrefix(location, 3) : '');
   const digits = Math.floor(1000 + Math.random() * 9000).toString();
   return `${prefix}${digits}`;
 }

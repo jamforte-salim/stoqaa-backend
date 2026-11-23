@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
@@ -13,14 +15,16 @@ import {
   BulkCreateStaffDto,
   CreateStaffDto,
   CreateStoreDto,
-  CreateStoreWithTeamDto,
   PaginationDto,
   UpdateStoreDto,
+  VerifyStoreDto,
 } from '@app/dto';
 import {
   generateOrganizationId,
   generateStaffUsername,
+  generateUniqueSixDigitPin,
   isAdmin,
+  MailService,
   paginatedServiceResponse,
   PrismaService,
   serviceResponse,
@@ -28,14 +32,40 @@ import {
 } from '@app/service';
 import { AuthService } from '../auth/auth.service';
 import { BusinessesService } from '../businesses/businesses.service';
+import { NeonProvisioningService } from './neon-provisioning.service';
+import { StoreDatabaseService } from './store-database.service';
+import { DualWriteService } from './dual-write.service';
+
+const STORE_VERIFICATION_TTL_HOURS = Number(
+  process.env.STORE_VERIFY_CODE_TTL_HOURS ?? 3,
+);
 
 @Injectable()
 export class StoresService {
+  private readonly logger = new Logger(StoresService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
     private readonly businesses: BusinessesService,
+    private readonly mail: MailService,
+    private readonly neon: NeonProvisioningService,
+    private readonly storeDb: StoreDatabaseService,
+    private readonly dual: DualWriteService,
   ) {}
+
+  /** Remove sensitive columns (DB credentials, code hashes) before returning a store. */
+  private stripStoreSecrets<T extends Record<string, any>>(store: T): T {
+    if (!store) return store;
+    const {
+      neonConnectionString,
+      neonDatabaseName,
+      verificationCodeHash,
+      verificationCodeExpiresAt,
+      ...rest
+    } = store as any;
+    return rest as T;
+  }
 
   async previewOrganizationId(businessId: string, location: string) {
     const business = await this.prisma.business.findUnique({
@@ -84,36 +114,22 @@ export class StoresService {
       data.businessId,
     );
 
-    let organizationId = data.organizationId;
-    if (!organizationId) {
-      let attempts = 0;
-      do {
-        organizationId = generateOrganizationId(
-          business.name,
-          data.location,
-        );
-        attempts++;
-      } while (
-        (await this.prisma.store.findUnique({ where: { organizationId } })) &&
-        attempts < 30
-      );
+    let organizationId = generateOrganizationId(business.name);
+    let attempts = 0;
+    while (
+      (await this.prisma.store.findUnique({ where: { organizationId } })) &&
+      attempts < 30
+    ) {
+      organizationId = generateOrganizationId(business.name);
+      attempts++;
     }
 
-    const taken = await this.prisma.store.findUnique({
-      where: { organizationId },
-    });
-    if (taken) throw new ConflictException('Organization ID is already in use');
-
-    const { businessId, organizationId: orgId, location, ...rest } = {
-      ...data,
-      organizationId,
-    };
+    const { businessId, ...rest } = data;
 
     const store = await this.prisma.store.create({
       data: {
         ...rest,
-        organizationId: orgId,
-        location,
+        organizationId,
         businessId,
         ownerId: isAdmin(user) ? business.ownerId : user.id,
         settings: { create: { currency: data.currency } },
@@ -124,34 +140,165 @@ export class StoresService {
       },
     });
 
+    // Generate + email a store activation code (valid for a few hours).
+    const verification = await this.issueStoreVerification(store);
+
     const tokens = await this.auth.issueTokensForStore(user.id, store.id);
     return serviceResponse({
-      message: 'Location created',
-      data: { store, ...tokens },
+      message: 'Location created. Verify the code sent by email to activate it.',
+      data: {
+        store: this.stripStoreSecrets(store),
+        ...tokens,
+        verificationRequired: true,
+        verification: {
+          sentTo: verification.sentTo,
+          expiresAt: verification.expiresAt,
+          ttlHours: verification.ttlHours,
+        },
+      },
     });
   }
 
-  async createWithTeam(user: AuthUser, data: CreateStoreWithTeamDto) {
-    const { staff, ...storeDto } = data;
-    const created = await this.createForOwner(user, storeDto);
-    const organizationId = created.data.store.organizationId;
+  /**
+   * Generate a store activation code, persist its hash + expiry, and email it.
+   * Delivery failures never block store creation.
+   */
+  private async issueStoreVerification(store: {
+    id: string;
+    name: string;
+    email: string | null;
+    ownerId: string | null;
+  }): Promise<{ sentTo: string | null; expiresAt: Date; ttlHours: number }> {
+    const code = generateUniqueSixDigitPin();
+    const codeHash = await bcrypt.hash(code, 10);
+    const expiresAt = new Date(
+      Date.now() + STORE_VERIFICATION_TTL_HOURS * 60 * 60 * 1000,
+    );
 
-    let staffCreated: Awaited<ReturnType<typeof this.addMember>>['data'][] = [];
-    if (staff?.length) {
-      const bulk = await this.createTeam(user, organizationId, {
-        members: staff,
-      });
-      staffCreated = bulk.data;
+    await this.prisma.store.update({
+      where: { id: store.id },
+      data: { verificationCodeHash: codeHash, verificationCodeExpiresAt: expiresAt },
+    });
+
+    const sentTo = await this.resolveVerificationRecipient(store);
+    if (sentTo) {
+      try {
+        await this.mail.sendStoreVerification({
+          to: sentTo,
+          storeName: store.name,
+          code,
+          expiresAt,
+        });
+      } catch (error) {
+        this.logger.error(
+          `Failed to send store verification email for ${store.id}`,
+          error instanceof Error ? error.stack : error,
+        );
+      }
+    } else {
+      this.logger.warn(
+        `No email available to send verification code for store ${store.id}`,
+      );
     }
 
-    return serviceResponse({
-      message: 'Store created with staff',
+    return { sentTo, expiresAt, ttlHours: STORE_VERIFICATION_TTL_HOURS };
+  }
+
+  private async resolveVerificationRecipient(store: {
+    email: string | null;
+    ownerId: string | null;
+  }): Promise<string | null> {
+    if (store.email) return store.email;
+    if (!store.ownerId) return null;
+    const owner = await this.prisma.user.findUnique({
+      where: { id: store.ownerId },
+      select: { email: true },
+    });
+    return owner?.email ?? null;
+  }
+
+  /**
+   * Verify a store's emailed code and provision its isolated Neon database.
+   */
+  async verifyStore(actor: AuthUser, dto: VerifyStoreDto) {
+    const store = await this.prisma.store.findUnique({
+      where: { id: dto.storeId },
+      include: { business: { select: { ownerId: true } } },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const isOwner =
+      isAdmin(actor) ||
+      store.ownerId === actor.id ||
+      store.business.ownerId === actor.id;
+    if (!isOwner) throw new ForbiddenException('You cannot verify this store');
+
+    if (store.verifiedAt) {
+      throw new BadRequestException('Store is already verified');
+    }
+    if (!store.verificationCodeHash || !store.verificationCodeExpiresAt) {
+      throw new BadRequestException('No pending verification for this store');
+    }
+    if (store.verificationCodeExpiresAt.getTime() < Date.now()) {
+      throw new BadRequestException('Verification code has expired');
+    }
+
+    const matches = await bcrypt.compare(dto.code, store.verificationCodeHash);
+    if (!matches) throw new BadRequestException('Invalid verification code');
+
+    const neonConnectionString = await this.neon.provisionStoreDatabase(store.id);
+
+    // Create the schema in the store's database and drop cross-DB foreign keys
+    // so store-scoped data can be mirrored into it.
+    let databaseReady = false;
+    if (neonConnectionString) {
+      try {
+        await this.storeDb.provision(store.id, neonConnectionString);
+        databaseReady = true;
+      } catch (error) {
+        this.logger.error(
+          `Failed to prepare store database for ${store.id}`,
+          error instanceof Error ? error.stack : error,
+        );
+      }
+    }
+
+    const updated = await this.prisma.store.update({
+      where: { id: store.id },
       data: {
-        ...created.data,
-        staff: staffCreated,
-        staffCount: staffCreated.length,
+        verifiedAt: new Date(),
+        verificationCodeHash: null,
+        verificationCodeExpiresAt: null,
+        ...(neonConnectionString
+          ? {
+              neonConnectionString,
+              neonDatabaseName: `store_${store.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase()}`,
+            }
+          : {}),
+      },
+      include: {
+        settings: true,
+        business: { select: { id: true, name: true, currency: true } },
       },
     });
+
+    const tokens = await this.auth.issueTokensForStore(actor.id, store.id);
+    return serviceResponse({
+      message: databaseReady
+        ? 'Store verified. Its database has been provisioned.'
+        : neonConnectionString
+          ? 'Store verified. Database provisioning failed; contact support.'
+          : 'Store verified. Database provisioning is not configured.',
+      data: {
+        store: this.stripStoreSecrets(updated),
+        ...tokens,
+        neonProvisioned: databaseReady,
+      },
+    });
+  }
+
+  async createWithTeam(user: AuthUser, data: CreateStoreDto) {
+    return this.createForOwner(user, data);
   }
 
   async updateForOwner(
@@ -181,7 +328,7 @@ export class StoresService {
       },
     });
 
-    return serviceResponse({ message: 'Store updated', data: store });
+    return serviceResponse({ message: 'Store updated', data: this.stripStoreSecrets(store) });
   }
 
   async findByOrganizationId(actor: AuthUser, organizationId: string) {
@@ -214,7 +361,7 @@ export class StoresService {
     const { users, ...rest } = store;
     return serviceResponse({
       message: 'Store retrieved with staff',
-      data: { ...rest, staff: users, staffCount: users.length },
+      data: { ...this.stripStoreSecrets(rest), staff: users, staffCount: users.length },
     });
   }
 
@@ -229,7 +376,10 @@ export class StoresService {
         business: { select: { id: true, name: true } },
       },
     });
-    return serviceResponse({ message: 'Location retrieved', data: store });
+    return serviceResponse({
+      message: 'Location retrieved',
+      data: this.stripStoreSecrets(store),
+    });
   }
 
   async addMember(actor: AuthUser, organizationId: string, data: CreateStaffDto) {
@@ -242,17 +392,28 @@ export class StoresService {
       data.role,
     );
 
-    const loc = store.location || store.name;
-    let username = data.username;
-    if (!username) {
-      let attempts = 0;
-      do {
-        username = generateStaffUsername(data.name, loc);
-        attempts++;
-      } while (
-        (await this.prisma.user.findUnique({ where: { username } })) &&
-        attempts < 30
-      );
+    let username: string;
+    let signInPinHash: string | null = null;
+    let passwordHash: string;
+
+    if (data.role === UserRole.CASHIER) {
+      if (!data.checkoutPin) {
+        throw new BadRequestException('checkoutPin is required for cashiers');
+      }
+      const cashierId = data.cashierId ?? (await this.generateCashierId(store.id));
+      username = `${organizationId}/${cashierId}`;
+      signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
+      passwordHash = signInPinHash;
+    } else {
+      if (!data.password) {
+        throw new BadRequestException('password is required for non-cashier staff');
+      }
+      if (!data.email) {
+        throw new BadRequestException('email is required for non-cashier staff');
+      }
+      passwordHash = await bcrypt.hash(data.password, 10);
+      const loc = store.location || store.name;
+      username = data.username ?? generateStaffUsername(data.role, loc);
     }
 
     const existingUsername = await this.prisma.user.findUnique({
@@ -262,25 +423,28 @@ export class StoresService {
       throw new ConflictException('Username already taken');
     }
 
-    const { signInPinHash, passwordHash } =
-      await this.auth.hashStaffSignInPin(data.signInPin);
-    const stockPinHash = data.stockPin
-      ? await bcrypt.hash(data.stockPin, 10)
-      : null;
-
     const member = await this.prisma.user.create({
       data: {
-        name: data.name,
+        name: username,
         username,
         email: data.email,
-        phone: data.phone,
         role: data.role,
         signInPinHash,
         passwordHash,
-        stockPinHash,
+        stockPinHash: null,
         storeId: store.id,
       },
       select: this.memberSelect(),
+    });
+
+    await this.dual.create(store.id, 'user', {
+      name: username,
+      username,
+      email: data.email,
+      role: data.role,
+      signInPinHash,
+      passwordHash,
+      storeId: store.id,
     });
 
     return serviceResponse({ message: 'Staff member added', data: member });
@@ -413,6 +577,18 @@ export class StoresService {
       return;
     if (actor.role === UserRole.MANAGER && actor.storeId === storeId) return;
     throw new ForbiddenException('No access to this store');
+  }
+
+  private async generateCashierId(storeId: string): Promise<string> {
+    for (let i = 0; i < 9000; i++) {
+      const id = String(Math.floor(Math.random() * 9000) + 1000);
+      const existing = await this.prisma.user.findFirst({
+        where: { storeId, role: UserRole.CASHIER, username: { endsWith: `/${id}` } },
+        select: { id: true },
+      });
+      if (!existing) return id;
+    }
+    throw new ConflictException('No available cashier IDs');
   }
 
   private memberSelect() {

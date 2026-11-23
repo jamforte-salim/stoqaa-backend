@@ -83,7 +83,7 @@ export class AccountantDashboardDataDto {
 
   @ApiProperty({ type: 'array', items: { type: 'object' } })
   recentTransactions: {
-    id: number;
+    id: string;
     receiptNumber: string;
     totalAmount: number;
     cashierName: string;
@@ -143,7 +143,7 @@ export class AccountantTopProductsExportDto {
 
 export class ExpenseDto {
   @ApiProperty({ example: 1 })
-  id: number;
+  id: string;
 
   @ApiProperty({ example: 15000 })
   amount: number;

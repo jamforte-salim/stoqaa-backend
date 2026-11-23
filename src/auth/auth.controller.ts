@@ -100,9 +100,9 @@ export class AuthController {
   @Public()
   @Post('login')
   @ApiOperation({
-    summary: 'Admin or store owner login',
+    summary: 'Admin, store owner, or staff login (email + password)',
     description:
-      'Email and password only. Staff (manager, cashier, inventory manager, accountant) must use POST /auth/staff-login with username and 6-digit PIN.',
+      'Email and password for admin, store owner, manager, inventory manager, and accountant. Staff use the temporary password set when they were added. Cashiers must use POST /auth/staff-login.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
@@ -113,9 +113,9 @@ export class AuthController {
   @Public()
   @Post('staff-login')
   @ApiOperation({
-    summary: 'Staff login with username + 6-digit PIN',
+    summary: 'Cashier login with store id + cashier id',
     description:
-      'For manager, cashier, inventory manager, and accountant. Username format: 3 letters of name + 3 of location + 4 digits (e.g. johvi4821).',
+      'For cashiers only. Provide the store organizationId (e.g. BLELAG4821) and the 4-digit cashier id assigned by the store owner/manager.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })

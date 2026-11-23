@@ -1,0 +1,105 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { storeVerificationTemplate } from './mail.templates';
+
+interface SendParams {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}
+
+export interface SendStoreVerificationParams {
+  to: string;
+  storeName: string;
+  code: string;
+  expiresAt: Date;
+}
+
+/**
+ * Transactional email delivery through Resend (https://resend.com).
+ *
+ * Uses the Resend REST API directly (Node 22 global fetch) so the app does not
+ * need the `resend` npm package. Configure with:
+ *   RESEND_API_KEY  – Resend API key
+ *   FROM_EMAIL      – verified sender, e.g. "Stoqaa <no-reply@yourdomain.com>"
+ *   APP_URL         – optional link included in templates
+ */
+@Injectable()
+export class MailService {
+  private readonly logger = new Logger(MailService.name);
+  private readonly apiKey?: string;
+  private readonly fromEmail: string;
+  private readonly appUrl?: string;
+
+  constructor(private readonly config: ConfigService) {
+    this.apiKey = this.config.get<string>('RESEND_API_KEY') ?? process.env.RESEND_API_KEY;
+    this.fromEmail =
+      this.config.get<string>('FROM_EMAIL') ??
+      process.env.FROM_EMAIL ??
+      'Stoqaa <onboarding@resend.dev>';
+    this.appUrl = this.config.get<string>('APP_URL') ?? process.env.APP_URL;
+
+    if (!this.apiKey) {
+      this.logger.warn('RESEND_API_KEY is not set — outbound email is disabled.');
+    }
+  }
+
+  /** True when an API key is configured. */
+  get enabled(): boolean {
+    return Boolean(this.apiKey);
+  }
+
+  /** Send the store activation verification code email. */
+  async sendStoreVerification(params: SendStoreVerificationParams): Promise<boolean> {
+    const { subject, html } = storeVerificationTemplate({
+      storeName: params.storeName,
+      code: params.code,
+      expiresAt: params.expiresAt,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Store verification email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Low-level send. Returns false (never throws) when disabled or on failure. */
+  async send({ to, subject, html, text }: SendParams): Promise<boolean> {
+    if (!this.apiKey) {
+      this.logger.warn(`Email not sent (disabled) to ${to}: ${subject}`);
+      return false;
+    }
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: this.fromEmail,
+          to: [to],
+          subject,
+          html,
+          ...(text ? { text } : {}),
+        }),
+      });
+      if (!res.ok) {
+        const detail = await res.text().catch(() => '');
+        this.logger.error(
+          `Resend request failed (${res.status}) for ${to}: ${detail}`,
+        );
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Resend request errored for ${to}`,
+        error instanceof Error ? error.stack : error,
+      );
+      return false;
+    }
+  }
+}

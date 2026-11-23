@@ -30,12 +30,14 @@ import {
   SalesQueryDto,
 } from '@app/dto';
 import { UsersService } from '../users/users.service';
+import { DualWriteService } from '../stores/dual-write.service';
 
 @Injectable()
 export class SalesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+    private readonly dual: DualWriteService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -62,12 +64,12 @@ export class SalesService {
     if (!isAdmin(user) && user.role !== UserRole.CASHIER) {
       throw new ForbiddenException('Only cashiers can use this checkout');
     }
-    if (data.signInPin) {
+    if (data.checkoutPin) {
       const pinOk = await this.usersService.verifySignInPin(
         user.id,
-        data.signInPin,
+        data.checkoutPin,
       );
-      if (!pinOk) throw new ForbiddenException('Invalid sign-in PIN');
+      if (!pinOk) throw new ForbiddenException('Invalid checkout PIN');
     }
     return this.executeSale(user, data);
   }
@@ -219,6 +221,48 @@ export class SalesService {
         include: { items: true },
       });
     });
+
+    // Mirror the sale (and its stock effects) into the store's isolated database.
+    for (const i of data.items) {
+      await this.dual.update(
+        storeId,
+        'inventory',
+        { productId: i.productId },
+        { quantity: { decrement: i.quantity } },
+      );
+      await this.dual.create(storeId, 'inventoryAdjustment', {
+        storeId,
+        productId: i.productId,
+        userId: user.id,
+        type: InventoryAdjustmentType.REMOVE,
+        reason: InventoryAdjustmentReason.OTHER,
+        quantity: i.quantity,
+        note: `Sale ${receiptNumber}`,
+      });
+    }
+    await this.dual.create(storeId, 'sale', {
+      storeId,
+      userId: user.id,
+      receiptNumber,
+      subtotal,
+      discountAmount: discount,
+      taxAmount,
+      totalAmount,
+      paymentMethod: data.paymentMethod,
+      paymentBreakdown:
+        data.paymentMethod === PaymentMethod.SPLIT
+          ? (data.paymentBreakdown as unknown as Prisma.InputJsonValue)
+          : undefined,
+      amountTendered: data.amountTendered,
+      changeToReturn,
+      status: SaleStatus.COMPLETED,
+      source: data.source ?? SyncSource.ONLINE,
+      clientId: data.clientId,
+      notes: data.notes,
+      createdAt,
+      items: { createMany: { data: itemRows } },
+    });
+
     return serviceResponse({ message: 'Sale completed', data: sale });
   }
 
@@ -374,6 +418,13 @@ export class SalesService {
           quantity: i.quantity,
         }));
 
+    const fullRefund =
+      refundItems.length === sale.items.length &&
+      refundItems.every((r) => {
+        const o = sale.items.find((i) => i.productId === r.productId);
+        return o && r.quantity === o.quantity;
+      });
+
     const updated = await this.prisma.$transaction(async (tx) => {
       for (const r of refundItems) {
         const original = sale.items.find((i) => i.productId === r.productId);
@@ -402,13 +453,6 @@ export class SalesService {
         });
       }
 
-      const fullRefund =
-        refundItems.length === sale.items.length &&
-        refundItems.every((r) => {
-          const o = sale.items.find((i) => i.productId === r.productId);
-          return o && r.quantity === o.quantity;
-        });
-
       return tx.sale.update({
         where: { id: sale.id },
         data: {
@@ -419,6 +463,36 @@ export class SalesService {
         include: { items: true },
       });
     });
+
+    // Mirror refund stock effects + sale status into the store's database.
+    for (const r of refundItems) {
+      await this.dual.update(
+        storeId,
+        'inventory',
+        { productId: r.productId },
+        { quantity: { increment: r.quantity } },
+      );
+      await this.dual.create(storeId, 'inventoryAdjustment', {
+        storeId,
+        productId: r.productId,
+        userId,
+        type: InventoryAdjustmentType.ADD,
+        reason: InventoryAdjustmentReason.RETURN,
+        quantity: r.quantity,
+        note: `Refund of sale ${sale.receiptNumber}${data.reason ? ` — ${data.reason}` : ''}`,
+      });
+    }
+    await this.dual.update(
+      storeId,
+      'sale',
+      { id: sale.id },
+      {
+        status: fullRefund
+          ? SaleStatus.REFUNDED
+          : SaleStatus.PARTIALLY_REFUNDED,
+      },
+    );
+
     return serviceResponse({ message: 'Sale refunded', data: updated });
   }
 }

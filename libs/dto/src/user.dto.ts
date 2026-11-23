@@ -12,41 +12,56 @@ import {
 } from 'class-validator';
 
 export class CreateStaffDto {
-  @ApiProperty({ example: 'John Ade' })
-  @IsString()
-  name: string;
-
   @ApiPropertyOptional({
-    description:
-      'Auto-generated if omitted: 3 letters of name + 3 of location + 4 digits (see GET .../staff/preview)',
+    description: 'Required for non-cashier staff. Auto-generated if omitted.',
     example: 'johvi4821',
   })
   @IsOptional()
   @IsString()
   username?: string;
 
-  @ApiProperty({
-    description: 'Six unique digits used for staff sign-in',
-    example: '482917',
+  @ApiPropertyOptional({
+    description:
+      'Required for cashiers. 4-digit id unique within the store (auto-generated if omitted).',
+    example: '0001',
   })
+  @IsOptional()
   @IsString()
-  @Length(6, 6)
-  @Matches(/^\d{6}$/)
-  signInPin: string;
+  @Length(4, 4)
+  @Matches(/^\d{4}$/)
+  cashierId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Required for cashiers. 4-digit checkout PIN.',
+    example: '4829',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(4, 4)
+  @Matches(/^\d{4}$/)
+  checkoutPin?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Required for non-cashier staff (manager, inventory manager, accountant). Temporary password for email login.',
+    example: 'TempPass123',
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  password?: string;
 
   @ApiProperty({ enum: UserRole, example: UserRole.CASHIER })
   @IsEnum(UserRole)
   role: UserRole;
 
-  @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() phone?: string;
-
   @ApiPropertyOptional({
-    description: 'Optional stock PIN for inventory managers',
+    description: 'Required for non-cashier staff. Email for login.',
+    example: 'john@example.com',
   })
   @IsOptional()
-  @IsString()
-  stockPin?: string;
+  @IsEmail()
+  email?: string;
 }
 
 export class UpdateStaffDto {
@@ -57,5 +72,22 @@ export class UpdateStaffDto {
   @ApiPropertyOptional({ enum: UserRole }) @IsOptional() @IsEnum(UserRole) role?: UserRole;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() active?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsString() stockPin?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(6, 6) signInPin?: string;
+  @ApiPropertyOptional({
+    description: '4-digit checkout PIN (cashiers only)',
+    example: '4829',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(4, 4)
+  @Matches(/^\d{4}$/)
+  checkoutPin?: string;
+  @ApiPropertyOptional({
+    description: '4-digit cashier id (cashiers only)',
+    example: '0001',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(4, 4)
+  @Matches(/^\d{4}$/)
+  cashierId?: string;
 }

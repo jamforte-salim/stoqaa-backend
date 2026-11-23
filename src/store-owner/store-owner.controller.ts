@@ -24,7 +24,7 @@ import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   CreateBusinessDto,
   CreateStaffDto,
-  CreateStoreWithTeamDto,
+  CreateStoreDto,
   PaginationDto,
   UpdateBusinessDto,
   UpdateStaffDto,
@@ -314,14 +314,14 @@ export class StoreOwnerController {
 
   @Post('stores')
   @ApiOperation({
-    summary: 'Create store + optional initial staff',
+    summary: 'Create a store location',
     description:
-      'Step 3 after business. Pass staff[] to add manager, cashiers, inventory manager, accountant in one request.',
+      'Step 3 after business. Staff are added separately via the staff endpoints.',
   })
   @ApiCreatedResponse({ type: StoreCreatedWithTeamResponseDto })
   createStore(
     @CurrentUser() user: AuthUser,
-    @Body() dto: CreateStoreWithTeamDto,
+    @Body() dto: CreateStoreDto,
   ) {
     return this.owner.createStore(user, dto);
   }
@@ -416,7 +416,11 @@ export class StoreOwnerController {
   }
 
   @Post('stores/:organizationId/staff')
-  @ApiOperation({ summary: 'Add one staff member to a store' })
+  @ApiOperation({
+    summary: 'Add one staff member to a store',
+    description:
+      'Cashiers require: name, role, checkoutPin (4-digit). Other staff require: name, role, username, email, password (temporary).',
+  })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   addStaff(
     @CurrentUser() user: AuthUser,
@@ -427,7 +431,11 @@ export class StoreOwnerController {
   }
 
   @Post('stores/:organizationId/team')
-  @ApiOperation({ summary: 'Bulk-add staff to a store' })
+  @ApiOperation({
+    summary: 'Bulk-add staff to a store',
+    description:
+      'Each member follows the same rules as POST /stores/:organizationId/staff — cashiers need checkoutPin, others need email + password.',
+  })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   addTeam(
     @CurrentUser() user: AuthUser,
@@ -440,7 +448,7 @@ export class StoreOwnerController {
   @Get('staff/:id')
   @ApiOperation({
     summary: 'Staff detail',
-    description: 'Includes username and whether a sign-in PIN is configured (PIN value is never returned).',
+    description: 'Includes username and whether a checkout PIN is configured (PIN value is never returned).',
   })
   getStaff(
     @CurrentUser() user: AuthUser,
@@ -450,7 +458,7 @@ export class StoreOwnerController {
   }
 
   @Patch('staff/:id')
-  @ApiOperation({ summary: 'Update staff member (pass signInPin to reset PIN)' })
+  @ApiOperation({ summary: 'Update staff member (pass checkoutPin to reset cashier PIN)' })
   updateStaff(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

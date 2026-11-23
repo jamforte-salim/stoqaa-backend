@@ -2,8 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 
 export class AuthUserSummaryDto {
-  @ApiProperty({ example: 1 })
-  id: number;
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
 
   @ApiProperty({ example: 'Ada Okonkwo' })
   name: string;
@@ -18,10 +18,10 @@ export class AuthUserSummaryDto {
   role: UserRole;
 
   @ApiPropertyOptional({
-    description: 'Numeric store id when scoped to a location',
-    example: 3,
+    description: 'Store UUID when scoped to a location',
+    example: '550e8400-e29b-41d4-a716-446655440000',
   })
-  storeId?: number | null;
+  storeId?: string | null;
 
   @ApiPropertyOptional({ example: 'johvi4821' })
   username?: string | null;
@@ -64,7 +64,7 @@ export class AuthTokenResponseDto {
 
 export class OwnerLocationDto {
   @ApiProperty({ example: 3 })
-  id: number;
+  id: string;
 
   @ApiProperty({ example: 'BLELAG4821' })
   organizationId: string;
@@ -82,7 +82,7 @@ export class OwnerLocationDto {
       name: { type: 'string', example: 'Blessing Retail Group' },
     },
   })
-  business: { id: number; name: string };
+  business: { id: string; name: string };
 }
 
 export class OwnerLocationsResponseDto {
@@ -104,7 +104,7 @@ export class SwitchLocationDataDto extends AuthTokensDataDto {
     },
   })
   store: {
-    id: number;
+    id: string;
     organizationId: string;
     name: string;
     location: string | null;

@@ -107,11 +107,10 @@ export class AdminStoresQueryDto {
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by business id' })
+  @ApiPropertyOptional({ description: 'Filter by business UUID' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  businessId?: number;
+  @IsString()
+  businessId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -135,11 +134,10 @@ export class AdminOrdersQueryDto {
   @IsDateString()
   to?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by business id' })
+  @ApiPropertyOptional({ description: 'Filter by business UUID' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  businessId?: number;
+  @IsString()
+  businessId?: string;
 
   @ApiPropertyOptional({ example: 'BLELAG4821' })
   @IsOptional()
@@ -199,11 +197,10 @@ export class AdminProductsQueryDto {
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by store id' })
+  @ApiPropertyOptional({ description: 'Filter by store UUID' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  storeId?: number;
+  @IsString()
+  storeId?: string;
 
   @ApiPropertyOptional({ example: 'BLELAG4821' })
   @IsOptional()

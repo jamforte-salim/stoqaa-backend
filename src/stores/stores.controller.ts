@@ -23,6 +23,7 @@ import {
   CreateStaffDto,
   PaginationDto,
   UpdateStoreDto,
+  VerifyStoreDto,
   AssignableRolesResponseDto,
   UsernamePreviewResponseDto,
   StaffCreatedResponseDto,
@@ -42,6 +43,20 @@ export class StoresController {
   @ApiOkResponse({ type: AssignableRolesResponseDto })
   getRoles() {
     return this.stores.getRoles();
+  }
+
+  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
+  @Post('verify')
+  @ApiOperation({
+    summary: 'Verify a store with its emailed code and provision its database',
+    description:
+      'Enter the 6-digit code emailed after store creation. On success the store is activated and its isolated Neon database is provisioned (when Neon is configured).',
+  })
+  verifyStore(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: VerifyStoreDto,
+  ) {
+    return this.stores.verifyStore(user, dto);
   }
 
   @Get('me')
@@ -80,7 +95,7 @@ export class StoresController {
   @ApiOperation({
     summary: 'Add staff to a store',
     description:
-      'Create cashier, general manager, inventory manager, or accountant. Requires name, role, and 6-digit unique signInPin.',
+      'Create cashier, general manager, inventory manager, or accountant. Cashiers require name, role, 4-digit checkoutPin. Other staff require name, role, email, password.',
   })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   @ApiParam({ name: 'storeId', example: 'BLELAG4821' })

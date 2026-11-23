@@ -1,0 +1,126 @@
+/**
+ * Professional, responsive HTML email templates (inline CSS for email-client
+ * compatibility). Kept dependency-free so they render consistently across
+ * Gmail, Outlook, Apple Mail, etc.
+ */
+
+const BRAND = {
+  name: 'Stoqaa',
+  accent: '#4f46e5',
+  accentDark: '#3730a3',
+  text: '#0f172a',
+  muted: '#64748b',
+  border: '#e2e8f0',
+  surface: '#f8fafc',
+};
+
+function escapeHtml(value: string): string {
+  return (value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+interface LayoutOptions {
+  title: string;
+  preview: string;
+  bodyHtml: string;
+}
+
+function layout({ title, preview, bodyHtml }: LayoutOptions): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <title>${escapeHtml(title)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:${BRAND.surface};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${BRAND.text};">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preview)}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${BRAND.surface};padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#ffffff;border:1px solid ${BRAND.border};border-radius:16px;overflow:hidden;">
+            <tr>
+              <td style="background:linear-gradient(135deg,${BRAND.accent},${BRAND.accentDark});padding:28px 32px;">
+                <span style="color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.2px;">${BRAND.name}</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                ${bodyHtml}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:20px 32px;background-color:${BRAND.surface};border-top:1px solid ${BRAND.border};text-align:center;">
+                <p style="margin:0;color:${BRAND.muted};font-size:12px;line-height:1.6;">
+                  You received this email because a ${BRAND.name} account is associated with this address.<br />
+                  © ${new Date().getFullYear()} ${BRAND.name}. All rights reserved.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+export interface StoreVerificationTemplateParams {
+  storeName: string;
+  code: string;
+  expiresAt: Date;
+  appUrl?: string;
+}
+
+/** Store verification code email (expires after N hours). */
+export function storeVerificationTemplate({
+  storeName,
+  code,
+  expiresAt,
+  appUrl,
+}: StoreVerificationTemplateParams): { subject: string; html: string } {
+  const safeStore = escapeHtml(storeName || 'your store');
+  const expires = expiresAt.toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Open ${BRAND.name} →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Verify your store</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      Use the verification code below to activate <strong style="color:${BRAND.text};">${safeStore}</strong>.
+      Your secure store database will be provisioned as soon as you confirm.
+    </p>
+    <div style="text-align:center;background-color:${BRAND.surface};border:1px dashed ${BRAND.border};border-radius:14px;padding:24px 16px;margin:8px 0 4px;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.muted};margin-bottom:10px;">Verification code</div>
+      <div style="font-size:40px;font-weight:800;letter-spacing:8px;color:${BRAND.accent};font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;">${escapeHtml(code)}</div>
+    </div>
+    <p style="margin:16px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;text-align:center;">
+      This code expires on <strong style="color:${BRAND.text};">${escapeHtml(expires)}</strong>.
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      If you didn’t create this store, you can safely ignore this email.
+    </p>
+  `;
+
+  return {
+    subject: `Verify your ${safeStore} store — ${code}`,
+    html: layout({ title: 'Verify your store', preview: `Your ${safeStore} verification code is ${code}`, bodyHtml }),
+  };
+}

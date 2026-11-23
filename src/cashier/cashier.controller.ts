@@ -132,7 +132,7 @@ export class CashierController {
   @ApiOperation({
     summary: 'Complete checkout',
     description:
-      'Record sale with CASH, CARD, or BANK_TRANSFER. For cash, send amountTendered. Optional signInPin re-auth.',
+      'Record sale with CASH, CARD, or BANK_TRANSFER. For cash, send amountTendered. Optional checkoutPin re-auth.',
   })
   @ApiCreatedResponse({ type: CashierCheckoutSuccessResponseDto })
   checkout(@CurrentUser() user: AuthUser, @Body() dto: CashierCheckoutDto) {

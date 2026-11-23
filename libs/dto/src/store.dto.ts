@@ -2,10 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
   IsEmail,
-  IsInt,
   IsOptional,
   IsString,
   Length,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -13,30 +13,13 @@ import { IsBoolean } from 'class-validator';
 import { CreateStaffDto } from './user.dto';
 
 export class CreateStoreDto {
-  @ApiProperty({ description: 'Business this location belongs to' })
-  @Type(() => Number)
-  @IsInt()
-  businessId: number;
-
-  @ApiPropertyOptional({
-    example: 'BLELAG4821',
-    description:
-      'Omit to auto-generate from business name + location (BBB+LLL+####)',
-  })
-  @IsOptional()
+  @ApiProperty({ description: 'Business UUID this location belongs to' })
   @IsString()
-  organizationId?: string;
+  businessId: string;
 
   @ApiProperty({ example: 'Lagos — Victoria Island' })
   @IsString()
   name: string;
-
-  @ApiProperty({
-    example: 'VI',
-    description: 'Short location label for store id / username generation',
-  })
-  @IsString()
-  location: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -52,17 +35,16 @@ export class CreateStoreDto {
   @IsOptional()
   @IsEmail()
   email?: string;
-  @ApiProperty({ example: 'NGN' }) @IsString() @Length(2, 5) currency: string;
+
+  @ApiPropertyOptional({ example: 'NGN' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 5)
+  currency?: string;
 }
 
 export class UpdateStoreDto {
   @ApiPropertyOptional() @IsOptional() @IsString() name?: string;
-  @ApiPropertyOptional({
-    description: 'Short location label (used in store id / usernames)',
-  })
-  @IsOptional()
-  @IsString()
-  location?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() address?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() phone?: string;
   @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
@@ -73,18 +55,21 @@ export class UpdateStoreDto {
   active?: boolean;
 }
 
-/** Create store + optional initial staff (manager, cashiers, etc.) in one step. */
-export class CreateStoreWithTeamDto extends CreateStoreDto {
-  @ApiPropertyOptional({
-    type: [CreateStaffDto],
-    description:
-      'Optional staff to add immediately after the store is created',
+export class VerifyStoreDto {
+  @ApiProperty({
+    description: 'Store UUID (id) returned when the store was created',
   })
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => CreateStaffDto)
-  staff?: CreateStaffDto[];
+  @IsString()
+  storeId: string;
+
+  @ApiProperty({
+    description: 'Verification code emailed to the store owner',
+    example: '482917',
+  })
+  @IsString()
+  @Length(6, 6)
+  @Matches(/^\d{6}$/)
+  code: string;
 }
 
 export class BulkCreateStaffDto {

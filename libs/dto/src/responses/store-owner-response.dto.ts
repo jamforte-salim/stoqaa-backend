@@ -50,7 +50,7 @@ export class StoreOwnerProfileDto {
 
 export class StoreOwnerStoreListItemDto {
   @ApiProperty({ example: 3 })
-  id: number;
+  id: string;
 
   @ApiProperty({ example: 'BLELAG4821' })
   organizationId: string;
@@ -156,7 +156,7 @@ export class StoreOwnerDashboardDataDto {
 
   @ApiProperty({ type: 'array', items: { type: 'object' } })
   recentExpenses: {
-    id: number;
+    id: string;
     amount: number;
     category: string;
     description: string | null;
@@ -179,7 +179,7 @@ export class StoreOwnerDashboardDataDto {
 
   @ApiProperty({ type: 'array', items: { type: 'object' } })
   recentTransactions: {
-    id: number;
+    id: string;
     receiptNumber: string;
     totalAmount: number;
     cashierName: string;
@@ -206,11 +206,11 @@ export class StoreOwnerDashboardResponseDto {
 }
 
 export class StoreCreatedWithTeamResponseDto {
-  @ApiProperty({ example: 'Store created with staff' })
+  @ApiProperty({ example: 'Location created' })
   message: string;
 
   @ApiProperty({
-    description: 'store, tokens, staff[], staffCount',
+    description: 'store, tokens',
   })
   data: Record<string, unknown>;
 }

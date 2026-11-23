@@ -11,12 +11,14 @@ import { PrismaService, isAdmin, serviceResponse } from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { AdjustStockDto, LowStockQueryDto } from '@app/dto';
 import { UsersService } from '../users/users.service';
+import { DualWriteService } from '../stores/dual-write.service';
 
 @Injectable()
 export class InventoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
+    private readonly dual: DualWriteService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -115,6 +117,26 @@ export class InventoryService {
               : undefined),
         },
       });
+    });
+
+    // Mirror stock + adjustment into the store's isolated database.
+    await this.dual.upsert(storeId, 'inventory', {
+      where: { productId: product.id },
+      update: { quantity: newQuantity },
+      create: { productId: product.id, storeId, quantity: newQuantity },
+    });
+    await this.dual.create(storeId, 'inventoryAdjustment', {
+      storeId,
+      productId: product.id,
+      userId: user.id,
+      type: data.type,
+      quantity: recordedQuantity,
+      reason: data.reason ?? defaultReason,
+      note:
+        data.note ??
+        (data.type === 'SET'
+          ? `Physical count: ${current} → ${newQuantity}`
+          : undefined),
     });
 
     return serviceResponse({

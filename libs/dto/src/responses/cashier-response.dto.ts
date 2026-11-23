@@ -17,7 +17,7 @@ export class CashierStoreDto {
 
 export class CashierProfileDto {
   @ApiProperty({ example: 8 })
-  id: number;
+  id: string;
 
   @ApiProperty({ example: 'Sarah Adams' })
   name: string;

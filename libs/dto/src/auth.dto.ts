@@ -39,7 +39,7 @@ export class RegisterOwnerDto {
   password: string;
 }
 
-/** Admin and store owner only — email + password. */
+/** Admin, store owner, or non-cashier staff — email + password. */
 export class LoginDto {
   @ApiProperty({ example: 'owner@example.com' })
   @IsEmail()
@@ -52,26 +52,25 @@ export class LoginDto {
   password: string;
 }
 
-/** Staff (manager, cashier, inventory manager, accountant) — username + 6-digit unique PIN. */
+/** Cashier only — store organization id + 4-digit cashier id. */
 export class StaffLoginDto {
   @ApiProperty({
-    description:
-      'Auto-generated username: first 3 letters of name + 3 of location + 4 digits',
-    example: 'johvi4821',
+    description: 'Store organization id (e.g. BLELAG4821)',
+    example: 'BLELAG4821',
   })
   @IsString()
   @IsNotEmpty()
-  username: string;
+  storeId: string;
 
   @ApiProperty({
-    description: 'Six unique digits (no repeated digit)',
-    example: '482917',
+    description: '4-digit cashier id assigned by store owner/manager',
+    example: '0001',
   })
   @IsString()
   @IsNotEmpty()
-  @Length(6, 6)
-  @Matches(/^\d{6}$/)
-  signInPin: string;
+  @Length(4, 4)
+  @Matches(/^\d{4}$/)
+  cashierId: string;
 }
 
 export class RefreshTokenDto {

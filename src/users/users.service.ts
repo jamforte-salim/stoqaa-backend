@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -18,10 +19,14 @@ import {
 } from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { PaginationDto, CreateStaffDto, UpdateStaffDto } from '@app/dto';
+import { DualWriteService } from '../stores/dual-write.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dual: DualWriteService,
+  ) {}
 
   async createStaff(actor: AuthUser, data: CreateStaffDto) {
     if (!actor.storeId) throw new ForbiddenException('No location context');
@@ -38,17 +43,28 @@ export class UsersService {
     });
     if (!store) throw new NotFoundException('Store not found');
 
-    const loc = store.location || store.name;
-    let username = data.username;
-    if (!username) {
-      let attempts = 0;
-      do {
-        username = generateStaffUsername(data.name, loc);
-        attempts++;
-      } while (
-        (await this.prisma.user.findUnique({ where: { username } })) &&
-        attempts < 30
-      );
+    let username: string;
+    let signInPinHash: string | null = null;
+    let passwordHash: string;
+
+    if (data.role === UserRole.CASHIER) {
+      if (!data.checkoutPin) {
+        throw new BadRequestException('checkoutPin is required for cashiers');
+      }
+      const cashierId = data.cashierId ?? (await this.generateCashierId(store.id));
+      username = `${store.organizationId}/${cashierId}`;
+      signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
+      passwordHash = signInPinHash;
+    } else {
+      if (!data.password) {
+        throw new BadRequestException('password is required for non-cashier staff');
+      }
+      if (!data.email) {
+        throw new BadRequestException('email is required for non-cashier staff');
+      }
+      passwordHash = await bcrypt.hash(data.password, 10);
+      const loc = store.location || store.name;
+      username = data.username ?? generateStaffUsername(data.role, loc);
     }
 
     const existingUsername = await this.prisma.user.findUnique({
@@ -58,25 +74,30 @@ export class UsersService {
       throw new ConflictException('Username already taken');
     }
 
-    const stockPinHash = data.stockPin ? await bcrypt.hash(data.stockPin, 10) : null;
-    const { signInPinHash, passwordHash } = await this.hashSignIn(
-      data.signInPin,
-    );
-
     const user = await this.prisma.user.create({
       data: {
-        name: data.name,
+        name: username,
         username,
         email: data.email,
-        phone: data.phone,
         role: data.role,
         signInPinHash,
         passwordHash,
-        stockPinHash,
+        stockPinHash: null,
         storeId: actor.storeId,
       },
       select: this.publicSelect(),
     });
+
+    await this.dual.create(actor.storeId, 'user', {
+      name: username,
+      username,
+      email: data.email,
+      role: data.role,
+      signInPinHash,
+      passwordHash,
+      storeId: actor.storeId,
+    });
+
     return serviceResponse({ message: 'Staff created', data: user });
   }
 
@@ -138,14 +159,15 @@ export class UsersService {
     }
 
     const payload: Prisma.UserUpdateInput = { ...data };
-    if (data.signInPin) {
-      const hashed = await this.hashSignIn(data.signInPin);
-      payload.signInPinHash = hashed.signInPinHash;
-      payload.passwordHash = hashed.passwordHash;
+    if (data.checkoutPin) {
+      const hashed = await bcrypt.hash(data.checkoutPin, 10);
+      payload.signInPinHash = hashed;
+      payload.passwordHash = hashed;
     }
     if (data.password) payload.passwordHash = await bcrypt.hash(data.password, 10);
     if ('password' in payload) delete (payload as any).password;
-    if ('signInPin' in payload) delete (payload as any).signInPin;
+    if ('checkoutPin' in payload) delete (payload as any).checkoutPin;
+    if ('cashierId' in payload) delete (payload as any).cashierId;
     if (data.stockPin) payload.stockPinHash = await bcrypt.hash(data.stockPin, 10);
     if ('stockPin' in payload) delete (payload as any).stockPin;
 
@@ -189,6 +211,18 @@ export class UsersService {
     const signInPinHash = await bcrypt.hash(pin, 10);
     const passwordHash = await bcrypt.hash(pin, 10);
     return { signInPinHash, passwordHash };
+  }
+
+  private async generateCashierId(storeId: string): Promise<string> {
+    for (let i = 0; i < 9000; i++) {
+      const id = String(Math.floor(Math.random() * 9000) + 1000);
+      const existing = await this.prisma.user.findFirst({
+        where: { storeId, role: UserRole.CASHIER, username: { endsWith: `/${id}` } },
+        select: { id: true },
+      });
+      if (!existing) return id;
+    }
+    throw new ConflictException('No available cashier IDs');
   }
 
   private publicSelect() {

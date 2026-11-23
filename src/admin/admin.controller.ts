@@ -203,7 +203,7 @@ export class AdminController {
   @ApiOperation({
     summary: 'Add staff member to a store',
     description:
-      'Platform admin can add manager, cashier, inventory manager, or accountant to any store by organizationId.',
+      'Platform admin can add manager, cashier, inventory manager, or accountant to any store by organizationId. Cashiers require checkoutPin (4-digit); other staff require email + password.',
   })
   @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })

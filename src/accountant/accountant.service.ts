@@ -20,12 +20,14 @@ import {
   percentChange,
 } from '../manager/manager-report.util';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
+import { DualWriteService } from '../stores/dual-write.service';
 
 @Injectable()
 export class AccountantService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly analytics: StoreAnalyticsService,
+    private readonly dual: DualWriteService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -231,6 +233,14 @@ export class AccountantService {
       include: { user: { select: { name: true } } },
     });
 
+    await this.dual.create(storeId, 'expense', {
+      storeId,
+      userId: user.id,
+      amount: dto.amount,
+      category: dto.category,
+      description: dto.description,
+    });
+
     return serviceResponse({
       message: 'Expense recorded',
       data: {
@@ -307,6 +317,17 @@ export class AccountantService {
       include: { user: { select: { name: true } } },
     });
 
+    await this.dual.update(
+      storeId,
+      'expense',
+      { id },
+      {
+        amount: dto.amount,
+        category: dto.category,
+        description: dto.description,
+      },
+    );
+
     return serviceResponse({
       message: 'Expense updated',
       data: {
@@ -328,6 +349,7 @@ export class AccountantService {
     if (!existing) throw new NotFoundException('Expense not found');
 
     await this.prisma.expense.delete({ where: { id } });
+    await this.dual.delete(storeId, 'expense', { id });
     return serviceResponse({ message: 'Expense deleted', data: { id } });
   }
 

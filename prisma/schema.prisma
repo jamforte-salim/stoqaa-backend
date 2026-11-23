@@ -108,6 +108,13 @@ model Store {
   currency         String   @default("NGN")
   active           Boolean  @default(true)
   ownerId          String?
+  // Store activation: a code is emailed on creation and expires after N hours.
+  verificationCodeHash      String?
+  verificationCodeExpiresAt DateTime?
+  verifiedAt                DateTime?
+  // Per-store isolated Neon database (provisioned on verification).
+  neonDatabaseName     String?
+  neonConnectionString String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
