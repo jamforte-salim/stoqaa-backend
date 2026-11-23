@@ -37,7 +37,7 @@ export class StoresService {
     private readonly businesses: BusinessesService,
   ) {}
 
-  async previewOrganizationId(businessId: number, location: string) {
+  async previewOrganizationId(businessId: string, location: string) {
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
     });
@@ -405,8 +405,8 @@ export class StoresService {
 
   private async assertStoreAccess(
     actor: AuthUser,
-    storeId: number,
-    businessOwnerId: number,
+    storeId: string,
+    businessOwnerId: string,
   ) {
     if (actor.role === UserRole.ADMIN) return;
     if (actor.role === UserRole.STORE_OWNER && actor.id === businessOwnerId)

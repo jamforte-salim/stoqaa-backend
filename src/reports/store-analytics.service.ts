@@ -23,7 +23,7 @@ export class StoreAnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
 
   saleWhere(
-    storeId: number,
+    storeId: string,
     from: Date,
     to: Date,
   ): Prisma.SaleWhereInput {
@@ -34,7 +34,7 @@ export class StoreAnalyticsService {
     };
   }
 
-  async aggregatePeriod(storeId: number, from: Date, to: Date) {
+  async aggregatePeriod(storeId: string, from: Date, to: Date) {
     const where = this.saleWhere(storeId, from, to);
     const [saleAgg, itemsAgg] = await Promise.all([
       this.prisma.sale.aggregate({
@@ -57,7 +57,7 @@ export class StoreAnalyticsService {
     };
   }
 
-  async sumExpenses(storeId: number, from: Date, to: Date) {
+  async sumExpenses(storeId: string, from: Date, to: Date) {
     const agg = await this.prisma.expense.aggregate({
       where: { storeId, createdAt: { gte: from, lte: to } },
       _sum: { amount: true },
@@ -65,7 +65,7 @@ export class StoreAnalyticsService {
     return Number(agg._sum.amount ?? 0);
   }
 
-  async buildSalesTrend(storeId: number, period: ManagerReportPeriod) {
+  async buildSalesTrend(storeId: string, period: ManagerReportPeriod) {
     const points: { label: string; value: number }[] = [];
     const now = new Date();
 
@@ -116,7 +116,7 @@ export class StoreAnalyticsService {
     return points;
   }
 
-  async fetchTopProducts(storeId: number, days: number, limit: number) {
+  async fetchTopProducts(storeId: string, days: number, limit: number) {
     const from = new Date();
     from.setDate(from.getDate() - days);
 
@@ -151,7 +151,7 @@ export class StoreAnalyticsService {
   }
 
   async fetchTopProductsInRange(
-    storeId: number,
+    storeId: string,
     from: Date,
     to: Date,
     limit: number,
@@ -186,7 +186,7 @@ export class StoreAnalyticsService {
     }));
   }
 
-  async fetchRecentTransactions(storeId: number, limit: number) {
+  async fetchRecentTransactions(storeId: string, limit: number) {
     const sales = await this.prisma.sale.findMany({
       where: { storeId, status: SaleStatus.COMPLETED },
       include: {
@@ -239,11 +239,11 @@ export class StoreAnalyticsService {
     };
   }
 
-  async countLowStock(storeId: number) {
+  async countLowStock(storeId: string) {
     return this.countLowStockForStores([storeId]);
   }
 
-  async countLowStockForStores(storeIds: number[]) {
+  async countLowStockForStores(storeIds: string[]) {
     if (!storeIds.length) {
       return {
         productCount: 0,
@@ -270,7 +270,7 @@ export class StoreAnalyticsService {
     };
   }
 
-  async listLowStockProducts(storeId: number, limit = 50) {
+  async listLowStockProducts(storeId: string, limit = 50) {
     const rows = await this.prisma.inventory.findMany({
       where: { storeId, product: { active: true } },
       include: {
@@ -307,7 +307,7 @@ export class StoreAnalyticsService {
   }
 
   async listTransactions(
-    storeId: number,
+    storeId: string,
     from: Date,
     to: Date,
     page: number,
@@ -316,7 +316,7 @@ export class StoreAnalyticsService {
       status?: SaleStatus;
       paymentMethod?: PaymentMethod;
       q?: string;
-      userId?: number;
+      userId?: string;
     },
   ) {
     const search = filters?.q?.trim();
@@ -371,7 +371,7 @@ export class StoreAnalyticsService {
   }
 
   async paymentBreakdown(
-    storeId: number,
+    storeId: string,
     from: Date,
     to: Date,
     labelFn: PaymentLabelFn,
@@ -404,7 +404,7 @@ export class StoreAnalyticsService {
   }
 
   saleWhereForStores(
-    storeIds: number[],
+    storeIds: string[],
     from: Date,
     to: Date,
   ): Prisma.SaleWhereInput {
@@ -415,7 +415,7 @@ export class StoreAnalyticsService {
     };
   }
 
-  async sumExpensesForStores(storeIds: number[], from: Date, to: Date) {
+  async sumExpensesForStores(storeIds: string[], from: Date, to: Date) {
     if (!storeIds.length) return 0;
     const agg = await this.prisma.expense.aggregate({
       where: {
@@ -428,7 +428,7 @@ export class StoreAnalyticsService {
   }
 
   async buildSalesTrendForStores(
-    storeIds: number[],
+    storeIds: string[],
     period: ManagerReportPeriod,
   ) {
     if (!storeIds.length) return [];
@@ -480,7 +480,7 @@ export class StoreAnalyticsService {
   }
 
   async paymentBreakdownForStores(
-    storeIds: number[],
+    storeIds: string[],
     from: Date,
     to: Date,
     labelFn: PaymentLabelFn,
@@ -508,7 +508,7 @@ export class StoreAnalyticsService {
   }
 
   async listTransactionsForStores(
-    storeIds: number[],
+    storeIds: string[],
     from: Date,
     to: Date,
     page: number,
@@ -517,7 +517,7 @@ export class StoreAnalyticsService {
       status?: SaleStatus;
       paymentMethod?: PaymentMethod;
       q?: string;
-      userId?: number;
+      userId?: string;
     },
   ) {
     if (!storeIds.length) {

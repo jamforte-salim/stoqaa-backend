@@ -106,10 +106,25 @@ export class AuthService {
     await this.setOnline(user.id, true);
     const storeId =
       user.role === UserRole.STORE_OWNER ? user.activeStoreId : user.storeId;
+    const tokens = await this.issueTokens(user, storeId ?? undefined);
     return serviceResponse({
       message: 'Login successful',
-      data: await this.issueTokens(user, storeId ?? undefined),
+      data: { ...tokens, onboardingStep: await this.onboardingStep(user) },
     });
+  }
+
+  private async onboardingStep(user: User): Promise<string> {
+    if (user.role !== UserRole.STORE_OWNER) return 'COMPLETED';
+
+    const businesses = await this.prisma.business.findMany({
+      where: { ownerId: user.id },
+      select: { _count: { select: { stores: true } } },
+    });
+    if (businesses.length === 0) return 'CREATE_BUSINESS';
+
+    const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
+    if (storeCount === 0) return 'CREATE_STORE';
+    return 'COMPLETED';
   }
 
   async forgotPassword(data: ForgotPasswordDto) {
@@ -238,21 +253,21 @@ export class AuthService {
     return serviceResponse({ message: 'Logged out' });
   }
 
-  async issueTokensForUser(userId: number) {
+  async issueTokensForUser(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
     return this.issueTokens(user);
   }
 
-  async issueTokensForStore(userId: number, storeId: number) {
+  async issueTokensForStore(userId: string, storeId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
     return this.issueTokens(user, storeId);
   }
 
-  async getMe(userId: number) {
+  async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -290,7 +305,7 @@ export class AuthService {
     return serviceResponse({ message: 'Profile retrieved', data: user });
   }
 
-  async changePassword(userId: number, dto: ChangePasswordDto) {
+  async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !EMAIL_LOGIN_ROLES.includes(user.role)) {
       throw new ForbiddenException(
@@ -310,7 +325,7 @@ export class AuthService {
     return serviceResponse({ message: 'Password updated', data: {} });
   }
 
-  async listMyStores(userId: number) {
+  async listMyStores(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
@@ -330,7 +345,7 @@ export class AuthService {
     return serviceResponse({ message: 'Locations retrieved', data: stores });
   }
 
-  async switchStore(userId: number, storeId: number) {
+  async switchStore(userId: string, storeId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
@@ -366,7 +381,7 @@ export class AuthService {
     return { signInPinHash, passwordHash };
   }
 
-  private async setOnline(userId: number, isOnline: boolean) {
+  private async setOnline(userId: string, isOnline: boolean) {
     await this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -376,7 +391,7 @@ export class AuthService {
     });
   }
 
-  private async issueTokens(user: User, storeId?: number) {
+  private async issueTokens(user: User, storeId?: string) {
     const secret = this.config.get<string>('JWT_SECRET');
     if (!secret) {
       throw new BadRequestException(

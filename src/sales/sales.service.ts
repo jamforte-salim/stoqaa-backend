@@ -223,8 +223,8 @@ export class SalesService {
   }
 
   private async buildSaleLines(
-    storeId: number,
-    items: { productId: number; quantity: number }[],
+    storeId: string,
+    items: { productId: string; quantity: number }[],
   ) {
     const productIds = items.map((i) => i.productId);
     const products = await this.prisma.product.findMany({
@@ -262,8 +262,8 @@ export class SalesService {
   }
 
   private async buildSaleRows(
-    storeId: number,
-    items: { productId: number; quantity: number }[],
+    storeId: string,
+    items: { productId: string; quantity: number }[],
   ) {
     const { lines, subtotal, productMap } = await this.buildSaleLines(
       storeId,
@@ -319,7 +319,7 @@ export class SalesService {
     });
   }
 
-  async findOne(user: AuthUser, id: number) {
+  async findOne(user: AuthUser, id: string) {
     const storeId = this.storeId(user);
     const sale = await this.prisma.sale.findFirst({
       where: { id, storeId },
@@ -332,7 +332,7 @@ export class SalesService {
     return serviceResponse({ message: 'Sale retrieved', data: sale });
   }
 
-  async refundForOwner(user: AuthUser, id: number, data: RefundSaleDto) {
+  async refundForOwner(user: AuthUser, id: string, data: RefundSaleDto) {
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can use this refund');
     }
@@ -347,7 +347,7 @@ export class SalesService {
     return this.executeRefund(user.id, sale.storeId, sale, data);
   }
 
-  async refund(user: AuthUser, id: number, data: RefundSaleDto) {
+  async refund(user: AuthUser, id: string, data: RefundSaleDto) {
     const storeId = this.storeId(user);
     const sale = await this.prisma.sale.findFirst({
       where: { id, storeId },
@@ -358,9 +358,9 @@ export class SalesService {
   }
 
   private async executeRefund(
-    userId: number,
-    storeId: number,
-    sale: { id: number; receiptNumber: string; status: SaleStatus; items: { productId: number; quantity: number }[] },
+    userId: string,
+    storeId: string,
+    sale: { id: string; receiptNumber: string; status: SaleStatus; items: { productId: string; quantity: number }[] },
     data: RefundSaleDto,
   ) {
     if (sale.status === SaleStatus.REFUNDED) {

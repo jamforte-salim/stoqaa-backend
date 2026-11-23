@@ -28,10 +28,12 @@ export class BusinessesService {
   async create(actor: AuthUser, data: CreateBusinessDto) {
     this.assertStoreOwner(actor);
     const business = await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: actor.id },
-        data: { name: data.ownerName },
-      });
+      if (data.ownerName) {
+        await tx.user.update({
+          where: { id: actor.id },
+          data: { name: data.ownerName },
+        });
+      }
       return tx.business.create({
         data: {
           name: data.businessName,
@@ -45,7 +47,7 @@ export class BusinessesService {
           ownerId: actor.id,
         },
       });
-    });
+    }, { timeout: 30000 });
     return serviceResponse({
       message: 'Business created',
       data: {
@@ -80,7 +82,7 @@ export class BusinessesService {
     });
   }
 
-  async findOne(actor: AuthUser, id: number) {
+  async findOne(actor: AuthUser, id: string) {
     const business = await this.requireAccess(actor, id);
     const stores = await this.prisma.store.findMany({
       where: { businessId: id },
@@ -121,7 +123,7 @@ export class BusinessesService {
     });
   }
 
-  async update(actor: AuthUser, id: number, data: UpdateBusinessDto) {
+  async update(actor: AuthUser, id: string, data: UpdateBusinessDto) {
     this.assertStoreOwner(actor);
     await this.requireAccess(actor, id);
     const business = await this.prisma.business.update({
@@ -134,7 +136,7 @@ export class BusinessesService {
     });
   }
 
-  async listLocations(actor: AuthUser, businessId: number) {
+  async listLocations(actor: AuthUser, businessId: string) {
     await this.requireAccess(actor, businessId);
     const stores = await this.prisma.store.findMany({
       where: { businessId },
@@ -155,11 +157,11 @@ export class BusinessesService {
     });
   }
 
-  async requireOwnedBusiness(actor: AuthUser, businessId: number) {
+  async requireOwnedBusiness(actor: AuthUser, businessId: string) {
     return this.requireAccess(actor, businessId);
   }
 
-  private async requireAccess(actor: AuthUser, businessId: number) {
+  private async requireAccess(actor: AuthUser, businessId: string) {
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
       include: {
@@ -180,7 +182,7 @@ export class BusinessesService {
     }
   }
 
-  private businessScope(actor: AuthUser): { ownerId?: number } {
+  private businessScope(actor: AuthUser): { ownerId?: string } {
     return isAdmin(actor) ? {} : { ownerId: actor.id };
   }
 }

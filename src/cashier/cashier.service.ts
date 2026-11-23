@@ -126,7 +126,7 @@ export class CashierService {
     });
   }
 
-  async getProduct(user: AuthUser, productId: number) {
+  async getProduct(user: AuthUser, productId: string) {
     const res = await this.products.findOne(user, productId);
     return serviceResponse({
       message: res.message,
@@ -191,7 +191,7 @@ export class CashierService {
     });
   }
 
-  async getReceipt(user: AuthUser, saleId: number) {
+  async getReceipt(user: AuthUser, saleId: string) {
     const data = await this.formatReceipt(user, saleId);
     return serviceResponse({
       message: 'Receipt retrieved',
@@ -232,7 +232,7 @@ export class CashierService {
   }
 
   async syncOfflineSales(user: AuthUser, dto: CashierSyncSalesDto) {
-    const results: { clientId?: string; saleId: number; receiptNumber: string }[] =
+    const results: { clientId?: string; saleId: string; receiptNumber: string }[] =
       [];
     const errors: { clientId?: string; error: string }[] = [];
 
@@ -261,7 +261,7 @@ export class CashierService {
     });
   }
 
-  private async formatReceipt(user: AuthUser, saleId: number) {
+  private async formatReceipt(user: AuthUser, saleId: string) {
     const storeId = this.storeId(user);
     const [sale, store, settings] = await Promise.all([
       this.prisma.sale.findFirst({
@@ -308,7 +308,7 @@ export class CashierService {
   }
 
   private mapProduct(product: {
-    id: number;
+    id: string;
     name: string;
     barcode: string | null;
     sellingPrice: { toNumber?: () => number } | number | string;

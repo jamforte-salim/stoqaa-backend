@@ -70,11 +70,11 @@ export class StoreOwnerService {
     }
   }
 
-  private ownerScope(user: AuthUser): { ownerId?: number } {
+  private ownerScope(user: AuthUser): { ownerId?: string } {
     return isAdmin(user) ? {} : { ownerId: user.id };
   }
 
-  private async ownedStoreIds(user: AuthUser, businessId?: number) {
+  private async ownedStoreIds(user: AuthUser, businessId?: string) {
     const stores = await this.prisma.store.findMany({
       where: {
         ...this.ownerScope(user),
@@ -87,7 +87,7 @@ export class StoreOwnerService {
 
   private async resolveStoreScope(
     user: AuthUser,
-    opts: { businessId?: number; organizationId?: string },
+    opts: { businessId?: string; organizationId?: string },
   ) {
     const stores = await this.ownedStoreIds(user, opts.businessId);
     if (opts.organizationId) {
@@ -151,7 +151,7 @@ export class StoreOwnerService {
     let currentStep = 'CREATE_BUSINESS';
     if (!hasBusiness) currentStep = 'CREATE_BUSINESS';
     else if (storeCount === 0) currentStep = 'CREATE_STORE';
-    else currentStep = 'DASHBOARD';
+    else currentStep = 'COMPLETED';
 
     return serviceResponse({
       message: 'Onboarding status',
@@ -379,7 +379,7 @@ export class StoreOwnerService {
     return serviceResponse({ message: 'Settings updated', data: settings });
   }
 
-  async getSubscription(user: AuthUser, businessId: number) {
+  async getSubscription(user: AuthUser, businessId: string) {
     this.assertOwner(user);
     const business = await this.prisma.business.findFirst({
       where: { id: businessId, ...this.ownerScope(user) },
@@ -399,7 +399,7 @@ export class StoreOwnerService {
 
   async updateSubscription(
     user: AuthUser,
-    businessId: number,
+    businessId: string,
     dto: UpdateBusinessSubscriptionDto,
   ) {
     this.assertOwner(user);
@@ -788,7 +788,7 @@ export class StoreOwnerService {
     });
   }
 
-  async getOrder(user: AuthUser, saleId: number) {
+  async getOrder(user: AuthUser, saleId: string) {
     this.assertOwner(user);
     const sale = await this.prisma.sale.findFirst({
       where: {
@@ -877,7 +877,7 @@ export class StoreOwnerService {
     });
   }
 
-  async getStaffDetail(user: AuthUser, staffId: number) {
+  async getStaffDetail(user: AuthUser, staffId: string) {
     this.assertOwner(user);
     const staff = await this.prisma.user.findFirst({
       where: {
@@ -931,7 +931,7 @@ export class StoreOwnerService {
     });
   }
 
-  async deactivateStaff(user: AuthUser, staffId: number) {
+  async deactivateStaff(user: AuthUser, staffId: string) {
     this.assertOwner(user);
     const staff = await this.prisma.user.findFirst({
       where: { id: staffId, store: this.ownerScope(user) },
@@ -950,7 +950,7 @@ export class StoreOwnerService {
     });
   }
 
-  async refundOrder(user: AuthUser, saleId: number, dto: RefundSaleDto) {
+  async refundOrder(user: AuthUser, saleId: string, dto: RefundSaleDto) {
     this.assertOwner(user);
     return this.sales.refundForOwner(user, saleId, dto);
   }
@@ -1070,17 +1070,17 @@ export class StoreOwnerService {
     return this.businesses.listMine(user);
   }
 
-  getBusiness(user: AuthUser, id: number) {
+  getBusiness(user: AuthUser, id: string) {
     this.assertOwner(user);
     return this.businesses.findOne(user, id);
   }
 
-  updateBusiness(user: AuthUser, id: number, dto: UpdateBusinessDto) {
+  updateBusiness(user: AuthUser, id: string, dto: UpdateBusinessDto) {
     this.assertOwner(user);
     return this.businesses.update(user, id, dto);
   }
 
-  listStores(user: AuthUser, businessId?: number) {
+  listStores(user: AuthUser, businessId?: string) {
     this.assertOwner(user);
     return this.prisma.store
       .findMany({
@@ -1124,7 +1124,7 @@ export class StoreOwnerService {
       );
   }
 
-  previewStoreId(businessId: number, location: string) {
+  previewStoreId(businessId: string, location: string) {
     return this.stores.previewOrganizationId(businessId, location);
   }
 
@@ -1158,7 +1158,7 @@ export class StoreOwnerService {
     return this.stores.createTeam(user, organizationId, { members });
   }
 
-  listAllStaff(user: AuthUser, businessId?: number) {
+  listAllStaff(user: AuthUser, businessId?: string) {
     this.assertOwner(user);
     return this.prisma.user
       .findMany({
@@ -1218,7 +1218,7 @@ export class StoreOwnerService {
       );
   }
 
-  async updateStaff(user: AuthUser, id: number, dto: UpdateStaffDto) {
+  async updateStaff(user: AuthUser, id: string, dto: UpdateStaffDto) {
     this.assertOwner(user);
     const target = await this.prisma.user.findFirst({
       where: {
@@ -1295,7 +1295,7 @@ export class StoreOwnerService {
     );
   }
 
-  private async aggregateStores(storeIds: number[], from: Date, to: Date) {
+  private async aggregateStores(storeIds: string[], from: Date, to: Date) {
     const where: Prisma.SaleWhereInput = {
       storeId: { in: storeIds },
       status: { in: [SaleStatus.COMPLETED, SaleStatus.PARTIALLY_REFUNDED] },
@@ -1322,7 +1322,7 @@ export class StoreOwnerService {
   }
 
   private async fetchTopProductsMulti(
-    storeIds: number[],
+    storeIds: string[],
     days: number,
     limit: number,
   ) {

@@ -107,7 +107,7 @@ export class UsersService {
     return serviceResponse({ message: 'Staff list retrieved', data, metadata });
   }
 
-  async findOne(actor: AuthUser, id: number) {
+  async findOne(actor: AuthUser, id: string) {
     const user = await this.prisma.user.findFirst({
       where: { id, storeId: actor.storeId },
       select: this.publicSelect(),
@@ -116,7 +116,7 @@ export class UsersService {
     return serviceResponse({ message: 'Staff retrieved', data: user });
   }
 
-  async update(actor: AuthUser, id: number, data: UpdateStaffDto) {
+  async update(actor: AuthUser, id: string, data: UpdateStaffDto) {
     const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
     if (!target) throw new NotFoundException('Staff not found');
 
@@ -157,7 +157,7 @@ export class UsersService {
     return serviceResponse({ message: 'Staff updated', data: updated });
   }
 
-  async remove(actor: AuthUser, id: number) {
+  async remove(actor: AuthUser, id: string) {
     const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
     if (!target) throw new NotFoundException('Staff not found');
     if (target.role === UserRole.STORE_OWNER) {
@@ -168,13 +168,13 @@ export class UsersService {
     return serviceResponse({ message: 'Staff deactivated' });
   }
 
-  async verifyStockPin(userId: number, pin: string): Promise<boolean> {
+  async verifyStockPin(userId: string, pin: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user?.stockPinHash) return false;
     return bcrypt.compare(pin, user.stockPinHash);
   }
 
-  async verifySignInPin(userId: number, pin: string): Promise<boolean> {
+  async verifySignInPin(userId: string, pin: string): Promise<boolean> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user?.signInPinHash) return false;
     return bcrypt.compare(pin, user.signInPinHash);

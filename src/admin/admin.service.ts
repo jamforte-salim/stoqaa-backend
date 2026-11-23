@@ -277,7 +277,7 @@ export class AdminService {
     });
   }
 
-  async getOwner(id: number) {
+  async getOwner(id: string) {
     const owner = await this.prisma.user.findFirst({
       where: { id, role: UserRole.STORE_OWNER },
       select: {
@@ -328,7 +328,7 @@ export class AdminService {
     });
   }
 
-  async updateOwner(id: number, dto: UpdateStoreOwnerDto) {
+  async updateOwner(id: string, dto: UpdateStoreOwnerDto) {
     const existing = await this.prisma.user.findFirst({
       where: { id, role: UserRole.STORE_OWNER },
     });
@@ -513,7 +513,7 @@ export class AdminService {
     return this.stores.createTeam(actor, organizationId, dto);
   }
 
-  async getBusiness(actor: AuthUser, id: number) {
+  async getBusiness(actor: AuthUser, id: string) {
     const business = await this.prisma.business.findUnique({
       where: { id },
       include: {
@@ -609,7 +609,7 @@ export class AdminService {
     });
   }
 
-  async updateBusiness(id: number, dto: AdminUpdateBusinessDto) {
+  async updateBusiness(id: string, dto: AdminUpdateBusinessDto) {
     const business = await this.prisma.business.findUnique({ where: { id } });
     if (!business) throw new NotFoundException('Business not found');
 
@@ -733,7 +733,7 @@ export class AdminService {
     });
   }
 
-  async getOrder(id: number) {
+  async getOrder(id: string) {
     const sale = await this.prisma.sale.findUnique({
       where: { id },
       include: {
@@ -887,7 +887,7 @@ export class AdminService {
 
   private mapProductRow(
     p: {
-      id: number;
+      id: string;
       name: string;
       barcode: string | null;
       sellingPrice: Prisma.Decimal;
@@ -914,9 +914,9 @@ export class AdminService {
   }
 
   private async resolveStoreIds(query: {
-    businessId?: number;
+    businessId?: string;
     organizationId?: string;
-  }): Promise<number[]> {
+  }): Promise<string[]> {
     if (query.organizationId) {
       const store = await this.prisma.store.findUnique({
         where: { organizationId: query.organizationId },
@@ -959,7 +959,7 @@ export class AdminService {
     };
   }
 
-  private async aggregateSales(storeIds: number[], from: Date, to: Date) {
+  private async aggregateSales(storeIds: string[], from: Date, to: Date) {
     if (!storeIds.length) {
       return {
         revenue: 0,

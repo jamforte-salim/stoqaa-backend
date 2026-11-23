@@ -127,7 +127,7 @@ export class InventoryService {
     });
   }
 
-  async listAdjustments(user: AuthUser, productId?: number) {
+  async listAdjustments(user: AuthUser, productId?: string) {
     const where: Prisma.InventoryAdjustmentWhereInput = {
       storeId: this.storeId(user),
       ...(productId ? { productId } : {}),

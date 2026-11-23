@@ -3,7 +3,7 @@ import {
   Controller,
   Get,
   Param,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
@@ -98,7 +98,7 @@ export class CashierController {
   @ApiOkResponse({ type: CashierProductDetailResponseDto })
   product(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.cashier.getProduct(user, id);
   }
@@ -164,10 +164,10 @@ export class CashierController {
       'Store header, line items, subtotal, tax, total, payment method, change due, cashier name.',
   })
   @ApiOkResponse({ type: CashierReceiptResponseDto })
-  @ApiParam({ name: 'id', example: 101 })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   receipt(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.cashier.getReceipt(user, id);
   }

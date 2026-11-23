@@ -170,7 +170,7 @@ export class InventoryManagerService {
     });
   }
 
-  getProduct(user: AuthUser, productId: number) {
+  getProduct(user: AuthUser, productId: string) {
     return this.products.findOne(user, productId).then((res) =>
       serviceResponse({
         message: res.message,
@@ -202,7 +202,7 @@ export class InventoryManagerService {
 
   updateProduct(
     user: AuthUser,
-    productId: number,
+    productId: string,
     dto: UpdateProductDto,
     image?: Express.Multer.File,
   ) {
@@ -214,7 +214,7 @@ export class InventoryManagerService {
     );
   }
 
-  deactivateProduct(user: AuthUser, productId: number) {
+  deactivateProduct(user: AuthUser, productId: string) {
     return this.products.remove(user, productId).then((res) =>
       serviceResponse({ message: 'Product deactivated', data: res.data }),
     );
@@ -234,7 +234,7 @@ export class InventoryManagerService {
 
   previewAdjust(
     user: AuthUser,
-    productId: number,
+    productId: string,
     type: InventoryAdjustmentType,
     quantity: number,
   ) {
@@ -278,11 +278,11 @@ export class InventoryManagerService {
     return this.inventory.adjust(user, dto);
   }
 
-  listAdjustments(user: AuthUser, productId?: number) {
+  listAdjustments(user: AuthUser, productId?: string) {
     return this.inventory.listAdjustments(user, productId);
   }
 
-  private async buildSummary(storeId: number) {
+  private async buildSummary(storeId: string) {
     const rows = await this.prisma.inventory.findMany({
       where: { storeId, product: { active: true } },
       include: { product: true },
@@ -309,7 +309,7 @@ export class InventoryManagerService {
   private mapRow(r: {
     quantity: number;
     product: {
-      id: number;
+      id: string;
       name: string;
       barcode: string | null;
       sellingPrice: Prisma.Decimal;
@@ -331,7 +331,7 @@ export class InventoryManagerService {
   }
 
   private mapRowFromProduct(product: {
-    id: number;
+    id: string;
     name: string;
     barcode: string | null;
     sellingPrice: Prisma.Decimal;

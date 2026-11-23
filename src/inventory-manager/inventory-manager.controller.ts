@@ -5,7 +5,7 @@ import {
   Get,
   Param,
   ParseEnumPipe,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -107,9 +107,10 @@ export class InventoryManagerController {
   @Get('products/:id')
   @ApiOperation({ summary: 'Product detail for edit screen' })
   @ApiOkResponse({ type: InvManagerProductDetailResponseDto })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   getProduct(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.inv.getProduct(user, id);
   }
@@ -137,9 +138,10 @@ export class InventoryManagerController {
     description: 'Update name, barcode, prices, or photo.',
   })
   @ApiOkResponse({ type: InvManagerProductDetailResponseDto })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   updateProduct(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateProductDto,
     @UploadedFiles() images: Express.Multer.File[],
   ) {
@@ -148,9 +150,10 @@ export class InventoryManagerController {
 
   @Delete('products/:id')
   @ApiOperation({ summary: 'Deactivate product (soft delete)' })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   deactivateProduct(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.inv.deactivateProduct(user, id);
   }
@@ -180,7 +183,7 @@ export class InventoryManagerController {
   @ApiQuery({ name: 'quantity', type: Number, example: 10 })
   adjustPreview(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
     type: InventoryAdjustmentType,
     @Query('quantity', ParseIntPipe) quantity: number,
@@ -201,11 +204,10 @@ export class InventoryManagerController {
 
   @Get('adjustments')
   @ApiOperation({ summary: 'Recent stock adjustment history' })
-  @ApiQuery({ name: 'productId', required: false, type: Number })
+  @ApiQuery({ name: 'productId', required: false, type: String })
   adjustments(
     @CurrentUser() user: AuthUser,
-    @Query('productId', new ParseIntPipe({ optional: true }))
-    productId?: number,
+    @Query('productId') productId?: string,
   ) {
     return this.inv.listAdjustments(user, productId);
   }

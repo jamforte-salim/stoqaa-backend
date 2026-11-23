@@ -3,7 +3,7 @@ import {
   Controller,
   Get,
   Param,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
@@ -77,7 +77,7 @@ export class AuthController {
   @Post('locations/:id/switch')
   @ApiOperation({ summary: 'Switch active location and receive fresh tokens' })
   @ApiOkResponse({ type: SwitchLocationResponseDto })
-  switchLocation(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
+  switchLocation(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.auth.switchStore(user.id, id);
   }
 
@@ -85,7 +85,7 @@ export class AuthController {
   @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Post('stores/:id/switch')
   @ApiOkResponse({ type: SwitchLocationResponseDto })
-  switchStore(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
+  switchStore(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.auth.switchStore(user.id, id);
   }
 

@@ -4,7 +4,7 @@ import {
   Delete,
   Get,
   Param,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -187,10 +187,10 @@ export class StoreOwnerController {
 
   @Get('orders/:id')
   @ApiOperation({ summary: 'Order detail with line items' })
-  @ApiParam({ name: 'id', type: Number })
+  @ApiParam({ name: 'id', type: String, example: '550e8400-e29b-41d4-a716-446655440000' })
   getOrder(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.owner.getOrder(user, id);
   }
@@ -199,7 +199,7 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Full or partial refund for an owned-store order' })
   refundOrder(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RefundSaleDto,
   ) {
     return this.owner.refundOrder(user, id, dto);
@@ -250,7 +250,7 @@ export class StoreOwnerController {
   @ApiOkResponse({ type: BusinessDetailResponseDto })
   getBusiness(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.owner.getBusiness(user, id);
   }
@@ -260,7 +260,7 @@ export class StoreOwnerController {
   @ApiOkResponse({ type: BusinessCreatedResponseDto })
   updateBusiness(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateBusinessDto,
   ) {
     return this.owner.updateBusiness(user, id, dto);
@@ -270,7 +270,7 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Subscription plan for a business' })
   getSubscription(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.owner.getSubscription(user, id);
   }
@@ -279,7 +279,7 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Change subscription plan (stub until billing integration)' })
   updateSubscription(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateBusinessSubscriptionDto,
   ) {
     return this.owner.updateSubscription(user, id, dto);
@@ -289,27 +289,27 @@ export class StoreOwnerController {
 
   @Get('stores')
   @ApiOperation({ summary: 'My Stores list (all locations)' })
-  @ApiQuery({ name: 'businessId', required: false, type: Number })
+  @ApiQuery({ name: 'businessId', required: false, type: String })
   listStores(
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
   ) {
     return this.owner.listStores(
       user,
-      businessId ? Number(businessId) : undefined,
+      businessId,
     );
   }
 
   @Get('stores/preview-id')
   @ApiOperation({ summary: 'Preview store organizationId before create' })
   @ApiOkResponse({ type: OrganizationIdPreviewResponseDto })
-  @ApiQuery({ name: 'businessId', type: Number })
+  @ApiQuery({ name: 'businessId', type: String })
   @ApiQuery({ name: 'location', example: 'VI' })
   previewStoreId(
     @Query('businessId') businessId: string,
     @Query('location') location: string,
   ) {
-    return this.owner.previewStoreId(Number(businessId), location);
+    return this.owner.previewStoreId(businessId, location);
   }
 
   @Post('stores')
@@ -382,14 +382,14 @@ export class StoreOwnerController {
   @Get('staff')
   @ApiOperation({ summary: 'All staff across all stores (directory)' })
   @ApiOkResponse({ type: StoreOwnerStaffListResponseDto })
-  @ApiQuery({ name: 'businessId', required: false, type: Number })
+  @ApiQuery({ name: 'businessId', required: false, type: String })
   allStaff(
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
   ) {
     return this.owner.listAllStaff(
       user,
-      businessId ? Number(businessId) : undefined,
+      businessId,
     );
   }
 
@@ -444,7 +444,7 @@ export class StoreOwnerController {
   })
   getStaff(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.owner.getStaffDetail(user, id);
   }
@@ -453,7 +453,7 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Update staff member (pass signInPin to reset PIN)' })
   updateStaff(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateStaffDto,
   ) {
     return this.owner.updateStaff(user, id, dto);
@@ -463,7 +463,7 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Deactivate staff member' })
   deactivateStaff(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.owner.deactivateStaff(user, id);
   }

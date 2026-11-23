@@ -1,8 +1,8 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 export interface AuthUser {
-  id: number;
-  storeId: number | null;
+  id: string;
+  storeId: string | null;
   role: string;
   email?: string | null;
   username?: string | null;

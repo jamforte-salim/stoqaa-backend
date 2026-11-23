@@ -70,18 +70,18 @@ enum SubscriptionPlan {
 // ---------- Business (retail brand / company owned by store owner) ----------
 
 model Business {
-  id        Int      @id @default(autoincrement())
-  name      String
-  category  String?
-  country   String?
-  stateCity String?
-  address   String?
-  phone     String?
-  email     String?
+  id                   String           @id @default(uuid())
+  name                 String
+  category             String?
+  country              String?
+  stateCity            String?
+  address              String?
+  phone                String?
+  email                String?
   currency             String           @default("NGN")
   subscriptionPlan     SubscriptionPlan @default(BASIC)
   subscriptionRenewsAt DateTime?
-  ownerId              Int
+  ownerId              String
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
@@ -95,8 +95,8 @@ model Business {
 // ---------- Stores (physical location / branch — tenant root for POS data) ----------
 
 model Store {
-  id               Int      @id @default(autoincrement())
-  businessId       Int
+  id               String   @id @default(uuid())
+  businessId       String
   // Human-friendly organization id staff use to log in (e.g. "SQAA-0123").
   organizationId   String   @unique
   name             String
@@ -107,7 +107,7 @@ model Store {
   email            String?
   currency         String   @default("NGN")
   active           Boolean  @default(true)
-  ownerId          Int?
+  ownerId          String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -130,20 +130,20 @@ model Store {
 // ---------- Users ----------
 
 model User {
-  id           Int       @id @default(autoincrement())
+  id           String     @id @default(uuid())
   name         String
-  email        String?   @unique
-  phone        String?   @unique
-  username       String?   @unique
+  email        String?    @unique
+  phone        String?    @unique
+  username       String?    @unique
   passwordHash   String
   // Staff sign-in: 6 unique digits (hashed). Also used as password hash for managers per spec.
   signInPinHash  String?
   role           UserRole
   active         Boolean   @default(true)
   isOnline       Boolean   @default(false)
-  storeId        Int?
+  storeId        String?
   // Store owner's UI-selected location (filters dashboard / orders).
-  activeStoreId  Int?
+  activeStoreId  String?
   // Optional pin used by inventory managers for stock adjustments.
   stockPinHash   String?
   notifyNewSale      Boolean @default(true)
@@ -170,12 +170,12 @@ model User {
 }
 
 model RefreshToken {
-  id        Int       @id @default(autoincrement())
-  userId    Int
-  tokenHash String    @unique
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
   expiresAt DateTime
   revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -184,12 +184,12 @@ model RefreshToken {
 }
 
 model PasswordResetToken {
-  id        Int       @id @default(autoincrement())
-  userId    Int
-  tokenHash String    @unique
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -200,8 +200,8 @@ model PasswordResetToken {
 // ---------- Products ----------
 
 model Product {
-  id                Int      @id @default(autoincrement())
-  storeId           Int
+  id                String   @id @default(uuid())
+  storeId           String
   name              String
   barcode           String?
   // Stored in the store's currency, smallest unit recommended (e.g. kobo / cents).
@@ -228,9 +228,9 @@ model Product {
 // ---------- Inventory ----------
 
 model Inventory {
-  id        Int      @id @default(autoincrement())
-  productId Int      @unique
-  storeId   Int
+  id        String   @id @default(uuid())
+  productId String   @unique
+  storeId   String
   quantity  Int      @default(0)
   updatedAt DateTime @updatedAt
 
@@ -242,10 +242,10 @@ model Inventory {
 }
 
 model InventoryAdjustment {
-  id        Int                       @id @default(autoincrement())
-  storeId   Int
-  productId Int
-  userId    Int?
+  id        String                       @id @default(uuid())
+  storeId   String
+  productId String
+  userId    String?
   type      InventoryAdjustmentType
   reason    InventoryAdjustmentReason @default(MANUAL_CORRECTION)
   quantity  Int
@@ -264,9 +264,9 @@ model InventoryAdjustment {
 // ---------- Sales ----------
 
 model Sale {
-  id               Int           @id @default(autoincrement())
-  storeId          Int
-  userId           Int
+  id               String        @id @default(uuid())
+  storeId          String
+  userId           String
   // Human-friendly receipt number, unique within a store.
   receiptNumber    String
   subtotal         Decimal       @db.Decimal(14, 2)
@@ -299,9 +299,9 @@ model Sale {
 }
 
 model SaleItem {
-  id          Int     @id @default(autoincrement())
-  saleId      Int
-  productId   Int
+  id          String  @id @default(uuid())
+  saleId      String
+  productId   String
   // Snapshot fields so historical sales aren't broken by later product edits.
   productName String
   barcode     String?
@@ -320,9 +320,9 @@ model SaleItem {
 // ---------- Expenses (accountant-logged store costs) ----------
 
 model Expense {
-  id          Int      @id @default(autoincrement())
-  storeId     Int
-  userId      Int
+  id          String   @id @default(uuid())
+  storeId     String
+  userId      String
   amount      Decimal  @db.Decimal(14, 2)
   category    String?
   description String?
@@ -338,8 +338,8 @@ model Expense {
 // ---------- Settings ----------
 
 model Settings {
-  id            Int      @id @default(autoincrement())
-  storeId       Int      @unique
+  id            String   @id @default(uuid())
+  storeId       String   @unique
   taxPercentage Decimal  @default(0) @db.Decimal(5, 2)
   receiptFooter String?
   currency      String   @default("NGN")

@@ -4,8 +4,8 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 
 export interface JwtPayload {
-  sub: number;
-  storeId: number | null;
+  sub: string;
+  storeId: string | null;
   role: string;
   username?: string | null;
   email?: string | null;

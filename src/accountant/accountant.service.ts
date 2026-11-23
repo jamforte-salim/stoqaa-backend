@@ -290,7 +290,7 @@ export class AccountantService {
     });
   }
 
-  async updateExpense(user: AuthUser, id: number, dto: UpdateExpenseDto) {
+  async updateExpense(user: AuthUser, id: string, dto: UpdateExpenseDto) {
     const storeId = this.storeId(user);
     const existing = await this.prisma.expense.findFirst({
       where: { id, storeId },
@@ -320,7 +320,7 @@ export class AccountantService {
     });
   }
 
-  async deleteExpense(user: AuthUser, id: number) {
+  async deleteExpense(user: AuthUser, id: string) {
     const storeId = this.storeId(user);
     const existing = await this.prisma.expense.findFirst({
       where: { id, storeId },

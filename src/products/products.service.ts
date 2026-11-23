@@ -53,7 +53,7 @@ export class ProductsService {
     return serviceResponse({ message: 'Product retrieved', data: product });
   }
 
-  async findOne(user: AuthUser, id: number) {
+  async findOne(user: AuthUser, id: string) {
     const product = await this.prisma.product.findFirst({
       where: { id, storeId: this.storeId(user) },
       include: { inventory: true },
@@ -94,7 +94,7 @@ export class ProductsService {
     return serviceResponse({ message: 'Product created', data: product });
   }
 
-  async update(user: AuthUser, id: number, data: UpdateProductDto, image?: Express.Multer.File) {
+  async update(user: AuthUser, id: string, data: UpdateProductDto, image?: Express.Multer.File) {
     const storeId = this.storeId(user);
     const product = await this.prisma.product.findFirst({ where: { id, storeId } });
     if (!product) throw new NotFoundException('Product not found');
@@ -115,7 +115,7 @@ export class ProductsService {
     return serviceResponse({ message: 'Product updated', data: updated });
   }
 
-  async remove(user: AuthUser, id: number) {
+  async remove(user: AuthUser, id: string) {
     const storeId = this.storeId(user);
     const product = await this.prisma.product.findFirst({ where: { id, storeId } });
     if (!product) throw new NotFoundException('Product not found');

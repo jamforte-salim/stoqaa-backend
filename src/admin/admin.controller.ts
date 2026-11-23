@@ -3,7 +3,7 @@ import {
   Controller,
   Get,
   Param,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -116,9 +116,9 @@ export class AdminController {
 
   @Get('owners/:id')
   @ApiOperation({ summary: 'Store owner detail with businesses' })
-  @ApiParam({ name: 'id', example: 5 })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiOkResponse({ type: AdminOwnerDetailResponseDto })
-  getOwner(@Param('id', ParseIntPipe) id: number) {
+  getOwner(@Param('id', ParseUUIDPipe) id: string) {
     return this.admin.getOwner(id);
   }
 
@@ -127,10 +127,10 @@ export class AdminController {
     summary: 'Update store owner',
     description: 'Edit name, email, phone, or activate/deactivate account.',
   })
-  @ApiParam({ name: 'id', example: 5 })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiOkResponse({ type: AdminMessageDataResponseDto })
   updateOwner(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateStoreOwnerDto,
   ) {
     return this.admin.updateOwner(id, dto);
@@ -164,11 +164,11 @@ export class AdminController {
     summary: 'Business detail',
     description: 'Full business with stores and staff (support view).',
   })
-  @ApiParam({ name: 'id', example: 1 })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiOkResponse({ type: AdminBusinessDetailResponseDto })
   getBusiness(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.admin.getBusiness(user, id);
   }
@@ -178,10 +178,10 @@ export class AdminController {
     summary: 'Update business',
     description: 'Edit profile fields or change subscription plan / renewal date.',
   })
-  @ApiParam({ name: 'id', example: 1 })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiOkResponse({ type: AdminMessageDataResponseDto })
   updateBusiness(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AdminUpdateBusinessDto,
   ) {
     return this.admin.updateBusiness(id, dto);
@@ -249,9 +249,9 @@ export class AdminController {
     summary: 'Order detail',
     description: 'Receipt, line items, customer (cashier), totals, and status.',
   })
-  @ApiParam({ name: 'id', example: 101 })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiOkResponse({ type: AdminOrderDetailResponseDto })
-  getOrder(@Param('id', ParseIntPipe) id: number) {
+  getOrder(@Param('id', ParseUUIDPipe) id: string) {
     return this.admin.getOrder(id);
   }
 

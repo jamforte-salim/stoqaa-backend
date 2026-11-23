@@ -45,6 +45,13 @@ export class AuthTokensDataDto {
 
   @ApiProperty({ type: AuthUserSummaryDto })
   user: AuthUserSummaryDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Current onboarding step for store owners: CREATE_BUSINESS, CREATE_STORE, or COMPLETED when onboarding is finished',
+    example: 'CREATE_STORE',
+  })
+  onboardingStep?: string;
 }
 
 export class AuthTokenResponseDto {

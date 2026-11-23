@@ -4,7 +4,7 @@ import {
   Delete,
   Get,
   Param,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -134,9 +134,10 @@ export class AccountantController {
 
   @Patch('expenses/:id')
   @ApiOperation({ summary: 'Update an expense' })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   updateExpense(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateExpenseDto,
   ) {
     return this.accountant.updateExpense(user, id, dto);
@@ -144,9 +145,10 @@ export class AccountantController {
 
   @Delete('expenses/:id')
   @ApiOperation({ summary: 'Delete an expense' })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   deleteExpense(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.accountant.deleteExpense(user, id);
   }

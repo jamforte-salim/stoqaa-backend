@@ -26,7 +26,17 @@ async function bootstrap() {
   // app.useGlobalInterceptors(new DecryptInterceptor());
   // app.useGlobalInterceptors(new EncryptionInterceptor());
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginOpenerPolicy: false,
+      crossOriginResourcePolicy: false,
+      originAgentCluster: false,
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: { upgradeInsecureRequests: null },
+      },
+    }),
+  );
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -121,7 +131,7 @@ async function bootstrap() {
     );
   }
 
-  await app.listen(port, () => {
+  await app.listen(port, '0.0.0.0', () => {
     Logger.log("Listening at http://localhost:" + port + "/" + globalPrefix);
     if (swaggerUser && swaggerPassword) {
       Logger.log("Swagger at http://localhost:" + port + "/docs");

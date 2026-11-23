@@ -298,7 +298,7 @@ export class ManagerService {
     return serviceResponse({ message: 'Assignable roles', data: roles });
   }
 
-  async getStaff(user: AuthUser, id: number) {
+  async getStaff(user: AuthUser, id: string) {
     const storeId = this.storeId(user);
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -338,11 +338,11 @@ export class ManagerService {
     });
   }
 
-  updateStaff(user: AuthUser, id: number, dto: UpdateStaffDto) {
+  updateStaff(user: AuthUser, id: string, dto: UpdateStaffDto) {
     return this.users.update(user, id, dto);
   }
 
-  async deactivateStaff(user: AuthUser, id: number) {
+  async deactivateStaff(user: AuthUser, id: string) {
     const storeId = this.storeId(user);
     const staff = await this.prisma.user.findFirst({
       where: {
@@ -474,7 +474,7 @@ export class ManagerService {
     });
   }
 
-  getProduct(user: AuthUser, productId: number) {
+  getProduct(user: AuthUser, productId: string) {
     return this.products.findOne(user, productId).then((res) =>
       serviceResponse({
         message: res.message,
@@ -485,7 +485,7 @@ export class ManagerService {
 
   updateProduct(
     user: AuthUser,
-    productId: number,
+    productId: string,
     dto: UpdateProductDto,
     image?: Express.Multer.File,
   ) {
@@ -499,7 +499,7 @@ export class ManagerService {
 
   previewAdjustStock(
     user: AuthUser,
-    productId: number,
+    productId: string,
     type: InventoryAdjustmentType | 'SET',
     quantity: number,
   ) {
@@ -555,7 +555,7 @@ export class ManagerService {
     });
   }
 
-  async deleteProduct(user: AuthUser, productId: number) {
+  async deleteProduct(user: AuthUser, productId: string) {
     return this.products.remove(user, productId);
   }
 
@@ -656,11 +656,11 @@ export class ManagerService {
     });
   }
 
-  refundTransaction(user: AuthUser, saleId: number, dto: RefundSaleDto) {
+  refundTransaction(user: AuthUser, saleId: string, dto: RefundSaleDto) {
     return this.sales.refund(user, saleId, dto);
   }
 
-  getTransaction(user: AuthUser, saleId: number) {
+  getTransaction(user: AuthUser, saleId: string) {
     return this.sales.findOne(user, saleId).then((res) => {
       const sale = res.data;
       return serviceResponse({
@@ -688,7 +688,7 @@ export class ManagerService {
     });
   }
 
-  private async staffOverviewCounts(storeId: number) {
+  private async staffOverviewCounts(storeId: string) {
     const staffWhere: Prisma.UserWhereInput = {
       storeId,
       role: {
@@ -732,7 +732,7 @@ export class ManagerService {
   private mapInventoryRow(r: {
     quantity: number;
     product: {
-      id: number;
+      id: string;
       name: string;
       barcode: string | null;
       sellingPrice: Prisma.Decimal;
@@ -759,7 +759,7 @@ export class ManagerService {
   }
 
   private mapProductDetail(product: {
-    id: number;
+    id: string;
     name: string;
     barcode: string | null;
     sellingPrice: Prisma.Decimal;
