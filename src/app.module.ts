@@ -7,7 +7,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 
-import { PrismaModule, S3Module, CloudinaryModule, MailModule } from '@app/service';
+import { PrismaModule, S3Module, MailModule } from '@app/service';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { StoresModule } from './stores/stores.module';
@@ -40,7 +40,6 @@ import { UploadModule } from './upload/upload.module';
 
     MulterModule.registerAsync({ useFactory: () => ({ dest: './uploads' }) }),
     S3Module,
-    CloudinaryModule,
     MailModule,
     PrismaModule,
     AuthModule,
