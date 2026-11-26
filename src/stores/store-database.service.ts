@@ -23,6 +23,7 @@ const execFileAsync = promisify(execFile);
 export class StoreDatabaseService implements OnModuleDestroy {
   private readonly logger = new Logger(StoreDatabaseService.name);
   private readonly clients = new Map<string, PrismaClient>();
+  private readonly noDb = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -42,6 +43,7 @@ export class StoreDatabaseService implements OnModuleDestroy {
     const client = this.createClient(connectionString);
     await this.dropForeignKeys(client);
     this.clients.set(storeId, client);
+    this.noDb.delete(storeId);
     this.logger.log(`Store database ready for ${storeId}`);
   }
 
@@ -94,12 +96,16 @@ export class StoreDatabaseService implements OnModuleDestroy {
   async getClientForWrite(storeId: string): Promise<PrismaClient | null> {
     const cached = this.clients.get(storeId);
     if (cached) return cached;
+    if (this.noDb.has(storeId)) return null;
 
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
       select: { neonConnectionString: true },
     });
-    if (!store?.neonConnectionString) return null;
+    if (!store?.neonConnectionString) {
+      this.noDb.add(storeId);
+      return null;
+    }
 
     const client = this.createClient(store.neonConnectionString);
     await this.dropForeignKeys(client).catch(() => undefined);

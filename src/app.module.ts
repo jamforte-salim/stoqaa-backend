@@ -24,6 +24,7 @@ import { InventoryManagerModule } from './inventory-manager/inventory-manager.mo
 import { AccountantModule } from './accountant/accountant.module';
 import { StoreOwnerModule } from './store-owner/store-owner.module';
 import { TenantDbModule } from './stores/tenant-db.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { UploadModule } from './upload/upload.module';
 
 @Module({
@@ -51,6 +52,7 @@ import { UploadModule } from './upload/upload.module';
     AccountantModule,
     StoreOwnerModule,
     TenantDbModule,
+    SubscriptionsModule,
     UsersModule,
     StoresModule,
     ProductsModule,

@@ -1,0 +1,75 @@
+services:
+  - type: web
+    name: stoqaa-backend
+    env: node
+    region: frankfurt
+    buildCommand: "yarn install --frozen-lockfile && yarn prisma:generate && yarn build"
+    startCommand: "npx prisma migrate deploy && node dist/src/main.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: API_PREFIX
+        value: v1
+      - key: APP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_PROD
+        sync: false
+      - key: DATABASE_URL_DEV
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 1d
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 30d
+      - key: BCRYPT_SALT_ROUNDS
+        value: 10
+      - key: THROTTLE_TTL_MS
+        value: 60000
+      - key: THROTTLE_LIMIT
+        value: 60
+      - key: CORS_ORIGIN
+        sync: false
+      - key: REDIS_HOST
+        sync: false
+      - key: REDIS_PORT
+        value: 6379
+      - key: REDIS_PASSWORD
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: FROM_EMAIL
+        sync: false
+      - key: NEON_API_KEY
+        sync: false
+      - key: NEON_PROJECT_ID
+        sync: false
+      - key: NEON_BRANCH_ID
+        sync: false
+      - key: NEON_DB_OWNER
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      - key: PAYSTACK_WEBHOOK_SECRET
+        sync: false
+      - key: PAYSTACK_BASE_URL
+        value: https://api.paystack.co
+      - key: STORE_VERIFY_CODE_TTL_HOURS
+        value: 3
+    healthCheckPath: /v1/subscriptions/plans
+    autoDeploy: false
+
+databases:
+  - name: stoqaa-redis
+    region: frankfurt
+    ipAllowList: []
+    plan: free
+    family: redis

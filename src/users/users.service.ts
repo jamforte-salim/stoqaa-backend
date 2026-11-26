@@ -20,12 +20,14 @@ import {
 import { AuthUser } from '@app/decorator';
 import { PaginationDto, CreateStaffDto, UpdateStaffDto } from '@app/dto';
 import { DualWriteService } from '../stores/dual-write.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly dual: DualWriteService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
 
   async createStaff(actor: AuthUser, data: CreateStaffDto) {
@@ -37,6 +39,7 @@ export class UsersService {
       actor.storeId,
       data.role,
     );
+    await this.subscriptions.assertCanAddSeat(actor.storeId, data.role);
 
     const store = await this.prisma.store.findUnique({
       where: { id: actor.storeId },
@@ -89,6 +92,7 @@ export class UsersService {
     });
 
     await this.dual.create(actor.storeId, 'user', {
+      id: user.id,
       name: username,
       username,
       email: data.email,

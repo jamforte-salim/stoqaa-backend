@@ -1,0 +1,187 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BillingCycle, SubscriptionStatus, SubscriptionTier } from '@prisma/client';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
+
+export class CreatePlanDto {
+  @ApiProperty({ enum: SubscriptionTier, example: SubscriptionTier.STARTER })
+  @IsEnum(SubscriptionTier)
+  tier: SubscriptionTier;
+
+  @ApiProperty({ example: 'Starter' })
+  @IsString()
+  name: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({ example: 4900 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  priceMonthly?: number;
+
+  @ApiPropertyOptional({ example: 49000 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  priceAnnual?: number;
+
+  @ApiPropertyOptional({ example: 'NGN' })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @ApiProperty({
+    description:
+      'Per-role seat limits, e.g. { "MANAGER": 1, "CASHIER": 2, "ACCOUNTANT": 0 }. Missing role = unlimited.',
+    example: { MANAGER: 1, CASHIER: 2, INVENTORY_MANAGER: 1, ACCOUNTANT: 0 },
+  })
+  @IsObject()
+  seats: Record<string, number>;
+
+  @ApiProperty({
+    description:
+      'Feature gating config, e.g. { "reports": true, "data_export": false, "sales_history_days": 180 }.',
+    example: { reports: true, data_export: false, sales_history_days: 180 },
+  })
+  @IsObject()
+  features: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description: 'Free trial length in days granted to new stores on this plan.',
+    example: 14,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  trialDays?: number;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+export class UpdatePlanDto {
+  @ApiPropertyOptional({ example: 'Starter' })
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({ example: 4900 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  priceMonthly?: number;
+
+  @ApiPropertyOptional({ example: 49000 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  priceAnnual?: number;
+
+  @ApiPropertyOptional({ example: 'NGN' })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @ApiPropertyOptional({
+    description: 'Per-role seat limits. Missing role = unlimited.',
+    example: { MANAGER: 1, CASHIER: 2, INVENTORY_MANAGER: 1, ACCOUNTANT: 0 },
+  })
+  @IsOptional()
+  @IsObject()
+  seats?: Record<string, number>;
+
+  @ApiPropertyOptional({
+    description: 'Feature gating config.',
+    example: { reports: true, data_export: false, sales_history_days: 180 },
+  })
+  @IsOptional()
+  @IsObject()
+  features?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description: 'Free trial length in days.',
+    example: 14,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  trialDays?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+export class ChangeSubscriptionDto {
+  @ApiProperty({ enum: SubscriptionTier, example: SubscriptionTier.PRO })
+  @IsEnum(SubscriptionTier)
+  tier: SubscriptionTier;
+
+  @ApiProperty({ enum: BillingCycle, example: BillingCycle.MONTHLY })
+  @IsEnum(BillingCycle)
+  billingCycle: BillingCycle;
+}
+
+export class CancelSubscriptionDto {
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  immediate?: boolean;
+}
+
+export class PaymentFailureDto {
+  @ApiProperty({ example: 'inv_1234567890' })
+  @IsString()
+  invoiceId: string;
+
+  @ApiPropertyOptional({ example: 'insufficient_funds' })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
+export class SubscriptionResponseDto {
+  @ApiProperty({ example: 'ACTIVE' })
+  status: SubscriptionStatus;
+
+  @ApiProperty({ example: 'PRO' })
+  tier: SubscriptionTier;
+
+  @ApiProperty({ example: 'MONTHLY' })
+  billingCycle: BillingCycle;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  currentPeriodEnd?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  trialEndsAt?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  gracePeriodEndsAt?: Date;
+
+  @ApiPropertyOptional({ description: 'Whether the store is in restricted mode' })
+  restricted: boolean;
+
+  @ApiPropertyOptional({ description: 'Days remaining in grace period' })
+  graceDaysRemaining?: number;
+}

@@ -241,6 +241,7 @@ export class SalesService {
       });
     }
     await this.dual.create(storeId, 'sale', {
+      id: sale.id,
       storeId,
       userId: user.id,
       receiptNumber,
@@ -260,8 +261,19 @@ export class SalesService {
       clientId: data.clientId,
       notes: data.notes,
       createdAt,
-      items: { createMany: { data: itemRows } },
     });
+    for (const item of sale.items) {
+      await this.dual.create(storeId, 'saleItem', {
+        id: item.id,
+        saleId: sale.id,
+        productId: item.productId,
+        productName: item.productName,
+        barcode: item.barcode,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        totalPrice: item.totalPrice,
+      });
+    }
 
     return serviceResponse({ message: 'Sale completed', data: sale });
   }

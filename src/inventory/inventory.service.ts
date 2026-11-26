@@ -126,6 +126,7 @@ export class InventoryService {
       create: { productId: product.id, storeId, quantity: newQuantity },
     });
     await this.dual.create(storeId, 'inventoryAdjustment', {
+      id: adjustment.id,
       storeId,
       productId: product.id,
       userId: user.id,

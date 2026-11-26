@@ -17,6 +17,7 @@ import {
   CreateBusinessDto,
   CreateStaffDto,
   CreateStoreDto,
+  VerifyStoreDto,
   ManagerReportPeriod,
   PaginationDto,
   RefundSaleDto,
@@ -1130,6 +1131,11 @@ export class StoreOwnerService {
   createStore(user: AuthUser, dto: CreateStoreDto) {
     this.assertOwner(user);
     return this.stores.createWithTeam(user, dto);
+  }
+
+  verifyStore(user: AuthUser, dto: VerifyStoreDto) {
+    this.assertOwner(user);
+    return this.stores.verifyStore(user, dto);
   }
 
   getStore(user: AuthUser, organizationId: string) {

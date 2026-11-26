@@ -23,7 +23,6 @@ import {
   CreateStaffDto,
   PaginationDto,
   UpdateStoreDto,
-  VerifyStoreDto,
   AssignableRolesResponseDto,
   UsernamePreviewResponseDto,
   StaffCreatedResponseDto,
@@ -43,20 +42,6 @@ export class StoresController {
   @ApiOkResponse({ type: AssignableRolesResponseDto })
   getRoles() {
     return this.stores.getRoles();
-  }
-
-  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
-  @Post('verify')
-  @ApiOperation({
-    summary: 'Verify a store with its emailed code and provision its database',
-    description:
-      'Enter the 6-digit code emailed after store creation. On success the store is activated and its isolated Neon database is provisioned (when Neon is configured).',
-  })
-  verifyStore(
-    @CurrentUser() user: AuthUser,
-    @Body() dto: VerifyStoreDto,
-  ) {
-    return this.stores.verifyStore(user, dto);
   }
 
   @Get('me')

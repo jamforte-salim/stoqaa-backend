@@ -234,6 +234,7 @@ export class AccountantService {
     });
 
     await this.dual.create(storeId, 'expense', {
+      id: expense.id,
       storeId,
       userId: user.id,
       amount: dto.amount,

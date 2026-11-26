@@ -25,6 +25,7 @@ import {
   CreateBusinessDto,
   CreateStaffDto,
   CreateStoreDto,
+  VerifyStoreDto,
   PaginationDto,
   UpdateBusinessDto,
   UpdateStaffDto,
@@ -324,6 +325,19 @@ export class StoreOwnerController {
     @Body() dto: CreateStoreDto,
   ) {
     return this.owner.createStore(user, dto);
+  }
+
+  @Post('stores/verify')
+  @ApiOperation({
+    summary: 'Verify a store with its emailed code and provision its database',
+    description:
+      'Enter the 6-digit code emailed after store creation. On success the store is activated and its isolated Neon database is provisioned (when Neon is configured).',
+  })
+  verifyStore(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: VerifyStoreDto,
+  ) {
+    return this.owner.verifyStore(user, dto);
   }
 
   @Get('stores/:organizationId')

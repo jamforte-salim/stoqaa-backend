@@ -95,6 +95,7 @@ export class ProductsService {
 
     // Mirror into the store's isolated database (best-effort).
     await this.dual.create(storeId, 'product', {
+      id: product.id,
       storeId,
       name: data.name,
       barcode: data.barcode,
@@ -104,6 +105,7 @@ export class ProductsService {
       photoUrl,
     });
     await this.dual.create(storeId, 'inventory', {
+      id: product.inventory?.id,
       productId: product.id,
       storeId,
       quantity: data.initialQuantity ?? 0,

@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SubscriptionTier } from '@prisma/client';
 
-import { IsEmail, IsOptional, IsString, Length, MinLength, IsNotEmpty } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsString,
+  Length,
+  MinLength,
+  IsNotEmpty,
+} from 'class-validator';
 
 export class CreateBusinessDto {
   @ApiProperty({
@@ -19,6 +28,22 @@ export class CreateBusinessDto {
   @IsString()
   @MinLength(2)
   ownerName?: string;
+
+  @ApiPropertyOptional({
+    enum: SubscriptionTier,
+    description: 'Subscription plan tier to start the business with. If omitted, a 14-day Pro trial is started.',
+  })
+  @IsOptional()
+  @IsEnum(SubscriptionTier)
+  planId?: SubscriptionTier;
+
+  @ApiPropertyOptional({
+    description: 'Paystack payment reference from a successful transaction. Required for paid tiers (STARTER, PRO, ENTERPRISE).',
+    example: 'stoq_1234567890_abc123',
+  })
+  @IsOptional()
+  @IsString()
+  paymentReference?: string;
 
   @ApiPropertyOptional({ example: 'Retail & Supermarket' })
   @IsOptional()

@@ -16,9 +16,11 @@ import {
   AdminStoresQueryDto,
   AdminUpdateBusinessDto,
   BulkCreateStaffDto,
+  CreatePlanDto,
   CreateStaffDto,
   ManagerReportPeriod,
   UpdateAdminProfileDto,
+  UpdatePlanDto,
   UpdateStoreOwnerDto,
 } from '@app/dto';
 import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
@@ -29,6 +31,7 @@ import {
 } from '../manager/manager-report.util';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { StoresService } from '../stores/stores.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 const COMPLETED_SALE: SaleStatus[] = [
   SaleStatus.COMPLETED,
@@ -56,7 +59,26 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly analytics: StoreAnalyticsService,
     private readonly stores: StoresService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
+
+  // ─── Subscription plans (admin-managed) ─────────────────────────────────────
+
+  listPlans() {
+    return this.subscriptions.listPlans();
+  }
+
+  createPlan(dto: CreatePlanDto) {
+    return this.subscriptions.createPlan(dto);
+  }
+
+  updatePlan(id: string, dto: UpdatePlanDto) {
+    return this.subscriptions.updatePlan(id, dto);
+  }
+
+  deletePlan(id: string) {
+    return this.subscriptions.deletePlan(id);
+  }
 
   // ─── Profile ───────────────────────────────────────────────────────────────
 

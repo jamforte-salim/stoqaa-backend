@@ -35,6 +35,7 @@ import { BusinessesService } from '../businesses/businesses.service';
 import { NeonProvisioningService } from './neon-provisioning.service';
 import { StoreDatabaseService } from './store-database.service';
 import { DualWriteService } from './dual-write.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 const STORE_VERIFICATION_TTL_HOURS = Number(
   process.env.STORE_VERIFY_CODE_TTL_HOURS ?? 3,
@@ -52,6 +53,7 @@ export class StoresService {
     private readonly neon: NeonProvisioningService,
     private readonly storeDb: StoreDatabaseService,
     private readonly dual: DualWriteService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
 
   /** Remove sensitive columns (DB credentials, code hashes) before returning a store. */
@@ -166,7 +168,7 @@ export class StoresService {
   private async issueStoreVerification(store: {
     id: string;
     name: string;
-    email: string | null;
+    businessId: string;
     ownerId: string | null;
   }): Promise<{ sentTo: string | null; expiresAt: Date; ttlHours: number }> {
     const code = generateUniqueSixDigitPin();
@@ -205,10 +207,14 @@ export class StoresService {
   }
 
   private async resolveVerificationRecipient(store: {
-    email: string | null;
+    businessId: string;
     ownerId: string | null;
   }): Promise<string | null> {
-    if (store.email) return store.email;
+    const business = await this.prisma.business.findUnique({
+      where: { id: store.businessId },
+      select: { email: true },
+    });
+    if (business?.email) return business.email;
     if (!store.ownerId) return null;
     const owner = await this.prisma.user.findUnique({
       where: { id: store.ownerId },
@@ -281,6 +287,16 @@ export class StoresService {
         business: { select: { id: true, name: true, currency: true } },
       },
     });
+
+    // Start the store's free trial (14-day Pro by default) on activation.
+    await this.subscriptions
+      .startTrial(store.id)
+      .catch((error) =>
+        this.logger.error(
+          `Failed to start trial for store ${store.id}`,
+          error instanceof Error ? error.stack : error,
+        ),
+      );
 
     const tokens = await this.auth.issueTokensForStore(actor.id, store.id);
     return serviceResponse({
@@ -391,6 +407,7 @@ export class StoresService {
       store.id,
       data.role,
     );
+    await this.subscriptions.assertCanAddSeat(store.id, data.role);
 
     let username: string;
     let signInPinHash: string | null = null;
@@ -438,6 +455,7 @@ export class StoresService {
     });
 
     await this.dual.create(store.id, 'user', {
+      id: member.id,
       name: username,
       username,
       email: data.email,

@@ -1,13 +1,16 @@
 import {
   ForbiddenException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { SubscriptionTier, UserRole } from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import { CreateBusinessDto, UpdateBusinessDto } from '@app/dto';
 import { PrismaService, serviceResponse, isAdmin } from '@app/service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
+import { PaystackService } from '../subscriptions/paystack.service';
 
 const staffSelect = {
   id: true,
@@ -23,10 +26,31 @@ const staffSelect = {
 
 @Injectable()
 export class BusinessesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptions: SubscriptionService,
+    private readonly paystack: PaystackService,
+  ) {}
 
   async create(actor: AuthUser, data: CreateBusinessDto) {
     this.assertStoreOwner(actor);
+
+    // If a paid plan tier is selected, require and verify payment
+    const isPaidTier = data.planId && data.planId !== SubscriptionTier.FREE;
+    if (isPaidTier) {
+      if (!data.paymentReference) {
+        throw new NotFoundException('Payment reference is required for paid plans');
+      }
+      const tx = await this.paystack.verifyTransaction(data.paymentReference);
+      if (!tx || tx.status !== 'success') {
+        throw new NotFoundException('Payment not verified or failed');
+      }
+      // Optionally verify the metadata matches
+      if (tx.metadata?.planTier !== data.planId) {
+        throw new NotFoundException('Payment plan mismatch');
+      }
+    }
+
     const business = await this.prisma.$transaction(async (tx) => {
       if (data.ownerName) {
         await tx.user.update({
@@ -48,6 +72,13 @@ export class BusinessesService {
         },
       });
     }, { timeout: 30000 });
+
+    // If a planId (tier) was provided, pre-provision it so the first store
+    // gets the right trial/subscription when verified.
+    if (data.planId) {
+      await this.subscriptions.ensurePlan(data.planId).catch(() => undefined);
+    }
+
     return serviceResponse({
       message: 'Business created',
       data: {

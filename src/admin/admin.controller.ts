@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -43,9 +44,11 @@ import {
   AdminProductsListResponseDto,
   AdminMessageDataResponseDto,
   BulkCreateStaffDto,
+  CreatePlanDto,
   CreateStaffDto,
   StaffCreatedResponseDto,
   BulkStaffCreatedResponseDto,
+  UpdatePlanDto,
 } from '@app/dto';
 import { AdminService } from './admin.service';
 
@@ -55,6 +58,37 @@ import { AdminService } from './admin.service';
 @Controller('admin')
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
+
+  // ─── Subscription plans ─────────────────────────────────────────────────────
+
+  @Get('plans')
+  @ApiOperation({ summary: 'List subscription plans' })
+  listPlans() {
+    return this.admin.listPlans();
+  }
+
+  @Post('plans')
+  @ApiOperation({ summary: 'Create a subscription plan' })
+  createPlan(@Body() dto: CreatePlanDto) {
+    return this.admin.createPlan(dto);
+  }
+
+  @Patch('plans/:id')
+  @ApiOperation({ summary: 'Edit a subscription plan' })
+  @ApiParam({ name: 'id', description: 'Plan UUID' })
+  updatePlan(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePlanDto,
+  ) {
+    return this.admin.updatePlan(id, dto);
+  }
+
+  @Delete('plans/:id')
+  @ApiOperation({ summary: 'Delete a subscription plan' })
+  @ApiParam({ name: 'id', description: 'Plan UUID' })
+  deletePlan(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.deletePlan(id);
+  }
 
   // ─── Profile ───────────────────────────────────────────────────────────────
 
