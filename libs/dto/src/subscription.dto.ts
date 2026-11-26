@@ -73,6 +73,59 @@ export class CreatePlanDto {
   isActive?: boolean;
 }
 
+export class PlanResponseDto {
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+
+  @ApiProperty({ enum: SubscriptionTier, example: SubscriptionTier.STARTER })
+  tier: SubscriptionTier;
+
+  @ApiProperty({ example: 'Starter' })
+  name: string;
+
+  @ApiPropertyOptional()
+  description?: string;
+
+  @ApiPropertyOptional({ example: 4900 })
+  priceMonthly?: number;
+
+  @ApiPropertyOptional({ example: 49000 })
+  priceAnnual?: number;
+
+  @ApiPropertyOptional({ example: 'NGN' })
+  currency?: string;
+
+  @ApiPropertyOptional({
+    description: 'Paystack plan code (e.g. PLN_gx2wn530m0i3w3m).',
+    example: 'PLN_gx2wn530m0i3w3m',
+  })
+  planCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Per-role seat limits.',
+    example: { MANAGER: 1, CASHIER: 2, INVENTORY_MANAGER: 1, ACCOUNTANT: 0 },
+  })
+  seats?: Record<string, number>;
+
+  @ApiPropertyOptional({
+    description: 'Feature gating config.',
+    example: { reports: true, data_export: false, sales_history_days: 180 },
+  })
+  features?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ example: 14 })
+  trialDays?: number;
+
+  @ApiPropertyOptional({ default: true })
+  isActive?: boolean;
+
+  @ApiPropertyOptional()
+  createdAt?: Date;
+
+  @ApiPropertyOptional()
+  updatedAt?: Date;
+}
+
 export class UpdatePlanDto {
   @ApiPropertyOptional({ example: 'Starter' })
   @IsOptional()

@@ -14,8 +14,9 @@ import {
   UserRole,
 } from '@prisma/client';
 
-import { CreatePlanDto, UpdatePlanDto } from '@app/dto';
+import { CreatePlanDto, PlanResponseDto, UpdatePlanDto } from '@app/dto';
 import { PrismaService, serviceResponse } from '@app/service';
+import { PaystackService } from './paystack.service';
 
 const GRACE_PERIOD_DAYS = 7;
 const PAYMENT_RETRY_DAYS = 3;
@@ -42,7 +43,10 @@ const PAYMENT_RETRY_DAYS = 3;
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paystack: PaystackService,
+  ) {}
 
   // ---------- Constants ----------
 
@@ -150,6 +154,25 @@ export class SubscriptionService {
     if (existing) {
       throw new ConflictException('A plan for this tier already exists');
     }
+
+    // Create the plan on Paystack
+    let planCode: string | null = null;
+    if (this.paystack.enabled && dto.priceMonthly) {
+      const paystackPlanCode = await this.paystack.createPlan({
+        name: dto.name,
+        amount: Math.round(dto.priceMonthly * 100), // convert to kobo
+        interval: 'monthly',
+        description: dto.description,
+        currency: dto.currency ?? 'NGN',
+      });
+      planCode = paystackPlanCode ?? null;
+      if (!planCode) {
+        this.logger.warn(
+          `Paystack plan creation failed for tier ${dto.tier}; plan created locally without planCode`,
+        );
+      }
+    }
+
     const plan = await this.prisma.plan.create({
       data: {
         tier: dto.tier,
@@ -158,6 +181,7 @@ export class SubscriptionService {
         priceMonthly: dto.priceMonthly,
         priceAnnual: dto.priceAnnual,
         currency: dto.currency ?? 'NGN',
+        planCode,
         seats: dto.seats as any,
         features: dto.features as any,
         trialDays: dto.trialDays ?? 14,
@@ -170,6 +194,22 @@ export class SubscriptionService {
   async updatePlan(id: string, dto: UpdatePlanDto) {
     const existing = await this.prisma.plan.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Plan not found');
+
+    // Sync with Paystack if planCode exists
+    if (this.paystack.enabled && existing.planCode && dto.priceMonthly) {
+      await this.paystack.updatePlan(existing.planCode, {
+        name: dto.name ?? existing.name,
+        amount: Math.round(dto.priceMonthly * 100),
+        interval: 'monthly',
+        description: dto.description ?? existing.description,
+        currency: dto.currency ?? existing.currency,
+      }).catch((error) => {
+        this.logger.warn(
+          `Paystack plan update failed for ${existing.planCode}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    }
+
     const plan = await this.prisma.plan.update({
       where: { id },
       data: {

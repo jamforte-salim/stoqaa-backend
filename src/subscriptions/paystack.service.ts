@@ -148,6 +148,45 @@ export class PaystackService {
     }
   }
 
+  /** Update a subscription plan on Paystack. */
+  async updatePlan(
+    planCode: string,
+    params: {
+      name: string;
+      amount: number; // in kobo
+      interval: 'monthly' | 'quarterly' | 'annually';
+      description?: string;
+      currency?: string;
+    },
+  ): Promise<boolean> {
+    if (!this.secretKey) return false;
+    try {
+      const res = await fetch(`${this.baseUrl}/plan/${planCode}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${this.secretKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: params.name,
+          amount: params.amount,
+          interval: params.interval,
+          description: params.description,
+          currency: params.currency ?? 'NGN',
+        }),
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok || !data.status) {
+        this.logger.error(`Paystack update plan failed: ${data.message}`);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.logger.error('Paystack update plan error', error instanceof Error ? error.stack : error);
+      return false;
+    }
+  }
+
   /** Verify webhook signature. */
   verifyWebhookSignature(payload: string, signature: string): boolean {
     if (!this.webhookSecret) return false;
