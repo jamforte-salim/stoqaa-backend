@@ -17,7 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { BillingCycle, SubscriptionTier, UserRole } from '@prisma/client';
 
-import { CurrentUser, AuthUser, Roles } from '@app/decorator';
+import { CurrentUser, AuthUser, Public, Roles } from '@app/decorator';
 import {
   ChangeSubscriptionDto,
   CancelSubscriptionDto,
@@ -31,6 +31,7 @@ export class SubscriptionsController {
   constructor(private readonly subscriptions: SubscriptionService) {}
 
   @Get('plans')
+  @Public()
   @ApiOperation({
     summary: 'List available subscription plans (public)',
     description:
@@ -50,6 +51,7 @@ export class SubscriptionsController {
   }
 
   @Get('plans/:id')
+  @Public()
   @ApiOperation({ summary: 'Get a single plan by ID' })
   @ApiParam({ name: 'id', description: 'Plan UUID' })
   async getPlan(@Param('id', ParseUUIDPipe) id: string) {
