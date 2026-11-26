@@ -1,0 +1,470 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
+
+import { CurrentUser, AuthUser, Roles } from '@app/decorator';
+import {
+  CreateBusinessDto,
+  CreateStaffDto,
+  CreateStoreWithTeamDto,
+  PaginationDto,
+  UpdateBusinessDto,
+  UpdateStaffDto,
+  UpdateStoreDto,
+  StoreOwnerDashboardQueryDto,
+  StoreOwnerOrdersQueryDto,
+  StoreOwnerExpensesQueryDto,
+  SetActiveStoreDto,
+  UpdateOwnerProfileDto,
+  UpdateOwnerNotificationsDto,
+  UpdateBusinessSubscriptionDto,
+  UpdateSettingsDto,
+  RefundSaleDto,
+  OnboardingStatusResponseDto,
+  StoreOwnerSessionResponseDto,
+  StoreOwnerDashboardResponseDto,
+  StoreOwnerOrdersListResponseDto,
+  StoreOwnerExpensesListResponseDto,
+  BusinessCreatedResponseDto,
+  BusinessListResponseDto,
+  BusinessDetailResponseDto,
+  OrganizationIdPreviewResponseDto,
+  StoreCreatedWithTeamResponseDto,
+  StoreDetailResponseDto,
+  StaffCreatedResponseDto,
+  StaffListResponseDto,
+  UsernamePreviewResponseDto,
+  AssignableRolesResponseDto,
+  StoreOwnerStaffListResponseDto,
+} from '@app/dto';
+import { StoreOwnerService } from './store-owner.service';
+
+@ApiBearerAuth('access-token')
+@ApiTags('Store Owner')
+@Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
+@Controller('store-owner')
+export class StoreOwnerController {
+  constructor(private readonly owner: StoreOwnerService) {}
+
+  // ─── Onboarding ────────────────────────────────────────────────────────────
+
+  @Get('onboarding')
+  @ApiOperation({
+    summary: 'Onboarding progress',
+    description:
+      'After register → create business (businessId) → create store (organizationId) → add staff.',
+  })
+  @ApiOkResponse({ type: OnboardingStatusResponseDto })
+  onboarding(@CurrentUser() user: AuthUser) {
+    return this.owner.getOnboarding(user);
+  }
+
+  @Post('businesses')
+  @ApiOperation({
+    summary: 'Create business profile (step 2)',
+    description:
+      'Provide businessName and ownerName. Returns businessId. Each store location gets its own organizationId when created.',
+  })
+  @ApiCreatedResponse({ type: BusinessCreatedResponseDto })
+  createBusiness(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateBusinessDto,
+  ) {
+    return this.owner.createBusiness(user, dto);
+  }
+
+  // ─── Session & dashboard ─────────────────────────────────────────────────
+
+  @Get('session')
+  @ApiOperation({
+    summary: 'Owner session — all stores and staff counts',
+  })
+  @ApiOkResponse({ type: StoreOwnerSessionResponseDto })
+  session(@CurrentUser() user: AuthUser) {
+    return this.owner.getSession(user);
+  }
+
+  @Post('session/active-store')
+  @ApiOperation({
+    summary: 'Set active store for dashboard filters',
+    description:
+      'Pass organizationId to focus one location, or omit/null for all stores. Returns fresh tokens scoped to that store when set.',
+  })
+  setActiveStore(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SetActiveStoreDto,
+  ) {
+    return this.owner.setActiveStore(user, dto);
+  }
+
+  @Get('profile')
+  @ApiOperation({ summary: 'Owner profile' })
+  getProfile(@CurrentUser() user: AuthUser) {
+    return this.owner.getProfile(user);
+  }
+
+  @Patch('profile')
+  @ApiOperation({ summary: 'Update owner profile' })
+  updateProfile(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateOwnerProfileDto,
+  ) {
+    return this.owner.updateProfile(user, dto);
+  }
+
+  @Get('notifications')
+  @ApiOperation({ summary: 'Notification preferences' })
+  getNotifications(@CurrentUser() user: AuthUser) {
+    return this.owner.getNotifications(user);
+  }
+
+  @Patch('notifications')
+  @ApiOperation({ summary: 'Update notification preferences' })
+  updateNotifications(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateOwnerNotificationsDto,
+  ) {
+    return this.owner.updateNotifications(user, dto);
+  }
+
+  @Get('dashboard')
+  @ApiOperation({
+    summary: 'Organization-wide dashboard',
+    description:
+      'Revenue, orders, customers, products, sales chart, top products, recent transactions, per-store breakdown. Filter: today | weekly | monthly.',
+  })
+  @ApiOkResponse({ type: StoreOwnerDashboardResponseDto })
+  dashboard(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerDashboardQueryDto,
+  ) {
+    return this.owner.getDashboard(user, query);
+  }
+
+  @Get('stores/:organizationId/dashboard')
+  @ApiOperation({ summary: 'Single-store dashboard stats' })
+  @ApiOkResponse({ type: StoreOwnerDashboardResponseDto })
+  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  storeDashboard(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Query() query: StoreOwnerDashboardQueryDto,
+  ) {
+    return this.owner.getDashboardForStore(user, organizationId, query);
+  }
+
+  @Get('orders')
+  @ApiOperation({
+    summary: 'Paginated orders across owned stores',
+    description:
+      'Filter by period, date range, business, store (organizationId), status, or payment method.',
+  })
+  @ApiOkResponse({ type: StoreOwnerOrdersListResponseDto })
+  listOrders(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerOrdersQueryDto,
+  ) {
+    return this.owner.listOrders(user, query);
+  }
+
+  @Get('orders/:id')
+  @ApiOperation({ summary: 'Order detail with line items' })
+  @ApiParam({ name: 'id', type: Number })
+  getOrder(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.owner.getOrder(user, id);
+  }
+
+  @Post('orders/:id/refund')
+  @ApiOperation({ summary: 'Full or partial refund for an owned-store order' })
+  refundOrder(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RefundSaleDto,
+  ) {
+    return this.owner.refundOrder(user, id, dto);
+  }
+
+  @Get('reports/orders/export')
+  @ApiOperation({ summary: 'Export orders as CSV' })
+  exportOrders(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerOrdersQueryDto,
+  ) {
+    return this.owner.exportOrders(user, query);
+  }
+
+  @Get('reports/top-products/export')
+  @ApiOperation({ summary: 'Export top products as CSV' })
+  exportTopProducts(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerDashboardQueryDto,
+  ) {
+    return this.owner.exportTopProducts(user, query);
+  }
+
+  @Get('expenses')
+  @ApiOperation({
+    summary: 'Paginated expenses across owned stores',
+    description: 'Read-only for owner; accountants record expenses at the store.',
+  })
+  @ApiOkResponse({ type: StoreOwnerExpensesListResponseDto })
+  listExpenses(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerExpensesQueryDto,
+  ) {
+    return this.owner.listExpenses(user, query);
+  }
+
+  // ─── Businesses ──────────────────────────────────────────────────────────
+
+  @Get('businesses')
+  @ApiOperation({ summary: 'List my businesses and their stores' })
+  @ApiOkResponse({ type: BusinessListResponseDto })
+  listBusinesses(@CurrentUser() user: AuthUser) {
+    return this.owner.listBusinesses(user);
+  }
+
+  @Get('businesses/:id')
+  @ApiOperation({ summary: 'Business detail with all stores and staff' })
+  @ApiOkResponse({ type: BusinessDetailResponseDto })
+  getBusiness(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.owner.getBusiness(user, id);
+  }
+
+  @Patch('businesses/:id')
+  @ApiOperation({ summary: 'Update business profile' })
+  @ApiOkResponse({ type: BusinessCreatedResponseDto })
+  updateBusiness(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateBusinessDto,
+  ) {
+    return this.owner.updateBusiness(user, id, dto);
+  }
+
+  @Get('businesses/:id/subscription')
+  @ApiOperation({ summary: 'Subscription plan for a business' })
+  getSubscription(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.owner.getSubscription(user, id);
+  }
+
+  @Patch('businesses/:id/subscription')
+  @ApiOperation({ summary: 'Change subscription plan (stub until billing integration)' })
+  updateSubscription(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateBusinessSubscriptionDto,
+  ) {
+    return this.owner.updateSubscription(user, id, dto);
+  }
+
+  // ─── Stores ──────────────────────────────────────────────────────────────
+
+  @Get('stores')
+  @ApiOperation({ summary: 'My Stores list (all locations)' })
+  @ApiQuery({ name: 'businessId', required: false, type: Number })
+  listStores(
+    @CurrentUser() user: AuthUser,
+    @Query('businessId') businessId?: string,
+  ) {
+    return this.owner.listStores(
+      user,
+      businessId ? Number(businessId) : undefined,
+    );
+  }
+
+  @Get('stores/preview-id')
+  @ApiOperation({ summary: 'Preview store organizationId before create' })
+  @ApiOkResponse({ type: OrganizationIdPreviewResponseDto })
+  @ApiQuery({ name: 'businessId', type: Number })
+  @ApiQuery({ name: 'location', example: 'VI' })
+  previewStoreId(
+    @Query('businessId') businessId: string,
+    @Query('location') location: string,
+  ) {
+    return this.owner.previewStoreId(Number(businessId), location);
+  }
+
+  @Post('stores')
+  @ApiOperation({
+    summary: 'Create store + optional initial staff',
+    description:
+      'Step 3 after business. Pass staff[] to add manager, cashiers, inventory manager, accountant in one request.',
+  })
+  @ApiCreatedResponse({ type: StoreCreatedWithTeamResponseDto })
+  createStore(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateStoreWithTeamDto,
+  ) {
+    return this.owner.createStore(user, dto);
+  }
+
+  @Get('stores/:organizationId')
+  @ApiOperation({ summary: 'Store detail with staff list' })
+  @ApiOkResponse({ type: StoreDetailResponseDto })
+  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  getStore(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+  ) {
+    return this.owner.getStore(user, organizationId);
+  }
+
+  @Patch('stores/:organizationId')
+  @ApiOperation({
+    summary: 'Edit any store location',
+    description: 'Update name, address, phone, location label, active status.',
+  })
+  @ApiOkResponse({ type: StoreDetailResponseDto })
+  updateStore(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: UpdateStoreDto,
+  ) {
+    return this.owner.updateStore(user, organizationId, dto);
+  }
+
+  @Get('stores/:organizationId/settings')
+  @ApiOperation({ summary: 'Store POS settings (tax, receipt, bank details)' })
+  getStoreSettings(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+  ) {
+    return this.owner.getStoreSettings(user, organizationId);
+  }
+
+  @Patch('stores/:organizationId/settings')
+  @ApiOperation({ summary: 'Update store POS settings' })
+  updateStoreSettings(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: UpdateSettingsDto,
+  ) {
+    return this.owner.updateStoreSettings(user, organizationId, dto);
+  }
+
+  // ─── Staff ─────────────────────────────────────────────────────────────────
+
+  @Get('staff/roles')
+  @ApiOperation({ summary: 'Roles assignable by store owner' })
+  @ApiOkResponse({ type: AssignableRolesResponseDto })
+  staffRoles() {
+    return this.owner.getStaffRoles();
+  }
+
+  @Get('staff')
+  @ApiOperation({ summary: 'All staff across all stores (directory)' })
+  @ApiOkResponse({ type: StoreOwnerStaffListResponseDto })
+  @ApiQuery({ name: 'businessId', required: false, type: Number })
+  allStaff(
+    @CurrentUser() user: AuthUser,
+    @Query('businessId') businessId?: string,
+  ) {
+    return this.owner.listAllStaff(
+      user,
+      businessId ? Number(businessId) : undefined,
+    );
+  }
+
+  @Get('stores/:organizationId/staff/preview')
+  @ApiOperation({ summary: 'Preview staff username' })
+  @ApiOkResponse({ type: UsernamePreviewResponseDto })
+  previewStaff(
+    @Param('organizationId') organizationId: string,
+    @Query('fullName') fullName: string,
+    @Query('location') location?: string,
+  ) {
+    return this.owner.previewStaffUsername(organizationId, fullName, location);
+  }
+
+  @Get('stores/:organizationId/staff')
+  @ApiOperation({ summary: 'Staff at one store' })
+  @ApiOkResponse({ type: StaffListResponseDto })
+  storeStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Query() q: PaginationDto,
+  ) {
+    return this.owner.listStoreStaff(user, organizationId, q);
+  }
+
+  @Post('stores/:organizationId/staff')
+  @ApiOperation({ summary: 'Add one staff member to a store' })
+  @ApiCreatedResponse({ type: StaffCreatedResponseDto })
+  addStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: CreateStaffDto,
+  ) {
+    return this.owner.addStaff(user, organizationId, dto);
+  }
+
+  @Post('stores/:organizationId/team')
+  @ApiOperation({ summary: 'Bulk-add staff to a store' })
+  @ApiCreatedResponse({ type: StaffCreatedResponseDto })
+  addTeam(
+    @CurrentUser() user: AuthUser,
+    @Param('organizationId') organizationId: string,
+    @Body() body: { members: CreateStaffDto[] },
+  ) {
+    return this.owner.addTeam(user, organizationId, body.members);
+  }
+
+  @Get('staff/:id')
+  @ApiOperation({
+    summary: 'Staff detail',
+    description: 'Includes username and whether a sign-in PIN is configured (PIN value is never returned).',
+  })
+  getStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.owner.getStaffDetail(user, id);
+  }
+
+  @Patch('staff/:id')
+  @ApiOperation({ summary: 'Update staff member (pass signInPin to reset PIN)' })
+  updateStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateStaffDto,
+  ) {
+    return this.owner.updateStaff(user, id, dto);
+  }
+
+  @Delete('staff/:id')
+  @ApiOperation({ summary: 'Deactivate staff member' })
+  deactivateStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.owner.deactivateStaff(user, id);
+  }
+}

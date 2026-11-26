@@ -1,0 +1,453 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { User, UserRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
+
+import {
+  isValidUniqueSixDigitPin,
+  isAdmin,
+  PrismaService,
+  serviceResponse,
+} from '@app/service';
+import {
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  LoginDto,
+  RegisterOwnerDto,
+  ResetPasswordDto,
+  StaffLoginDto,
+} from '@app/dto';
+import { JwtPayload } from '@app/strategy';
+
+const EMAIL_LOGIN_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.STORE_OWNER];
+
+@Injectable()
+export class AuthService {
+  private readonly saltRounds: number;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    private readonly config: ConfigService,
+  ) {
+    this.saltRounds = Number(config.get('BCRYPT_SALT_ROUNDS') ?? 10);
+  }
+
+  async registerOwner(data: RegisterOwnerDto) {
+    const email = data.email?.trim().toLowerCase();
+    const phone = data.phone?.trim() || undefined;
+    if (!email) {
+      throw new BadRequestException('Email is required');
+    }
+
+    const existingEmail = await this.prisma.user.findUnique({
+      where: { email },
+    });
+    if (existingEmail)
+      throw new ConflictException('An account with that email already exists');
+
+    if (phone) {
+      const existingPhone = await this.prisma.user.findUnique({
+        where: { phone },
+      });
+      if (existingPhone)
+        throw new ConflictException(
+          'An account with that phone number already exists',
+        );
+    }
+
+    const passwordHash = await bcrypt.hash(data.password, this.saltRounds);
+    const user = await this.prisma.user.create({
+      data: {
+        name: data.name,
+        email,
+        phone,
+        passwordHash,
+        role: UserRole.STORE_OWNER,
+      },
+    });
+
+    return serviceResponse({
+      message: 'Registration successful',
+      data: await this.issueTokens(user),
+    });
+  }
+
+  async loginEmail(data: LoginDto) {
+    const email = data.email?.trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('Email is required');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+    if (!user || !user.active)
+      throw new UnauthorizedException('Invalid credentials');
+
+    if (!EMAIL_LOGIN_ROLES.includes(user.role)) {
+      throw new ForbiddenException(
+        'Staff must sign in with store id, username, and PIN',
+      );
+    }
+
+    const ok = await bcrypt.compare(data.password, user.passwordHash);
+    if (!ok) throw new UnauthorizedException('Invalid credentials');
+
+    await this.setOnline(user.id, true);
+    const storeId =
+      user.role === UserRole.STORE_OWNER ? user.activeStoreId : user.storeId;
+    return serviceResponse({
+      message: 'Login successful',
+      data: await this.issueTokens(user, storeId ?? undefined),
+    });
+  }
+
+  async forgotPassword(data: ForgotPasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: data.email },
+    });
+
+    if (!user || !EMAIL_LOGIN_ROLES.includes(user.role)) {
+      return serviceResponse({
+        message:
+          'If an account exists for that email, a reset link can be generated',
+        data: {},
+      });
+    }
+
+    const plainToken = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: this.hashToken(plainToken),
+        expiresAt,
+      },
+    });
+
+    const resetLink = this.buildPasswordResetLink(plainToken);
+
+    return serviceResponse({
+      message: 'Password reset link generated',
+      data: { resetLink, expiresAt },
+    });
+  }
+
+  async resetPassword(data: ResetPasswordDto) {
+    const hash = this.hashToken(data.token);
+    const row = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash: hash },
+    });
+
+    if (!row || row.usedAt || row.expiresAt < new Date()) {
+      throw new BadRequestException('Invalid or expired reset token');
+    }
+
+    const passwordHash = await bcrypt.hash(data.password, this.saltRounds);
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: row.userId },
+        data: { passwordHash },
+      }),
+      this.prisma.passwordResetToken.update({
+        where: { id: row.id },
+        data: { usedAt: new Date() },
+      }),
+    ]);
+
+    return serviceResponse({
+      message: 'Password updated successfully',
+      data: {},
+    });
+  }
+
+  async loginStaff(data: StaffLoginDto) {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        username: data.username,
+        active: true,
+        role: {
+          in: [
+            UserRole.MANAGER,
+            UserRole.CASHIER,
+            UserRole.INVENTORY_MANAGER,
+            UserRole.ACCOUNTANT,
+          ],
+        },
+      },
+    });
+    if (!user?.signInPinHash)
+      throw new UnauthorizedException('Invalid credentials');
+
+    const ok = await bcrypt.compare(data.signInPin, user.signInPinHash);
+    if (!ok) throw new UnauthorizedException('Invalid credentials');
+
+    await this.setOnline(user.id, true);
+    return serviceResponse({
+      message: 'Login successful',
+      data: await this.issueTokens(user),
+    });
+  }
+
+  async refresh(refreshToken: string) {
+    const hash = this.hashToken(refreshToken);
+    const row = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hash },
+    });
+    if (!row || row.revokedAt || row.expiresAt < new Date()) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: row.userId },
+    });
+    if (!user || !user.active)
+      throw new UnauthorizedException('Invalid refresh token');
+
+    await this.prisma.refreshToken.update({
+      where: { id: row.id },
+      data: { revokedAt: new Date() },
+    });
+    return serviceResponse({
+      message: 'Token refreshed',
+      data: await this.issueTokens(user),
+    });
+  }
+
+  async logout(refreshToken: string) {
+    const hash = this.hashToken(refreshToken);
+    const row = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hash },
+    });
+    if (row?.userId) await this.setOnline(row.userId, false);
+
+    await this.prisma.refreshToken
+      .update({ where: { tokenHash: hash }, data: { revokedAt: new Date() } })
+      .catch(() => null);
+    return serviceResponse({ message: 'Logged out' });
+  }
+
+  async issueTokensForUser(userId: number) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    return this.issueTokens(user);
+  }
+
+  async issueTokensForStore(userId: number, storeId: number) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    return this.issueTokens(user, storeId);
+  }
+
+  async getMe(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        username: true,
+        role: true,
+        storeId: true,
+        activeStoreId: true,
+        active: true,
+        isOnline: true,
+        notifyNewSale: true,
+        notifyLowStock: true,
+        notifyStaffLogin: true,
+        notifyDailySummary: true,
+        activeStore: {
+          select: {
+            id: true,
+            organizationId: true,
+            name: true,
+          },
+        },
+        store: {
+          select: {
+            id: true,
+            organizationId: true,
+            name: true,
+          },
+        },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return serviceResponse({ message: 'Profile retrieved', data: user });
+  }
+
+  async changePassword(userId: number, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !EMAIL_LOGIN_ROLES.includes(user.role)) {
+      throw new ForbiddenException(
+        'Password change is only for admin and store owner accounts',
+      );
+    }
+
+    const ok = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!ok) throw new UnauthorizedException('Current password is incorrect');
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, this.saltRounds);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    return serviceResponse({ message: 'Password updated', data: {} });
+  }
+
+  async listMyStores(userId: number) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER)
+      throw new ForbiddenException('Only store owners can list locations');
+    const stores = await this.prisma.store.findMany({
+      where: isAdmin(user) ? {} : { ownerId: userId },
+      select: {
+        id: true,
+        organizationId: true,
+        name: true,
+        location: true,
+        business: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return serviceResponse({ message: 'Locations retrieved', data: stores });
+  }
+
+  async switchStore(userId: number, storeId: number) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER)
+      throw new ForbiddenException('Only store owners can switch locations');
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+    });
+    if (!store || (!isAdmin(user) && store.ownerId !== userId))
+      throw new NotFoundException('Store not found or not owned by you');
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { activeStoreId: storeId },
+    });
+
+    const tokens = await this.issueTokens(user, storeId);
+    return serviceResponse({
+      message: 'Location switched',
+      data: { store, ...tokens },
+    });
+  }
+
+  /** Hash staff PIN and mirror to passwordHash for manager dashboard spec. */
+  async hashStaffSignInPin(pin: string) {
+    if (!isValidUniqueSixDigitPin(pin)) {
+      throw new BadRequestException(
+        'Sign-in PIN must be 6 digits with no repeated digits',
+      );
+    }
+    const signInPinHash = await bcrypt.hash(pin, this.saltRounds);
+    const passwordHash = await bcrypt.hash(pin, this.saltRounds);
+    return { signInPinHash, passwordHash };
+  }
+
+  private async setOnline(userId: number, isOnline: boolean) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        isOnline,
+        lastLoginAt: isOnline ? new Date() : undefined,
+      },
+    });
+  }
+
+  private async issueTokens(user: User, storeId?: number) {
+    const secret = this.config.get<string>('JWT_SECRET');
+    if (!secret) {
+      throw new BadRequestException(
+        'Server authentication is not configured (JWT_SECRET missing)',
+      );
+    }
+
+    const payload: JwtPayload = {
+      sub: user.id,
+      storeId: storeId ?? user.storeId,
+      role: user.role,
+      username: user.username,
+      email: user.email,
+    };
+
+    const accessToken = await this.jwt.signAsync(payload, {
+      secret,
+      expiresIn: this.config.get('JWT_ACCESS_EXPIRES_IN') ?? '1d',
+    });
+
+    const refreshToken = crypto.randomBytes(48).toString('hex');
+    const days = this.parseExpiryDays(
+      this.config.get('JWT_REFRESH_EXPIRES_IN') ?? '30d',
+    );
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+    await this.prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: this.hashToken(refreshToken),
+        expiresAt,
+      },
+    });
+
+    return {
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        storeId: storeId ?? user.storeId,
+        username: user.username,
+        isOnline: true,
+      },
+    };
+  }
+
+  private hashToken(token: string) {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  private buildPasswordResetLink(token: string) {
+    const base = (this.config.get('APP_URL') ?? 'http://localhost:3000').replace(
+      /\/$/,
+      '',
+    );
+    const path = this.config.get('PASSWORD_RESET_PATH') ?? '/reset-password';
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return `${base}${normalizedPath}?token=${token}`;
+  }
+
+  private parseExpiryDays(s: string): number {
+    const m = /^(\d+)([dhm])$/.exec(s);
+    if (!m) return 30;
+    const n = Number(m[1]);
+    if (m[2] === 'd') return n;
+    if (m[2] === 'h') return n / 24;
+    if (m[2] === 'm') return n / (24 * 60);
+    return 30;
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "src",
+  "compilerOptions": {
+    "deleteOutDir": true,
+    "webpack": false,
+    "watchAssets": true
+  },
+  "projects": {
+    "enum": {
+      "type": "library",
+      "root": "libs/enum",
+      "entryFile": "index",
+      "sourceRoot": "libs/enum/src",
+      "compilerOptions": { "tsConfigPath": "libs/enum/tsconfig.lib.json" }
+    },
+    "decorator": {
+      "type": "library",
+      "root": "libs/decorator",
+      "entryFile": "index",
+      "sourceRoot": "libs/decorator/src",
+      "compilerOptions": { "tsConfigPath": "libs/decorator/tsconfig.lib.json" }
+    },
+    "dto": {
+      "type": "library",
+      "root": "libs/dto",
+      "entryFile": "index",
+      "sourceRoot": "libs/dto/src",
+      "compilerOptions": { "tsConfigPath": "libs/dto/tsconfig.lib.json" }
+    },
+    "guard": {
+      "type": "library",
+      "root": "libs/guard",
+      "entryFile": "index",
+      "sourceRoot": "libs/guard/src",
+      "compilerOptions": { "tsConfigPath": "libs/guard/tsconfig.lib.json" }
+    },
+    "strategy": {
+      "type": "library",
+      "root": "libs/strategy",
+      "entryFile": "index",
+      "sourceRoot": "libs/strategy/src",
+      "compilerOptions": { "tsConfigPath": "libs/strategy/tsconfig.lib.json" }
+    },
+    "interceptor": {
+      "type": "library",
+      "root": "libs/interceptor",
+      "entryFile": "index",
+      "sourceRoot": "libs/interceptor/src",
+      "compilerOptions": { "tsConfigPath": "libs/interceptor/tsconfig.lib.json" }
+    },
+    "filter": {
+      "type": "library",
+      "root": "libs/filter",
+      "entryFile": "index",
+      "sourceRoot": "libs/filter/src",
+      "compilerOptions": { "tsConfigPath": "libs/filter/tsconfig.lib.json" }
+    },
+    "service": {
+      "type": "library",
+      "root": "libs/service",
+      "entryFile": "index",
+      "sourceRoot": "libs/service/src",
+      "compilerOptions": { "tsConfigPath": "libs/service/tsconfig.lib.json" }
+    }
+  }
+}

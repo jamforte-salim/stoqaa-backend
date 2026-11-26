@@ -1,0 +1,9 @@
+import { Module } from '@nestjs/common';
+import { UsersService } from './users.service';
+
+/** HTTP routes: use `/manager/staff/*` or `/store-owner/staff/*`. */
+@Module({
+  providers: [UsersService],
+  exports: [UsersService],
+})
+export class UsersModule {}

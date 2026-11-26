@@ -1,0 +1,357 @@
+// =============================================================================
+// Stoqaa POS - Prisma schema
+// PostgreSQL  •  multi-tenant by store_id  •  see docs/prd in README
+// =============================================================================
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum UserRole {
+  ADMIN
+  STORE_OWNER
+  MANAGER
+  CASHIER
+  INVENTORY_MANAGER
+  ACCOUNTANT
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  SPLIT
+}
+
+enum SaleStatus {
+  COMPLETED
+  REFUNDED
+  PARTIALLY_REFUNDED
+  VOIDED
+  PENDING
+}
+
+enum InventoryAdjustmentType {
+  ADD
+  REMOVE
+  SET
+}
+
+enum InventoryAdjustmentReason {
+  EXPIRED
+  DAMAGED
+  LOST
+  MANUAL_CORRECTION
+  RESTOCK
+  RETURN
+  PHYSICAL_COUNT
+  OTHER
+}
+
+enum SyncSource {
+  ONLINE
+  OFFLINE_SYNC
+}
+
+enum SubscriptionPlan {
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+// ---------- Business (retail brand / company owned by store owner) ----------
+
+model Business {
+  id        Int      @id @default(autoincrement())
+  name      String
+  category  String?
+  country   String?
+  stateCity String?
+  address   String?
+  phone     String?
+  email     String?
+  currency             String           @default("NGN")
+  subscriptionPlan     SubscriptionPlan @default(BASIC)
+  subscriptionRenewsAt DateTime?
+  ownerId              Int
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  owner  User    @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  stores Store[]
+
+  @@index([ownerId])
+  @@map("businesses")
+}
+
+// ---------- Stores (physical location / branch — tenant root for POS data) ----------
+
+model Store {
+  id               Int      @id @default(autoincrement())
+  businessId       Int
+  // Human-friendly organization id staff use to log in (e.g. "SQAA-0123").
+  organizationId   String   @unique
+  name             String
+  // Short location label used in organizationId / username generation (e.g. "VI", "Lekki").
+  location         String?
+  address          String?
+  phone            String?
+  email            String?
+  currency         String   @default("NGN")
+  active           Boolean  @default(true)
+  ownerId          Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  business    Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  owner       User?                 @relation("StoreOwner", fields: [ownerId], references: [id])
+  users       User[]                @relation("StoreMembers")
+  activeForOwners User[]            @relation("OwnerActiveStore")
+  products    Product[]
+  inventory   Inventory[]
+  sales       Sale[]
+  expenses    Expense[]
+  adjustments InventoryAdjustment[]
+  settings    Settings?
+
+  @@index([businessId])
+  @@index([ownerId])
+  @@map("stores")
+}
+
+// ---------- Users ----------
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String?   @unique
+  phone        String?   @unique
+  username       String?   @unique
+  passwordHash   String
+  // Staff sign-in: 6 unique digits (hashed). Also used as password hash for managers per spec.
+  signInPinHash  String?
+  role           UserRole
+  active         Boolean   @default(true)
+  isOnline       Boolean   @default(false)
+  storeId        Int?
+  // Store owner's UI-selected location (filters dashboard / orders).
+  activeStoreId  Int?
+  // Optional pin used by inventory managers for stock adjustments.
+  stockPinHash   String?
+  notifyNewSale      Boolean @default(true)
+  notifyLowStock     Boolean @default(true)
+  notifyStaffLogin   Boolean @default(false)
+  notifyDailySummary Boolean @default(true)
+  lastLoginAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  store         Store?                @relation("StoreMembers", fields: [storeId], references: [id])
+  activeStore   Store?                @relation("OwnerActiveStore", fields: [activeStoreId], references: [id], onDelete: SetNull)
+  ownedStores   Store[]               @relation("StoreOwner")
+  businesses    Business[]            @relation("BusinessOwner")
+  sales         Sale[]
+  expenses      Expense[]
+  adjustments   InventoryAdjustment[]
+  refreshTokens RefreshToken[]
+  passwordResets PasswordResetToken[]
+
+  @@index([storeId])
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// ---------- Products ----------
+
+model Product {
+  id                Int      @id @default(autoincrement())
+  storeId           Int
+  name              String
+  barcode           String?
+  // Stored in the store's currency, smallest unit recommended (e.g. kobo / cents).
+  costPrice         Decimal  @db.Decimal(14, 2)
+  sellingPrice      Decimal  @db.Decimal(14, 2)
+  // Alert threshold for low-stock notifications.
+  photoUrl          String?
+  lowStockThreshold Int      @default(5)
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  store       Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  inventory   Inventory?
+  saleItems   SaleItem[]
+  adjustments InventoryAdjustment[]
+
+  @@unique([storeId, barcode])
+  @@index([storeId])
+  @@index([name])
+  @@map("products")
+}
+
+// ---------- Inventory ----------
+
+model Inventory {
+  id        Int      @id @default(autoincrement())
+  productId Int      @unique
+  storeId   Int
+  quantity  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@map("inventory")
+}
+
+model InventoryAdjustment {
+  id        Int                       @id @default(autoincrement())
+  storeId   Int
+  productId Int
+  userId    Int?
+  type      InventoryAdjustmentType
+  reason    InventoryAdjustmentReason @default(MANUAL_CORRECTION)
+  quantity  Int
+  note      String?
+  createdAt DateTime                  @default(now())
+
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@index([storeId])
+  @@index([productId])
+  @@map("inventory_adjustments")
+}
+
+// ---------- Sales ----------
+
+model Sale {
+  id               Int           @id @default(autoincrement())
+  storeId          Int
+  userId           Int
+  // Human-friendly receipt number, unique within a store.
+  receiptNumber    String
+  subtotal         Decimal       @db.Decimal(14, 2)
+  discountAmount   Decimal       @default(0) @db.Decimal(14, 2)
+  taxAmount        Decimal       @default(0) @db.Decimal(14, 2)
+  totalAmount      Decimal       @db.Decimal(14, 2)
+  paymentMethod    PaymentMethod
+  // For SPLIT payments: an array like [{ method: "CASH", amount: 500 }, ...]
+  paymentBreakdown Json?
+  // Cash-payment fields: amount the customer handed over and the change due back.
+  amountTendered   Decimal?      @db.Decimal(14, 2)
+  changeToReturn   Decimal?      @db.Decimal(14, 2)
+  status           SaleStatus    @default(COMPLETED)
+  source           SyncSource    @default(ONLINE)
+  // Client-generated UUID from the mobile app (used to dedupe offline-sync uploads).
+  clientId         String?
+  notes            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  store Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id])
+  items SaleItem[]
+
+  @@unique([storeId, receiptNumber])
+  @@unique([storeId, clientId])
+  @@index([storeId, createdAt])
+  @@index([userId])
+  @@map("sales")
+}
+
+model SaleItem {
+  id          Int     @id @default(autoincrement())
+  saleId      Int
+  productId   Int
+  // Snapshot fields so historical sales aren't broken by later product edits.
+  productName String
+  barcode     String?
+  quantity    Int
+  unitPrice   Decimal @db.Decimal(14, 2)
+  totalPrice  Decimal @db.Decimal(14, 2)
+
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("sale_items")
+}
+
+// ---------- Expenses (accountant-logged store costs) ----------
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  storeId     Int
+  userId      Int
+  amount      Decimal  @db.Decimal(14, 2)
+  category    String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([storeId, createdAt])
+  @@map("expenses")
+}
+
+// ---------- Settings ----------
+
+model Settings {
+  id            Int      @id @default(autoincrement())
+  storeId       Int      @unique
+  taxPercentage Decimal  @default(0) @db.Decimal(5, 2)
+  receiptFooter String?
+  currency      String   @default("NGN")
+  barcodeFormat String?  @default("EAN13")
+  lowStockAlert Int      @default(5)
+  // Bank transfer details shown to cashiers at checkout.
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountName   String?
+  updatedAt     DateTime @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("settings")
+}

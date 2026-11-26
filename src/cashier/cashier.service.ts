@@ -1,0 +1,342 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { AuthUser } from '@app/decorator';
+import { SyncSource } from '@prisma/client';
+
+import {
+  CashierCheckoutDto,
+  CashierCheckoutPreviewDto,
+  CashierProductSearchDto,
+  CashierSalesQueryDto,
+  CashierSyncSalesDto,
+  ProductQueryDto,
+} from '@app/dto';
+import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
+import { paymentMethodLabel } from '../manager/manager-report.util';
+import { formatTime } from '../manager/manager-report.util';
+import { ProductsService } from '../products/products.service';
+import { StoreAnalyticsService } from '../reports/store-analytics.service';
+import { SalesService } from '../sales/sales.service';
+
+@Injectable()
+export class CashierService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly products: ProductsService,
+    private readonly sales: SalesService,
+    private readonly analytics: StoreAnalyticsService,
+  ) {}
+
+  private storeId(user: AuthUser) {
+    if (!user.storeId) throw new ForbiddenException('No store context');
+    return user.storeId;
+  }
+
+  async getSession(user: AuthUser) {
+    const storeId = this.storeId(user);
+    const [store, cashier, settings] = await Promise.all([
+      this.prisma.store.findUnique({
+        where: { id: storeId },
+        select: {
+          name: true,
+          organizationId: true,
+          address: true,
+          currency: true,
+        },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          role: true,
+          isOnline: true,
+        },
+      }),
+      this.prisma.settings.findUnique({ where: { storeId } }),
+    ]);
+    if (!store || !cashier) throw new NotFoundException('Session not found');
+
+    return serviceResponse({
+      message: 'Cashier session',
+      data: {
+        store: {
+          name: store.name,
+          organizationId: store.organizationId,
+          address: store.address,
+          currency: settings?.currency ?? store.currency,
+        },
+        cashier,
+        taxPercentage: Number(settings?.taxPercentage ?? 0),
+        receiptFooter: settings?.receiptFooter,
+      },
+    });
+  }
+
+  async clockIn(user: AuthUser) {
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { isOnline: true, lastLoginAt: new Date() },
+    });
+    return serviceResponse({
+      message: 'Clocked in',
+      data: { isOnline: true },
+    });
+  }
+
+  async clockOut(user: AuthUser) {
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { isOnline: false },
+    });
+    return serviceResponse({
+      message: 'Clocked out',
+      data: { isOnline: false },
+    });
+  }
+
+  searchProducts(user: AuthUser, query: CashierProductSearchDto) {
+    const q: ProductQueryDto = {
+      search: query.q,
+      page: query.page,
+      limit: query.limit,
+    };
+    return this.products.list(user, q).then((res) =>
+      serviceResponse({
+        message: 'Products retrieved',
+        data: (Array.isArray(res.data) ? res.data : []).map((p) =>
+          this.mapProduct(p),
+        ),
+        metadata: res.metadata,
+      }),
+    );
+  }
+
+  async getByBarcode(user: AuthUser, barcode: string) {
+    const res = await this.products.findByBarcode(user, barcode);
+    return serviceResponse({
+      message: res.message,
+      data: this.mapProduct(res.data),
+    });
+  }
+
+  async getProduct(user: AuthUser, productId: number) {
+    const res = await this.products.findOne(user, productId);
+    return serviceResponse({
+      message: res.message,
+      data: this.mapProduct(res.data),
+    });
+  }
+
+  async checkoutPreview(user: AuthUser, dto: CashierCheckoutPreviewDto) {
+    const preview = await this.sales.previewCheckout(user, dto);
+    return serviceResponse({
+      message: 'Checkout preview',
+      data: {
+        items: preview.items.map((i) => ({
+          productId: i.productId,
+          name: i.name,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+          lineTotal: i.lineTotal,
+          unitsInStock: i.unitsInStock,
+        })),
+        subtotal: preview.subtotal,
+        discountAmount: preview.discountAmount,
+        taxAmount: preview.taxAmount,
+        taxPercentage: preview.taxPercentage,
+        totalAmount: preview.totalAmount,
+        currency: preview.currency,
+      },
+    });
+  }
+
+  getTransferDetails(user: AuthUser) {
+    const storeId = this.storeId(user);
+    return this.prisma.settings
+      .findUnique({ where: { storeId } })
+      .then((settings) => {
+        if (
+          !settings?.bankName ||
+          !settings?.bankAccountNumber ||
+          !settings?.bankAccountName
+        ) {
+          throw new BadRequestException(
+            'Bank transfer details are not configured for this store',
+          );
+        }
+        return serviceResponse({
+          message: 'Transfer payment details',
+          data: {
+            bankName: settings.bankName,
+            accountNumber: settings.bankAccountNumber,
+            accountName: settings.bankAccountName,
+          },
+        });
+      });
+  }
+
+  async checkout(user: AuthUser, dto: CashierCheckoutDto) {
+    const result = await this.sales.checkoutForCashier(user, dto);
+    const receipt = await this.formatReceipt(user, result.data.id);
+    return serviceResponse({
+      message: 'Sale completed',
+      data: receipt,
+    });
+  }
+
+  async getReceipt(user: AuthUser, saleId: number) {
+    const data = await this.formatReceipt(user, saleId);
+    return serviceResponse({
+      message: 'Receipt retrieved',
+      data,
+    });
+  }
+
+  async listSales(user: AuthUser, query: CashierSalesQueryDto) {
+    const storeId = this.storeId(user);
+    const end = query.to ? new Date(query.to) : new Date();
+    if (query.to) end.setHours(23, 59, 59, 999);
+    const start = query.from
+      ? new Date(query.from)
+      : (() => {
+          const d = new Date();
+          d.setHours(0, 0, 0, 0);
+          return d;
+        })();
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const result = await this.analytics.listTransactions(
+      storeId,
+      start,
+      end,
+      page,
+      limit,
+      { userId: user.id },
+    );
+
+    return paginatedServiceResponse({
+      message: 'Sales retrieved',
+      data: result.items,
+      total: result.total,
+      page,
+      limit,
+    });
+  }
+
+  async syncOfflineSales(user: AuthUser, dto: CashierSyncSalesDto) {
+    const results: { clientId?: string; saleId: number; receiptNumber: string }[] =
+      [];
+    const errors: { clientId?: string; error: string }[] = [];
+
+    for (const sale of dto.sales) {
+      try {
+        const res = await this.sales.checkoutForCashier(user, {
+          ...sale,
+          source: SyncSource.OFFLINE_SYNC,
+        });
+        results.push({
+          clientId: sale.clientId,
+          saleId: res.data.id,
+          receiptNumber: res.data.receiptNumber,
+        });
+      } catch (e) {
+        errors.push({
+          clientId: sale.clientId,
+          error: e instanceof Error ? e.message : 'Sync failed',
+        });
+      }
+    }
+
+    return serviceResponse({
+      message: 'Offline sales sync completed',
+      data: { synced: results.length, failed: errors.length, results, errors },
+    });
+  }
+
+  private async formatReceipt(user: AuthUser, saleId: number) {
+    const storeId = this.storeId(user);
+    const [sale, store, settings] = await Promise.all([
+      this.prisma.sale.findFirst({
+        where: { id: saleId, storeId },
+        include: {
+          items: true,
+          user: { select: { name: true } },
+        },
+      }),
+      this.prisma.store.findUnique({
+        where: { id: storeId },
+        select: { name: true, currency: true },
+      }),
+      this.prisma.settings.findUnique({ where: { storeId } }),
+    ]);
+    if (!sale || !store) throw new NotFoundException('Sale not found');
+
+    return {
+      saleId: sale.id,
+      receiptNumber: sale.receiptNumber,
+      storeName: store.name,
+      soldAt: sale.createdAt,
+      time: formatTime(sale.createdAt),
+      cashierName: sale.user.name,
+      items: sale.items.map((item) => ({
+        productName: item.productName,
+        unitPrice: Number(item.unitPrice),
+        quantity: item.quantity,
+        lineTotal: Number(item.totalPrice),
+      })),
+      subtotal: Number(sale.subtotal),
+      taxAmount: Number(sale.taxAmount),
+      discountAmount: Number(sale.discountAmount),
+      totalAmount: Number(sale.totalAmount),
+      paymentMethod: sale.paymentMethod,
+      paymentMethodLabel: paymentMethodLabel(sale.paymentMethod),
+      amountTendered:
+        sale.amountTendered != null ? Number(sale.amountTendered) : null,
+      changeDue:
+        sale.changeToReturn != null ? Number(sale.changeToReturn) : null,
+      receiptFooter: settings?.receiptFooter,
+      currency: settings?.currency ?? store.currency,
+    };
+  }
+
+  private mapProduct(product: {
+    id: number;
+    name: string;
+    barcode: string | null;
+    sellingPrice: { toNumber?: () => number } | number | string;
+    photoUrl: string | null;
+    lowStockThreshold: number;
+    inventory?: { quantity: number } | null;
+  }) {
+    const qty = product.inventory?.quantity ?? 0;
+    const sellingPrice =
+      typeof product.sellingPrice === 'object' &&
+      product.sellingPrice !== null &&
+      'toNumber' in product.sellingPrice
+        ? Number((product.sellingPrice as { toNumber: () => number }).toNumber())
+        : Number(product.sellingPrice);
+
+    return {
+      productId: product.id,
+      name: product.name,
+      barcode: product.barcode,
+      sellingPrice,
+      unitsInStock: qty,
+      stockStatus:
+        qty <= 0
+          ? 'out_of_stock'
+          : qty <= product.lowStockThreshold
+            ? 'low_stock'
+            : 'in_stock',
+      photoUrl: product.photoUrl,
+    };
+  }
+}
