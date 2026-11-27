@@ -132,6 +132,7 @@ export class PaymentsController {
   })
   async verify(@CurrentUser() user: AuthUser, @Body() dto: VerifyPaymentDto) {
     const tx = await this.paystack.verifyTransaction(dto.reference);
+    this.logger.log(`Verify transaction ${dto.reference}: tx=${!!tx}, status=${tx?.status}`);
     if (tx && tx.status === 'success') {
       return { message: 'Payment verified', data: { verified: true, reference: tx.reference, metadata: tx.metadata } };
     }
@@ -139,6 +140,7 @@ export class PaymentsController {
     // PayStack verify may fail due to timing; the charge.success webhook
     // activates the subscription asynchronously. Check local DB as fallback.
     const sub = await this.subscriptions.getSubscription(user.id);
+    this.logger.log(`Local subscription: ${sub?.id}, status=${sub?.status}, paystackSubId=${sub?.paystackSubscriptionId}`);
     if (sub && sub.status === SubscriptionStatus.ACTIVE) {
       return {
         message: 'Payment verified (activated via webhook)',
@@ -152,6 +154,7 @@ export class PaymentsController {
       const paystackSub = await this.paystack.getSubscription(
         sub.paystackSubscriptionId,
       );
+      this.logger.log(`PayStack subscription: ${sub.paystackSubscriptionId}, status=${paystackSub?.status}`);
       if (paystackSub && paystackSub.status === 'active') {
         await this.subscriptions.updateFromPaystackWebhook(
           sub.paystackSubscriptionId,
@@ -164,7 +167,7 @@ export class PaymentsController {
       }
     }
 
-    return { message: 'Payment not successful', data: { verified: false, status: tx?.status } };
+    return { message: 'Payment not successful', data: { verified: false, status: tx?.status, paystackSubStatus: sub?.paystackSubscriptionId ? 'has-id' : 'no-id' } };
   }
 
   @Post('webhook')
