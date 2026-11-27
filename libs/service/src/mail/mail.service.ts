@@ -4,6 +4,7 @@ import {
   loginWelcomeTemplate,
   paymentFailureEmailTemplate,
   storeVerificationTemplate,
+  trialExpiryEmailTemplate,
 } from './mail.templates';
 
 interface SendParams {
@@ -33,6 +34,12 @@ export interface SendPaymentFailureEmailParams {
   invoiceId: string;
   reason: string;
   retryEndsAt: Date;
+}
+
+export interface SendTrialExpiryEmailParams {
+  to: string;
+  storeName: string;
+  trialEndsAt: Date;
 }
 
 /**
@@ -112,6 +119,20 @@ export class MailService {
     const sent = await this.send({ to: params.to, subject, html });
     if (sent) {
       this.logger.log(`Payment failure email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Send the trial expiry notice email (ask store owner to subscribe). */
+  async sendTrialExpiryEmail(params: SendTrialExpiryEmailParams): Promise<boolean> {
+    const { subject, html } = trialExpiryEmailTemplate({
+      storeName: params.storeName,
+      trialEndsAt: params.trialEndsAt,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Trial expiry email sent to ${params.to}`);
     }
     return sent;
   }

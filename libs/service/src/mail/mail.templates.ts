@@ -241,3 +241,52 @@ export function paymentFailureEmailTemplate({
     html: layout({ title: 'Payment failed', preview: `Your payment for ${safeStore} failed. You have 3 days to update your payment method before restricted mode.`, bodyHtml }),
   };
 }
+
+export interface TrialExpiryEmailParams {
+  storeName: string;
+  trialEndsAt: Date;
+  appUrl?: string;
+}
+
+/** Trial expiry notice email (ask store owner to subscribe). */
+export function trialExpiryEmailTemplate({
+  storeName,
+  trialEndsAt,
+  appUrl,
+}: TrialExpiryEmailParams): { subject: string; html: string } {
+  const safeStore = escapeHtml(storeName || 'your store');
+  const trialEnds = trialEndsAt.toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Subscribe Now →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Free Trial Expired — Subscribe to Continue</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      Your free trial for <strong style="color:${BRAND.text};">${safeStore}</strong> expired on ${escapeHtml(trialEnds)}.
+    </p>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      To keep using your store, please subscribe to a paid plan. Until you subscribe, your store is in restricted mode:
+      checkout still works, but seats and gated features are limited.
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      If you have questions, please contact support.
+    </p>
+  `;
+
+  return {
+    subject: `Free trial expired for ${safeStore} — subscribe to continue`,
+    html: layout({ title: 'Trial expired', preview: `Your free trial for ${safeStore} has expired. Subscribe to a paid plan to continue.`, bodyHtml }),
+  };
+}

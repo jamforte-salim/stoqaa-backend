@@ -108,21 +108,26 @@ export class SubscriptionService {
     let restricted = false;
     let graceDaysRemaining: number | null = null;
 
-    // Trial expired → fall to Free unless subscribed
+    // Trial expired → fall to RESTRICTED, send trial expiry email (once)
     if (
       sub.status === SubscriptionStatus.TRIALING &&
       sub.trialEndsAt &&
-      sub.trialEndsAt.getTime() < now.getTime()
+      sub.trialEndsAt.getTime() < now.getTime() &&
+      !sub.trialExpiryNoticeSent
     ) {
       await this.prisma.subscription.update({
         where: { storeId },
         data: {
           status: SubscriptionStatus.RESTRICTED,
           trialEndsAt: null,
+          trialExpiryNoticeSent: true,
         },
       });
       sub.status = SubscriptionStatus.RESTRICTED;
       restricted = true;
+
+      // Send trial expiry email to store owner (best-effort)
+      await this.sendTrialExpiryNotice(storeId, sub.trialEndsAt);
     }
 
     // Grace period expired → restricted
@@ -147,6 +152,10 @@ export class SubscriptionService {
 
     restricted = restricted || sub.status === SubscriptionStatus.RESTRICTED;
 
+    const trialDaysRemaining = sub.trialEndsAt
+      ? Math.max(0, Math.ceil((sub.trialEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+      : null;
+
     return serviceResponse({
       message: 'Subscription status retrieved',
       data: {
@@ -155,9 +164,17 @@ export class SubscriptionService {
         billingCycle: sub.billingCycle,
         currentPeriodEnd: sub.currentPeriodEnd,
         trialEndsAt: sub.trialEndsAt,
+        trialDaysRemaining,
         gracePeriodEndsAt: sub.gracePeriodEndsAt,
-        restricted,
         graceDaysRemaining,
+        restricted,
+        subscriptionRequired:
+          sub.status === SubscriptionStatus.RESTRICTED ||
+          sub.status === SubscriptionStatus.GRACE_PERIOD,
+        freeTrialUsed: sub.freeTrialUsed,
+        freeTrialStartedAt: sub.freeTrialStartedAt,
+        featuresSentence: (sub.plan?.featuresSentence ?? []) as string[],
+        features: sub.plan?.features ?? null,
       },
     });
   }
@@ -211,6 +228,7 @@ export class SubscriptionService {
         planCode,
         seats: dto.seats as any,
         features: dto.features as any,
+        featuresSentence: dto.featuresSentence as any,
         trialDays: dto.trialDays ?? 14,
         isActive: dto.isActive ?? true,
       },
@@ -255,6 +273,7 @@ export class SubscriptionService {
         currency: dto.currency,
         seats: dto.seats as any,
         features: dto.features as any,
+        featuresSentence: dto.featuresSentence as any,
         trialDays: dto.trialDays,
         isActive: dto.isActive,
       },
@@ -301,8 +320,8 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return true;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
-    const features = (sub.plan.features ?? []) as string[];
-    return features.includes(featureKey);
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return Boolean(features[featureKey]);
   }
 
   /** Numeric/config limit for a feature (e.g. sales_history_months). */
@@ -310,9 +329,8 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return null;
     if (sub.status === SubscriptionStatus.RESTRICTED) return null;
-    const features = (sub.plan.features ?? []) as string[];
-    if (!features.includes(featureKey)) return null;
-    return true;
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return features[featureKey] ?? null;
   }
 
   // ---------- Typed feature enforcement (Starter / Pro / Enterprise) ----------
@@ -322,11 +340,9 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return null;
     if (sub.status === SubscriptionStatus.RESTRICTED) return null;
-    const features = (sub.plan.features ?? []) as string[];
-    if (features.includes('sales_history_unlimited')) return null;
-    if (features.includes('sales_history_24_months')) return 24;
-    if (features.includes('sales_history_6_months')) return 6;
-    return null;
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    const months = features['sales_history_months'];
+    return months === null || months === undefined ? null : Number(months) || null;
   }
 
   /** Whether the store may export data (CSV/PDF). */
@@ -334,8 +350,8 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return false;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
-    const features = (sub.plan.features ?? []) as string[];
-    return features.includes('data_export');
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return features['data_export'] === true;
   }
 
   /** Whether the store may use the multi-store dashboard. */
@@ -343,8 +359,8 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return false;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
-    const features = (sub.plan.features ?? []) as string[];
-    return features.includes('multi_store_dashboard');
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return features['multi_store_dashboard'] === true;
   }
 
   /** Inventory adjustment level: "basic" | "full" | "full+custom". */
@@ -352,10 +368,8 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return 'basic';
     if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
-    const features = (sub.plan.features ?? []) as string[];
-    if (features.includes('inventory_adjustment_full_custom')) return 'full+custom';
-    if (features.includes('inventory_adjustment_full')) return 'full';
-    return 'basic';
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return (features['inventory_adjustment'] as string) ?? 'basic';
   }
 
   /** Reports level: "basic" | "full" | "full+scheduled". */
@@ -363,22 +377,17 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return 'basic';
     if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
-    const features = (sub.plan.features ?? []) as string[];
-    if (features.includes('reports_full_scheduled')) return 'full+scheduled';
-    if (features.includes('reports_full')) return 'full';
-    return 'basic';
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return (features['reports'] as string) ?? 'basic';
   }
 
   /** Roles allowed to add/edit products for this store's plan. */
   async getAllowedProductRoles(storeId: string): Promise<string[]> {
     const sub = await this.getSubscription(storeId);
     if (!sub) return [UserRole.ADMIN, UserRole.MANAGER];
-    const features = (sub.plan.features ?? []) as string[];
-    const productRoles = features.filter((f) => f.startsWith('product_role:'));
-    if (productRoles.length > 0) {
-      return productRoles.map((f) => f.replace('product_role:', ''));
-    }
-    return [UserRole.ADMIN, UserRole.MANAGER];
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    const roles = features['allowed_product_roles'] as string[] | undefined;
+    return roles ?? [UserRole.ADMIN, UserRole.MANAGER];
   }
 
   /** Throws if the store cannot export data. */
@@ -416,11 +425,22 @@ export class SubscriptionService {
   /**
    * Start (or restart) a store's free trial on the given tier's plan.
    * Creates a default plan if the tier has not been configured by an admin.
+   * Checks freeTrialUsed so a store cannot get another free trial.
    */
   async startTrial(
     storeId: string,
     tier: SubscriptionTier = SubscriptionTier.PRO,
   ): Promise<void> {
+    const existing = await this.prisma.subscription.findUnique({
+      where: { storeId },
+      select: { freeTrialUsed: true, status: true, tier: true },
+    });
+    if (existing?.freeTrialUsed) {
+      throw new ForbiddenException(
+        'Free trial has already been used for this store.',
+      );
+    }
+
     const plan = await this.ensurePlan(tier, BillingCycle.MONTHLY);
     const now = new Date();
     const trialEndsAt = new Date(
@@ -434,6 +454,8 @@ export class SubscriptionService {
         tier: plan.tier,
         status: SubscriptionStatus.TRIALING,
         trialEndsAt,
+        freeTrialUsed: true,
+        freeTrialStartedAt: now,
       },
       create: {
         storeId,
@@ -441,19 +463,22 @@ export class SubscriptionService {
         tier: plan.tier,
         status: SubscriptionStatus.TRIALING,
         trialEndsAt,
+        freeTrialUsed: true,
+        freeTrialStartedAt: now,
       },
     });
   }
 
   /**
-   * Create a Paystack subscription for a store (customer + subscription),
-   * then the frontend initializes a separate transaction for card payment.
-   * 1. Validates the plan has a Paystack planCode
-   * 2. Creates a Paystack customer for the store owner email
-   * 3. Creates a Paystack subscription using the plan's planCode
-   * 4. Saves customerCode + subscriptionCode + billingCycle to the local Subscription record
-   * The charge.success webhook activates the subscription after payment.
-   * billingCycle and pricing come from the selected plan (monthly or annual).
+   * Create a subscription for a store.
+   *
+   * If freeTrial=true: starts a free trial using the plan's trialDays.
+   *   - No Paystack customer or subscription is created.
+   *   - Can only be used once per store (freeTrialUsed flag).
+   *   - When the trial ends, status → RESTRICTED and owner gets a "subscribe to continue" email.
+   *
+   * If freeTrial=false (paid): creates Paystack customer + subscription,
+   *   then the frontend initializes a separate transaction for card payment.
    */
   async createSubscription(
     storeId: string,
@@ -466,13 +491,83 @@ export class SubscriptionService {
     if (!plan) {
       throw new NotFoundException('Plan not found');
     }
-    if (!plan?.planCode) {
+    if (!plan?.planCode && !dto.freeTrial) {
       throw new NotFoundException(
         'Plan has no Paystack planCode. Please configure the plan first.',
       );
     }
 
-    // billingCycle and pricing come from the selected plan
+    // Check existing subscription
+    const existing = await this.prisma.subscription.findUnique({
+      where: { storeId },
+      include: { plan: true },
+    });
+
+    if (dto.freeTrial) {
+      // ---------- Free trial path (no Paystack) ----------
+      if (existing?.freeTrialUsed) {
+        throw new ForbiddenException(
+          'Free trial has already been used for this store. Please subscribe to a paid plan.',
+        );
+      }
+      if (existing?.status === SubscriptionStatus.ACTIVE) {
+        throw new ForbiddenException(
+          'Store already has an active paid subscription.',
+        );
+      }
+
+      const now = new Date();
+      const trialDays = plan.trialDays ?? 14;
+      const trialEndsAt = new Date(
+        now.getTime() + trialDays * 24 * 60 * 60 * 1000,
+      );
+
+      const updated = await this.prisma.subscription.upsert({
+        where: { storeId },
+        update: {
+          planId: plan.id,
+          tier: plan.tier,
+          billingCycle: plan.billingCycle,
+          status: SubscriptionStatus.TRIALING,
+          trialEndsAt,
+          freeTrialUsed: true,
+          freeTrialStartedAt: now,
+          paystackCustomerId: null,
+          paystackSubscriptionId: null,
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+        },
+        create: {
+          storeId,
+          planId: plan.id,
+          tier: plan.tier,
+          billingCycle: plan.billingCycle,
+          status: SubscriptionStatus.TRIALING,
+          trialEndsAt,
+          freeTrialUsed: true,
+          freeTrialStartedAt: now,
+        },
+        include: { plan: true },
+      });
+
+      return serviceResponse({
+        message: `Free trial started (${trialDays} days). No payment required.`,
+        data: {
+          id: updated.id,
+          tier: updated.tier,
+          billingCycle: updated.billingCycle,
+          status: updated.status,
+          trialEndsAt: updated.trialEndsAt,
+          freeTrial: true,
+          freeTrialUsed: updated.freeTrialUsed,
+          planId: plan.id,
+          paystackCustomerId: null,
+          paystackSubscriptionId: null,
+        },
+      });
+    }
+
+    // ---------- Paid path (Paystack customer + subscription) ----------
     const billingCycle = plan.billingCycle;
     const amount =
       billingCycle === BillingCycle.ANNUAL && plan.priceAnnual
@@ -492,7 +587,7 @@ export class SubscriptionService {
       );
     }
 
-    // Create Paystack subscription using the plan's planCode (interval already set on Paystack plan)
+    // Create Paystack subscription using the plan's planCode
     const paystackSub = await this.paystack.createSubscription({
       customer: customerCode,
       plan: plan.planCode,
@@ -877,6 +972,38 @@ export class SubscriptionService {
     } catch (error) {
       this.logger.error(
         `Failed to send payment failure notice for store ${storeId}`,
+        error instanceof Error ? error.stack : error,
+      );
+    }
+  }
+
+  /**
+   * Send trial expiry email to store owner (best-effort, never throws).
+   */
+  private async sendTrialExpiryNotice(storeId: string, trialEndsAt: Date) {
+    try {
+      const store = await this.prisma.store.findUnique({
+        where: { id: storeId },
+        select: { name: true, ownerId: true },
+      });
+      if (!store?.ownerId) return;
+
+      const owner = await this.prisma.user.findUnique({
+        where: { id: store.ownerId },
+        select: { email: true, name: true },
+      });
+      if (!owner?.email) return;
+
+      await this.mail.sendTrialExpiryEmail({
+        to: owner.email,
+        storeName: store.name,
+        trialEndsAt,
+      });
+
+      this.logger.log(`Trial expiry email sent to ${owner.email} for store ${storeId}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send trial expiry notice for store ${storeId}`,
         error instanceof Error ? error.stack : error,
       );
     }

@@ -52,12 +52,32 @@ export class CreatePlanDto {
 
   @ApiProperty({
     description:
-      'Enabled feature names as an array of strings, e.g. ["reports", "data_export", "sales_history_days"]. Present = enabled, absent = disabled.',
-    example: ['reports', 'data_export', 'sales_history_days'],
+      'Feature gating config as an object, e.g. { "sales_history_months": 6, "data_export": false, "multi_store_dashboard": false, "inventory_adjustment": "basic", "reports": "basic", "receipt_customization": "basic", "allowed_product_roles": ["ADMIN", "MANAGER"] }.',
+    example: {
+      sales_history_months: 6,
+      data_export: false,
+      multi_store_dashboard: false,
+      inventory_adjustment: 'basic',
+      reports: 'basic',
+      receipt_customization: 'basic',
+      allowed_product_roles: ['ADMIN', 'MANAGER'],
+    },
+  })
+  @IsObject()
+  features: Record<string, unknown>;
+
+  @ApiProperty({
+    description:
+      'Human-readable sentences describing what the plan includes.',
+    example: [
+      'Includes 1 store.',
+      'Includes 2 POS terminals.',
+      'Includes 4 staff seats (excluding the Owner): 1 Manager, 2 Cashiers and 1 Inventory Officer.',
+    ],
   })
   @IsArray()
   @IsString({ each: true })
-  features: string[];
+  featuresSentence: string[];
 
   @ApiPropertyOptional({
     description: 'Free trial length in days granted to new stores on this plan.',
@@ -112,10 +132,27 @@ export class PlanResponseDto {
   seats?: Record<string, number>;
 
   @ApiPropertyOptional({
-    description: 'Enabled feature names as an array of strings.',
-    example: ['reports', 'data_export', 'sales_history_days'],
+    description: 'Feature gating config as an object.',
+    example: {
+      sales_history_months: 6,
+      data_export: false,
+      multi_store_dashboard: false,
+      inventory_adjustment: 'basic',
+      reports: 'basic',
+      receipt_customization: 'basic',
+      allowed_product_roles: ['ADMIN', 'MANAGER'],
+    },
   })
-  features?: string[];
+  features?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description: 'Human-readable sentences describing what the plan includes.',
+    example: ['Includes 1 store.', 'Includes 2 POS terminals.'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  featuresSentence?: string[];
 
   @ApiPropertyOptional({ example: 14 })
   trialDays?: number;
@@ -161,13 +198,29 @@ export class UpdatePlanDto {
   seats?: Record<string, number>;
 
   @ApiPropertyOptional({
-    description: 'Enabled feature names as an array of strings.',
-    example: ['reports', 'data_export', 'sales_history_days'],
+    description: 'Feature gating config as an object.',
+    example: {
+      sales_history_months: 6,
+      data_export: false,
+      multi_store_dashboard: false,
+      inventory_adjustment: 'basic',
+      reports: 'basic',
+      receipt_customization: 'basic',
+      allowed_product_roles: ['ADMIN', 'MANAGER'],
+    },
+  })
+  @IsOptional()
+  @IsObject()
+  features?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description: 'Human-readable sentences describing what the plan includes.',
+    example: ['Includes 1 store.', 'Includes 2 POS terminals.'],
   })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  features?: string[];
+  featuresSentence?: string[];
 
   @ApiPropertyOptional({
     description: 'Free trial length in days.',
@@ -202,6 +255,16 @@ export class CreateSubscriptionDto {
   @IsString()
   @IsNotEmpty()
   planId: string;
+
+  @ApiProperty({
+    description:
+      'If true, start a free trial without payment (no Paystack customer/subscription created). Can only be used once per store.',
+    example: false,
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  freeTrial?: boolean;
 }
 
 export class SubscriptionDetailsDto {
