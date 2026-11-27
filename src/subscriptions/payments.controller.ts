@@ -11,6 +11,7 @@ import {
   RawBodyRequest,
   Req,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -33,11 +34,6 @@ class InitializePaymentDto {
   @IsString()
   @IsNotEmpty()
   planId: string;
-
-  @ApiPropertyOptional({ description: 'Frontend callback URL after payment' })
-  @IsOptional()
-  @IsString()
-  callbackUrl?: string;
 }
 
 class VerifyPaymentDto {
@@ -52,6 +48,7 @@ export class PaymentsController {
   constructor(
     private readonly paystack: PaystackService,
     private readonly subscriptions: SubscriptionService,
+    private readonly config: ConfigService,
   ) {}
 
   @Post('initialize')
@@ -61,7 +58,20 @@ export class PaymentsController {
     description:
       'Creates a Paystack transaction for the selected plan. Returns authorization_url to redirect the user.',
   })
-  @ApiOkResponse({ description: 'Payment initialized' })
+  @ApiOkResponse({
+    description: 'Payment initialized',
+    schema: {
+      example: {
+        message: 'Payment initialized',
+        data: {
+          authorizationUrl:
+            'https://checkout.paystack.com/3ni8kdavz62431k',
+          accessCode: '3ni8kdavz62431k',
+          reference: 'stoq_pay_storeId_1234567890',
+        },
+      },
+    },
+  })
   async initialize(
     @CurrentUser() user: AuthUser,
     @Body() dto: InitializePaymentDto,
@@ -88,7 +98,7 @@ export class PaymentsController {
       amount: Math.round(Number(amount) * 100), // convert to kobo
       currency: plan.currency ?? 'NGN',
       reference,
-      callbackUrl: dto.callbackUrl,
+      callbackUrl: this.config.get('PAYSTACK_CALLBACK_URL') ?? process.env.PAYSTACK_CALLBACK_URL,
       plan: plan.planCode,
       metadata: { storeId: user.storeId, planId: plan.id, billingCycle: plan.billingCycle },
     });
