@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -16,6 +17,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { Response } from 'express';
 import { UserRole } from '@prisma/client';
 
 import { CurrentUser, AuthUser, Roles } from '@app/decorator';
@@ -121,5 +123,37 @@ export class StoresController {
     @Param('storeId') storeId: string,
   ) {
     return this.stores.findByOrganizationId(user, storeId);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @Get(':storeId/export/csv')
+  @ApiOperation({
+    summary: 'Export store data as CSV',
+    description:
+      'Exports store data (products, sales, inventory, expenses, staff) as a downloadable CSV file. Use the type query parameter to select a specific dataset.',
+  })
+  @ApiParam({
+    name: 'storeId',
+    description: 'Store organization id (BBB+LLL+####)',
+    example: 'BLELAG4821',
+  })
+  @ApiQuery({
+    name: 'type',
+    required: false,
+    enum: ['products', 'sales', 'inventory', 'expenses', 'staff', 'all'],
+    example: 'all',
+    description: 'Dataset to export. Defaults to all.',
+  })
+  async exportStoreData(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Query('type') type: 'products' | 'sales' | 'inventory' | 'expenses' | 'staff' | 'all' = 'all',
+    @Res() res: Response,
+  ) {
+    const csv = await this.stores.exportStoreData(user, storeId, type);
+    const filename = `stoqaa_store_${storeId}_${type}_${new Date().toISOString().slice(0, 10)}.csv`;
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.send(csv);
   }
 }

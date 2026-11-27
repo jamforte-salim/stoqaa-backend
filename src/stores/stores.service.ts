@@ -597,6 +597,175 @@ export class StoresService {
     throw new ForbiddenException('No access to this store');
   }
 
+  /**
+   * Export store data as CSV.
+   * Supports products, sales, inventory, expenses, staff, or all.
+   */
+  async exportStoreData(
+    actor: AuthUser,
+    organizationId: string,
+    type: 'products' | 'sales' | 'inventory' | 'expenses' | 'staff' | 'all' = 'all',
+  ): Promise<string> {
+    const store = await this.prisma.store.findUnique({
+      where: { organizationId },
+      include: { business: { select: { ownerId: true } } },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+    await this.assertStoreAccess(actor, store.id, store.business.ownerId);
+
+    const parts: string[] = [];
+    const addSection = (title: string, csv: string) => {
+      parts.push(`\n# ${title}\n${csv}`);
+    };
+
+    if (type === 'all' || type === 'products') {
+      const products = await this.prisma.product.findMany({
+        where: { storeId: store.id },
+        include: { inventory: true },
+        orderBy: { name: 'asc' },
+      });
+      addSection(
+        'Products',
+        this.objectsToCsv(
+          products.map((p) => ({
+            id: p.id,
+            name: p.name,
+            barcode: p.barcode ?? '',
+            costPrice: p.costPrice.toString(),
+            sellingPrice: p.sellingPrice.toString(),
+            lowStockThreshold: p.lowStockThreshold,
+            quantity: p.inventory?.quantity ?? 0,
+            active: p.active,
+            createdAt: p.createdAt.toISOString(),
+          })),
+        ),
+      );
+    }
+
+    if (type === 'all' || type === 'sales') {
+      const sales = await this.prisma.sale.findMany({
+        where: { storeId: store.id },
+        include: { items: true, user: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+      });
+      addSection(
+        'Sales',
+        this.objectsToCsv(
+          sales.map((s) => ({
+            id: s.id,
+            receiptNumber: s.receiptNumber,
+            userName: s.user?.name ?? '',
+            subtotal: s.subtotal.toString(),
+            discountAmount: s.discountAmount.toString(),
+            taxAmount: s.taxAmount.toString(),
+            totalAmount: s.totalAmount.toString(),
+            paymentMethod: s.paymentMethod,
+            status: s.status,
+            createdAt: s.createdAt.toISOString(),
+          })),
+        ),
+      );
+      addSection(
+        'Sale Items',
+        this.objectsToCsv(
+          sales.flatMap((s) =>
+            s.items.map((i) => ({
+              saleId: s.id,
+              receiptNumber: s.receiptNumber,
+              productName: i.productName,
+              barcode: i.barcode ?? '',
+              quantity: i.quantity,
+              unitPrice: i.unitPrice.toString(),
+              totalPrice: i.totalPrice.toString(),
+            })),
+          ),
+        ),
+      );
+    }
+
+    if (type === 'all' || type === 'inventory') {
+      const inventory = await this.prisma.inventory.findMany({
+        where: { storeId: store.id },
+        include: { product: { select: { name: true, barcode: true } } },
+        orderBy: { product: { name: 'asc' } },
+      });
+      addSection(
+        'Inventory',
+        this.objectsToCsv(
+          inventory.map((i) => ({
+            id: i.id,
+            productName: i.product?.name ?? '',
+            barcode: i.product?.barcode ?? '',
+            quantity: i.quantity,
+            updatedAt: i.updatedAt.toISOString(),
+          })),
+        ),
+      );
+    }
+
+    if (type === 'all' || type === 'expenses') {
+      const expenses = await this.prisma.expense.findMany({
+        where: { storeId: store.id },
+        include: { user: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+      });
+      addSection(
+        'Expenses',
+        this.objectsToCsv(
+          expenses.map((e) => ({
+            id: e.id,
+            userName: e.user?.name ?? '',
+            amount: e.amount.toString(),
+            category: e.category ?? '',
+            description: e.description ?? '',
+            createdAt: e.createdAt.toISOString(),
+          })),
+        ),
+      );
+    }
+
+    if (type === 'all' || type === 'staff') {
+      const staff = await this.prisma.user.findMany({
+        where: { storeId: store.id },
+        select: this.memberSelect(),
+        orderBy: { name: 'asc' },
+      });
+      addSection(
+        'Staff',
+        this.objectsToCsv(
+          staff.map((s) => ({
+            id: s.id,
+            name: s.name,
+            username: s.username,
+            role: s.role,
+            email: s.email ?? '',
+            phone: s.phone ?? '',
+            active: s.active,
+            isOnline: s.isOnline,
+            lastLoginAt: s.lastLoginAt?.toISOString() ?? '',
+          })),
+        ),
+      );
+    }
+
+    return parts.join('\n');
+  }
+
+  private objectsToCsv<T extends Record<string, any>>(rows: T[]): string {
+    if (rows.length === 0) return '';
+    const headers = Object.keys(rows[0]);
+    const escape = (val: any) => {
+      if (val === null || val === undefined) return '';
+      const str = String(val);
+      if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+      return str;
+    };
+    return [
+      headers.join(','),
+      ...rows.map((row) => headers.map((h) => escape(row[h])).join(',')),
+    ].join('\n');
+  }
+
   private async generateCashierId(storeId: string): Promise<string> {
     for (let i = 0; i < 9000; i++) {
       const id = String(Math.floor(Math.random() * 9000) + 1000);
