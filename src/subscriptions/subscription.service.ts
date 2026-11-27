@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
@@ -153,27 +154,36 @@ export class SubscriptionService {
   // ---------- Admin: plan CRUD ----------
 
   async createPlan(dto: CreatePlanDto) {
-    const existing = await this.prisma.plan.findUnique({
-      where: { tier: dto.tier },
+    const existing = await this.prisma.plan.findFirst({
+      where: { tier: dto.tier, billingCycle: dto.billingCycle },
     });
     if (existing) {
-      throw new ConflictException('A plan for this tier already exists');
+      throw new ConflictException(
+        `A plan for tier ${dto.tier} with billing cycle ${dto.billingCycle} already exists`,
+      );
     }
 
-    // Create the plan on Paystack
+    // Single price field; stored in the matching column based on billing cycle
+    const priceMonthly =
+      dto.billingCycle === BillingCycle.MONTHLY ? dto.price : null;
+    const priceAnnual =
+      dto.billingCycle === BillingCycle.ANNUAL ? dto.price : null;
+
+    // Create the plan on Paystack with the correct interval
     let planCode: string | null = null;
-    if (this.paystack.enabled && dto.priceMonthly) {
+    if (this.paystack.enabled && dto.price) {
+      const interval = this.mapBillingCycleToInterval(dto.billingCycle);
       const paystackPlanCode = await this.paystack.createPlan({
         name: dto.name,
-        amount: Math.round(dto.priceMonthly * 100), // convert to kobo
-        interval: 'monthly',
+        amount: Math.round(dto.price * 100), // convert to kobo
+        interval,
         description: dto.description,
         currency: dto.currency ?? 'NGN',
       });
       planCode = paystackPlanCode ?? null;
       if (!planCode) {
         this.logger.warn(
-          `Paystack plan creation failed for tier ${dto.tier}; plan created locally without planCode`,
+          `Paystack plan creation failed for tier ${dto.tier} (${dto.billingCycle}); plan created locally without planCode`,
         );
       }
     }
@@ -181,10 +191,11 @@ export class SubscriptionService {
     const plan = await this.prisma.plan.create({
       data: {
         tier: dto.tier,
+        billingCycle: dto.billingCycle,
         name: dto.name,
         description: dto.description,
-        priceMonthly: dto.priceMonthly,
-        priceAnnual: dto.priceAnnual,
+        priceMonthly,
+        priceAnnual,
         currency: dto.currency ?? 'NGN',
         planCode,
         seats: dto.seats as any,
@@ -201,18 +212,20 @@ export class SubscriptionService {
     if (!existing) throw new NotFoundException('Plan not found');
 
     // Sync with Paystack if planCode exists
-    if (this.paystack.enabled && existing.planCode && dto.priceMonthly) {
-      await this.paystack.updatePlan(existing.planCode, {
-        name: dto.name ?? existing.name,
-        amount: Math.round(dto.priceMonthly * 100),
-        interval: 'monthly',
-        description: dto.description ?? existing.description,
-        currency: dto.currency ?? existing.currency,
-      }).catch((error) => {
-        this.logger.warn(
-          `Paystack plan update failed for ${existing.planCode}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      });
+    if (this.paystack.enabled && existing.planCode && dto.price) {
+      await this.paystack
+        .updatePlan(existing.planCode, {
+          name: dto.name ?? existing.name,
+          amount: Math.round(dto.price * 100),
+          interval: this.mapBillingCycleToInterval(existing.billingCycle),
+          description: dto.description ?? existing.description,
+          currency: dto.currency ?? existing.currency,
+        })
+        .catch((error) => {
+          this.logger.warn(
+            `Paystack plan update failed for ${existing.planCode}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
     }
 
     const plan = await this.prisma.plan.update({
@@ -220,8 +233,14 @@ export class SubscriptionService {
       data: {
         name: dto.name,
         description: dto.description,
-        priceMonthly: dto.priceMonthly,
-        priceAnnual: dto.priceAnnual,
+        priceMonthly:
+          existing.billingCycle === BillingCycle.MONTHLY && dto.price
+            ? dto.price
+            : undefined,
+        priceAnnual:
+          existing.billingCycle === BillingCycle.ANNUAL && dto.price
+            ? dto.price
+            : undefined,
         currency: dto.currency,
         seats: dto.seats as any,
         features: dto.features as any,
@@ -294,7 +313,7 @@ export class SubscriptionService {
     storeId: string,
     tier: SubscriptionTier = SubscriptionTier.PRO,
   ): Promise<void> {
-    const plan = await this.ensurePlan(tier);
+    const plan = await this.ensurePlan(tier, BillingCycle.MONTHLY);
     const now = new Date();
     const trialEndsAt = new Date(
       now.getTime() + (plan.trialDays ?? 14) * 24 * 60 * 60 * 1000,
@@ -319,48 +338,61 @@ export class SubscriptionService {
   }
 
   /**
-   * Create a Paystack subscription for a store.
-   * 1. Creates a Paystack customer for the store owner email
-   * 2. Creates a Paystack subscription using the plan's planCode
-   * 3. Saves customerCode + subscriptionCode to the Subscription record
+   * Create a Paystack subscription for a store (customer + subscription),
+   * then the frontend initializes a separate transaction for card payment.
+   * 1. Validates the plan has a Paystack planCode
+   * 2. Creates a Paystack customer for the store owner email
+   * 3. Creates a Paystack subscription using the plan's planCode
+   * 4. Saves customerCode + subscriptionCode + billingCycle to the local Subscription record
+   * The charge.success webhook activates the subscription after payment.
+   * billingCycle and pricing come from the selected plan (monthly or annual).
    */
   async createSubscription(
     storeId: string,
+    ownerEmail: string,
     dto: CreateSubscriptionDto,
   ) {
-    const sub = await this.getSubscription(storeId);
-    if (!sub) throw new NotFoundException('No subscription found for store');
-
     const plan = await this.prisma.plan.findUnique({
-      where: { id: sub.planId },
+      where: { id: dto.planId },
     });
+    if (!plan) {
+      throw new NotFoundException('Plan not found');
+    }
     if (!plan?.planCode) {
       throw new NotFoundException(
         'Plan has no Paystack planCode. Please configure the plan first.',
       );
     }
 
-    // Create Paystack customer
-    const customerCode = await this.paystack.createCustomer({
-      email: dto.email,
-      firstName: dto.firstName,
-      lastName: dto.lastName,
-      phone: dto.phone,
-    });
-    if (!customerCode) {
-      throw new Error('Failed to create Paystack customer');
+    // billingCycle and pricing come from the selected plan
+    const billingCycle = plan.billingCycle;
+    const amount =
+      billingCycle === BillingCycle.ANNUAL && plan.priceAnnual
+        ? plan.priceAnnual
+        : plan.priceMonthly;
+    if (!amount) {
+      throw new NotFoundException('Pricing not configured for this plan');
     }
 
-    // Determine billing cycle interval for Paystack
-    const interval = this.mapBillingCycleToInterval(dto.billingCycle);
+    // Create Paystack customer
+    const customerCode = await this.paystack.createCustomer({
+      email: ownerEmail,
+    });
+    if (!customerCode) {
+      throw new InternalServerErrorException(
+        'Failed to create Paystack customer',
+      );
+    }
 
-    // Create Paystack subscription
+    // Create Paystack subscription using the plan's planCode (interval already set on Paystack plan)
     const paystackSub = await this.paystack.createSubscription({
       customer: customerCode,
       plan: plan.planCode,
     });
     if (!paystackSub) {
-      throw new Error('Failed to create Paystack subscription');
+      throw new InternalServerErrorException(
+        'Failed to create Paystack subscription',
+      );
     }
 
     const now = new Date();
@@ -370,10 +402,10 @@ export class SubscriptionService {
         paystackCustomerId: customerCode,
         paystackSubscriptionId: paystackSub.subscription_code,
         tier: plan.tier,
-        billingCycle: dto.billingCycle,
+        billingCycle,
         status: SubscriptionStatus.ACTIVE,
         currentPeriodStart: now,
-        currentPeriodEnd: this.addBillingPeriod(now, dto.billingCycle),
+        currentPeriodEnd: this.addBillingPeriod(now, billingCycle),
       },
       include: { plan: true },
     });
@@ -390,8 +422,9 @@ export class SubscriptionService {
         currentPeriodStart: updated.currentPeriodStart,
         currentPeriodEnd: updated.currentPeriodEnd,
         subscriptionCode: paystackSub.subscription_code,
-        emailToken: paystackSub.email_token,
         nextPaymentDate: paystackSub.next_payment_date,
+        planId: plan.id,
+        amount: Number(amount),
       },
     });
   }
@@ -445,6 +478,52 @@ export class SubscriptionService {
     });
   }
 
+  /**
+   * Activate a local subscription from a Paystack charge.success webhook.
+   * Matches by storeId + planCode (since the transaction was initialized with
+   * a plan code, Paystack creates the subscription on the Paystack side;
+   * we only need to mark the local Subscription record active).
+   */
+  async activateSubscriptionFromPaystackCharge(params: {
+    storeId: string;
+    planCode: string;
+    customerCode: string;
+    subscriptionCode?: string;
+    status?: SubscriptionStatus;
+  }) {
+    const plan = await this.prisma.plan.findFirst({
+      where: { planCode: params.planCode },
+    });
+    if (!plan) {
+      this.logger.warn(
+        `No plan found for Paystack planCode ${params.planCode}`,
+      );
+      return null;
+    }
+
+    const sub = await this.prisma.subscription.findFirst({
+      where: { storeId: params.storeId, planId: plan.id },
+    });
+    if (!sub) {
+      this.logger.warn(
+        `No local subscription found for store ${params.storeId} and plan ${plan.id}`,
+      );
+      return null;
+    }
+
+    return this.prisma.subscription.update({
+      where: { id: sub.id },
+      data: {
+        status: params.status ?? SubscriptionStatus.ACTIVE,
+        paystackCustomerId: params.customerCode,
+        paystackSubscriptionId:
+          params.subscriptionCode ?? sub.paystackSubscriptionId,
+        tier: plan.tier,
+      },
+      include: { plan: true },
+    });
+  }
+
   mapPaystackStatusToInternal(
     status: string,
   ): SubscriptionStatus {
@@ -464,14 +543,20 @@ export class SubscriptionService {
     }
   }
 
-  /** Ensure a plan exists for the tier; create a default one if missing. */
-  async ensurePlan(tier: SubscriptionTier) {
-    const existing = await this.prisma.plan.findUnique({ where: { tier } });
+  /** Ensure a plan exists for the tier + billing cycle; create a default one if missing. */
+  async ensurePlan(
+    tier: SubscriptionTier,
+    billingCycle: BillingCycle = BillingCycle.MONTHLY,
+  ) {
+    const existing = await this.prisma.plan.findFirst({
+      where: { tier, billingCycle },
+    });
     if (existing) return existing;
     return this.prisma.plan.create({
       data: {
         tier,
-        name: tier.charAt(0) + tier.slice(1).toLowerCase(),
+        billingCycle,
+        name: `${tier.charAt(0) + tier.slice(1).toLowerCase()} ${billingCycle}`,
         seats: {} as any,
         features: {} as any,
         trialDays: 14,
@@ -495,7 +580,7 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) throw new NotFoundException('No subscription found for store');
 
-    const plan = await this.ensurePlan(tier);
+    const plan = await this.ensurePlan(tier, billingCycle);
     const now = new Date();
 
     // Determine if current usage exceeds new tier limits
@@ -557,7 +642,7 @@ export class SubscriptionService {
     if (!sub) throw new NotFoundException('No subscription found for store');
 
     const now = new Date();
-    const freePlan = await this.ensurePlan(SubscriptionTier.FREE);
+    const freePlan = await this.ensurePlan(SubscriptionTier.FREE, BillingCycle.NONE);
 
     if (immediate) {
       await this.prisma.subscription.update({
@@ -717,20 +802,19 @@ export class SubscriptionService {
 
   private addBillingPeriod(
     start: Date,
-    cycle: BillingCycle,
+    cycle: string,
   ): Date {
     const result = new Date(start);
     switch (cycle) {
-      case BillingCycle.MONTHLY:
+      case 'monthly':
         result.setMonth(result.getMonth() + 1);
         break;
-      case BillingCycle.QUARTERLY:
+      case 'quarterly':
         result.setMonth(result.getMonth() + 3);
         break;
-      case BillingCycle.ANNUAL:
+      case 'annual':
         result.setFullYear(result.getFullYear() + 1);
         break;
-      case BillingCycle.NONE:
       default:
         return start;
     }

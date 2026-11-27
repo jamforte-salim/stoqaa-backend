@@ -391,7 +391,8 @@ model Settings {
 // Admin-managed plan configuration (tier limits + pricing + free trial length).
 model Plan {
   id          String           @id @default(uuid())
-  tier        SubscriptionTier @unique
+  tier        SubscriptionTier
+  billingCycle BillingCycle     @default(MONTHLY)
   name        String
   description String?
   priceMonthly Decimal?        @db.Decimal(12, 2)
@@ -412,6 +413,7 @@ model Plan {
 
   subscriptions Subscription[]
 
+  @@unique([tier, billingCycle])
   @@map("plans")
 }
 

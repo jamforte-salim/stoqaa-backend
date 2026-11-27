@@ -70,6 +70,64 @@ function layout({ title, preview, bodyHtml }: LayoutOptions): string {
 </html>`;
 }
 
+export interface LoginWelcomeTemplateParams {
+  name: string;
+  email: string;
+  role: string;
+  loginAt: Date;
+  appUrl?: string;
+}
+
+/** Welcome back / login notification email. */
+export function loginWelcomeTemplate({
+  name,
+  email,
+  role,
+  loginAt,
+  appUrl,
+}: LoginWelcomeTemplateParams): { subject: string; html: string } {
+  const safeName = escapeHtml(name || 'there');
+  const safeRole = escapeHtml(role || 'user');
+  const safeEmail = escapeHtml(email);
+  const loggedAt = loginAt.toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Open ${BRAND.name} →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Welcome back, ${safeName}!</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      You successfully signed in to your <strong style="color:${BRAND.text};">${BRAND.name}</strong> account as <strong style="color:${BRAND.text};">${safeRole}</strong>.
+    </p>
+    <div style="text-align:center;background-color:${BRAND.surface};border:1px dashed ${BRAND.border};border-radius:14px;padding:24px 16px;margin:8px 0 4px;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.muted};margin-bottom:10px;">Signed in at</div>
+      <div style="font-size:18px;font-weight:700;color:${BRAND.accent};">${escapeHtml(loggedAt)}</div>
+    </div>
+    <p style="margin:16px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      Email: <strong style="color:${BRAND.text};">${safeEmail}</strong>
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      If this wasn't you, please reset your password immediately or contact support.
+    </p>
+  `;
+
+  return {
+    subject: `Welcome back to ${BRAND.name}`,
+    html: layout({ title: 'Welcome back', preview: `Hello ${safeName}, you just signed in to your ${BRAND.name} account as ${safeRole}.`, bodyHtml }),
+  };
+}
+
 export interface StoreVerificationTemplateParams {
   storeName: string;
   code: string;

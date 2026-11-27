@@ -65,11 +65,11 @@ export class SubscriptionsController {
   @ApiBearerAuth('access-token')
   @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Subscribe a store to a plan (creates Paystack subscription)',
+    summary: 'Initialize subscription payment (planId only)',
     description:
-      'Creates a Paystack customer and subscription for the store. Requires a plan with a Paystack planCode.',
+      'Initializes a Paystack transaction for the selected plan. The store owner email is taken from the auth context. On successful payment, the webhook activates the subscription.',
   })
-  @ApiOkResponse({ description: 'Subscription created' })
+  @ApiOkResponse({ description: 'Payment initialized' })
   async createSubscription(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateSubscriptionDto,
@@ -77,7 +77,7 @@ export class SubscriptionsController {
     if (!user.storeId) {
       throw new Error('No store context');
     }
-    return this.subscriptions.createSubscription(user.storeId, dto);
+    return this.subscriptions.createSubscription(user.storeId, user.email ?? '', dto);
   }
 
   // ---------- Owner-only subscription management ----------

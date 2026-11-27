@@ -15,6 +15,7 @@ import * as crypto from 'crypto';
 import {
   isValidUniqueSixDigitPin,
   isAdmin,
+  MailService,
   PrismaService,
   serviceResponse,
 } from '@app/service';
@@ -44,6 +45,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly mail: MailService,
   ) {
     this.saltRounds = Number(config.get('BCRYPT_SALT_ROUNDS') ?? 10);
   }
@@ -113,6 +115,15 @@ export class AuthService {
     const storeId =
       user.role === UserRole.STORE_OWNER ? user.activeStoreId : user.storeId;
     const tokens = await this.issueTokens(user, storeId ?? undefined);
+
+    // Send welcome back email (best-effort, never blocks login)
+    await this.mail.sendLoginWelcome({
+      to: user.email,
+      name: user.name,
+      role: user.role,
+      loginAt: new Date(),
+    });
+
     return serviceResponse({
       message: 'Login successful',
       data: { ...tokens, onboardingStep: await this.onboardingStep(user) },

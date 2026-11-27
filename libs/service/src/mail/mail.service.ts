@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { storeVerificationTemplate } from './mail.templates';
+import { loginWelcomeTemplate, storeVerificationTemplate } from './mail.templates';
 
 interface SendParams {
   to: string;
@@ -14,6 +14,13 @@ export interface SendStoreVerificationParams {
   storeName: string;
   code: string;
   expiresAt: Date;
+}
+
+export interface SendLoginWelcomeParams {
+  to: string;
+  name: string;
+  role: string;
+  loginAt: Date;
 }
 
 /**
@@ -61,6 +68,22 @@ export class MailService {
     const sent = await this.send({ to: params.to, subject, html });
     if (sent) {
       this.logger.log(`Store verification email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Send the welcome back / login notification email. */
+  async sendLoginWelcome(params: SendLoginWelcomeParams): Promise<boolean> {
+    const { subject, html } = loginWelcomeTemplate({
+      name: params.name,
+      email: params.to,
+      role: params.role,
+      loginAt: params.loginAt,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Login welcome email sent to ${params.to}`);
     }
     return sent;
   }

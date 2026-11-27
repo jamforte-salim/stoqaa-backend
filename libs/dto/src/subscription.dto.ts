@@ -18,7 +18,11 @@ export class CreatePlanDto {
   @IsEnum(SubscriptionTier)
   tier: SubscriptionTier;
 
-  @ApiProperty({ example: 'Starter' })
+  @ApiProperty({ enum: BillingCycle, example: BillingCycle.MONTHLY })
+  @IsEnum(BillingCycle)
+  billingCycle: BillingCycle;
+
+  @ApiProperty({ example: 'Starter Monthly' })
   @IsString()
   name: string;
 
@@ -27,17 +31,10 @@ export class CreatePlanDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ example: 4900 })
-  @IsOptional()
+  @ApiProperty({ example: 4900 })
   @IsNumber()
   @Min(0)
-  priceMonthly?: number;
-
-  @ApiPropertyOptional({ example: 49000 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  priceAnnual?: number;
+  price: number;
 
   @ApiPropertyOptional({ example: 'NGN' })
   @IsOptional()
@@ -81,6 +78,9 @@ export class PlanResponseDto {
 
   @ApiProperty({ enum: SubscriptionTier, example: SubscriptionTier.STARTER })
   tier: SubscriptionTier;
+
+  @ApiProperty({ enum: BillingCycle, example: BillingCycle.MONTHLY })
+  billingCycle: BillingCycle;
 
   @ApiProperty({ example: 'Starter' })
   name: string;
@@ -143,13 +143,7 @@ export class UpdatePlanDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
-  priceMonthly?: number;
-
-  @ApiPropertyOptional({ example: 49000 })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  priceAnnual?: number;
+  price?: number;
 
   @ApiPropertyOptional({ example: 'NGN' })
   @IsOptional()
@@ -199,52 +193,12 @@ export class ChangeSubscriptionDto {
 
 export class CreateSubscriptionDto {
   @ApiProperty({
-    description: 'Email of the customer (store owner) to subscribe',
-    example: 'owner@example.com',
+    description: 'Plan UUID to subscribe to (monthly or annual plan)',
+    example: '550e8400-e29b-41d4-a716-446655440000',
   })
-  @IsEmail()
+  @IsString()
   @IsNotEmpty()
-  email: string;
-
-  @ApiProperty({
-    description: 'Plan tier to subscribe to',
-    enum: SubscriptionTier,
-    example: SubscriptionTier.PRO,
-  })
-  @IsEnum(SubscriptionTier)
-  tier: SubscriptionTier;
-
-  @ApiProperty({
-    description: 'Billing cycle',
-    enum: BillingCycle,
-    example: BillingCycle.MONTHLY,
-  })
-  @IsEnum(BillingCycle)
-  billingCycle: BillingCycle;
-
-  @ApiPropertyOptional({
-    description: 'Optional first name of the customer',
-    example: 'John',
-  })
-  @IsOptional()
-  @IsString()
-  firstName?: string;
-
-  @ApiPropertyOptional({
-    description: 'Optional last name of the customer',
-    example: 'Doe',
-  })
-  @IsOptional()
-  @IsString()
-  lastName?: string;
-
-  @ApiPropertyOptional({
-    description: 'Optional phone number of the customer',
-    example: '+2348012345678',
-  })
-  @IsOptional()
-  @IsString()
-  phone?: string;
+  planId: string;
 }
 
 export class SubscriptionDetailsDto {

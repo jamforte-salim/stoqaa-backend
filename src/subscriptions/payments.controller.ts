@@ -22,22 +22,21 @@ import {
 } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
+import { IsString, IsNotEmpty, IsOptional, IsEnum } from 'class-validator';
 
 import { CurrentUser, AuthUser } from '@app/decorator';
 import { PaystackService } from './paystack.service';
 import { SubscriptionService } from './subscription.service';
 
 class InitializePaymentDto {
-  @ApiProperty({ example: 'customer@example.com' })
-  email: string;
-
-  @ApiProperty({ description: 'Plan tier to subscribe to', enum: ['STARTER', 'PRO', 'ENTERPRISE'] })
-  planTier: 'STARTER' | 'PRO' | 'ENTERPRISE';
-
-  @ApiProperty({ description: 'Billing cycle', enum: ['monthly', 'annual'] })
-  billingCycle: 'monthly' | 'annual';
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  @IsString()
+  @IsNotEmpty()
+  planId: string;
 
   @ApiPropertyOptional({ description: 'Frontend callback URL after payment' })
+  @IsOptional()
+  @IsString()
   callbackUrl?: string;
 }
 
@@ -67,22 +66,31 @@ export class PaymentsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: InitializePaymentDto,
   ) {
-    // Fetch the plan to get pricing
+    // Fetch the plan to get pricing and planCode
     const plans = await this.subscriptions.listPlans();
-    const plan = (plans.data as any[]).find((p) => p.tier === dto.planTier);
+    const plan = (plans.data as any[]).find((p) => p.id === dto.planId);
     if (!plan) throw new NotFoundException('Plan not found');
+    if (!plan.planCode) {
+      throw new NotFoundException(
+        'Plan has no Paystack planCode. Please subscribe first.',
+      );
+    }
 
-    const amount = dto.billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
+    const amount =
+      plan.billingCycle === 'ANNUAL' && plan.priceAnnual
+        ? plan.priceAnnual
+        : plan.priceMonthly;
     if (!amount) throw new NotFoundException('Pricing not configured for this plan');
 
-    const reference = `stoq_${user.id}_${Date.now()}`;
+    const reference = `stoq_pay_${user.storeId}_${Date.now()}`;
     const result = await this.paystack.initializeTransaction({
-      email: dto.email,
-      amount: Math.round(amount * 100), // convert to kobo
+      email: user.email ?? '',
+      amount: Math.round(Number(amount) * 100), // convert to kobo
       currency: plan.currency ?? 'NGN',
       reference,
       callbackUrl: dto.callbackUrl,
-      metadata: { userId: user.id, planTier: dto.planTier, billingCycle: dto.billingCycle },
+      plan: plan.planCode,
+      metadata: { storeId: user.storeId, planId: plan.id, billingCycle: plan.billingCycle },
     });
 
     if (!result) throw new InternalServerErrorException('Failed to initialize payment');
@@ -145,14 +153,22 @@ export class PaymentsController {
       }
 
       case 'charge.success': {
-        const { reference, metadata, plan } = data;
+        const { reference, metadata, plan, customer } = data;
         this.logger.log(`Payment successful: ${reference}`, metadata);
         // If this was a subscription initialization with a plan code
         if (plan?.plan_code) {
-          await this.subscriptions.updateFromPaystackWebhook(
-            plan.plan_code,
-            { status: SubscriptionStatus.ACTIVE },
-          );
+          const storeId = metadata?.storeId as string | undefined;
+          if (storeId) {
+            await this.subscriptions.activateSubscriptionFromPaystackCharge({
+              storeId,
+              planCode: plan.plan_code,
+              customerCode: customer?.customer_code,
+              subscriptionCode:
+                data.subscription?.subscription_code ??
+                data.subscription_code,
+              status: SubscriptionStatus.ACTIVE,
+            });
+          }
         }
         break;
       }
