@@ -118,7 +118,19 @@ export class PaymentsController {
   @Post('verify')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Verify a Paystack payment by reference' })
-  @ApiOkResponse({ description: 'Payment verification result' })
+  @ApiOkResponse({
+    description: 'Payment verification result',
+    schema: {
+      example: {
+        message: 'Payment verified',
+        data: {
+          verified: true,
+          reference: 'stoq_pay_storeId_1234567890',
+          metadata: { storeId: 'uuid', planId: 'uuid' },
+        },
+      },
+    },
+  })
   async verify(@CurrentUser() user: AuthUser, @Body() dto: VerifyPaymentDto) {
     const tx = await this.paystack.verifyTransaction(dto.reference);
     if (!tx || tx.status !== 'success') {
