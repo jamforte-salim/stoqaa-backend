@@ -124,9 +124,32 @@ export class AuthService {
       loginAt: new Date(),
     });
 
+    // Build stores array for store owners
+    let stores: Array<{ id: string; organizationId: string; name: string; isActivated: boolean }> = [];
+    if (user.role === UserRole.STORE_OWNER) {
+      const ownedStores = await this.prisma.store.findMany({
+        where: { ownerId: user.id },
+        select: { id: true, organizationId: true, name: true, verifiedAt: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const activeStoreId = user.activeStoreId ?? user.storeId;
+      stores = ownedStores
+        .sort((a, b) => (a.id === activeStoreId ? -1 : b.id === activeStoreId ? 1 : 0))
+        .map((s) => ({
+          id: s.id,
+          organizationId: s.organizationId,
+          name: s.name,
+          isActivated: !!s.verifiedAt,
+        }));
+    }
+
     return serviceResponse({
       message: 'Login successful',
-      data: { ...tokens, onboardingStep: await this.onboardingStep(user) },
+      data: {
+        ...tokens,
+        onboardingStep: await this.onboardingStep(user),
+        ...(stores.length > 0 ? { stores } : {}),
+      },
     });
   }
 
