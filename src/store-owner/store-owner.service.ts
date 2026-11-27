@@ -1206,14 +1206,14 @@ export class StoreOwnerService {
     return this.stores.getMembers(user, organizationId, q);
   }
 
-  addStaff(user: AuthUser, organizationId: string, dto: CreateStaffDto) {
+  addStaff(user: AuthUser, storeId: string, dto: CreateStaffDto) {
     this.assertOwner(user);
-    return this.stores.addMember(user, organizationId, dto);
+    return this.stores.addMember(user, storeId, dto);
   }
 
-  addTeam(user: AuthUser, organizationId: string, members: CreateStaffDto[]) {
+  addTeam(user: AuthUser, storeId: string, members: CreateStaffDto[]) {
     this.assertOwner(user);
-    return this.stores.createTeam(user, organizationId, { members });
+    return this.stores.createTeam(user, storeId, { members });
   }
 
   listAllStaff(user: AuthUser, businessId?: string) {

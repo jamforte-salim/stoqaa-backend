@@ -447,7 +447,7 @@ export class StoreOwnerController {
     return this.owner.listStoreStaff(user, organizationId, q);
   }
 
-  @Post('stores/:organizationId/staff')
+  @Post('stores/:storeId/staff')
   @ApiOperation({
     summary: 'Add one staff member to a store',
     description:
@@ -456,25 +456,25 @@ export class StoreOwnerController {
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   addStaff(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Body() dto: CreateStaffDto,
   ) {
-    return this.owner.addStaff(user, organizationId, dto);
+    return this.owner.addStaff(user, storeId, dto);
   }
 
-  @Post('stores/:organizationId/team')
+  @Post('stores/:storeId/team')
   @ApiOperation({
     summary: 'Bulk-add staff to a store',
     description:
-      'Each member follows the same rules as POST /stores/:organizationId/staff — cashiers need checkoutPin, others need email + password.',
+      'Each member follows the same rules as POST /stores/:storeId/staff — cashiers need checkoutPin, others need email + password.',
   })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   addTeam(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Body() body: { members: CreateStaffDto[] },
   ) {
-    return this.owner.addTeam(user, organizationId, body.members);
+    return this.owner.addTeam(user, storeId, body.members);
   }
 
   @Get('staff/:id')

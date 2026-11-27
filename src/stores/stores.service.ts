@@ -398,8 +398,8 @@ export class StoresService {
     });
   }
 
-  async addMember(actor: AuthUser, organizationId: string, data: CreateStaffDto) {
-    const store = await this.requireStoreForStaff(actor, organizationId);
+  async addMember(actor: AuthUser, storeId: string, data: CreateStaffDto) {
+    const store = await this.requireStoreForStaff(actor, storeId);
 
     StaffPolicy.assertCanCreate(actor.role as UserRole, data.role);
     await StaffPolicy.assertSingleManagerPerLocation(
@@ -418,7 +418,7 @@ export class StoresService {
         throw new BadRequestException('checkoutPin is required for cashiers');
       }
       const cashierId = data.cashierId ?? (await this.generateCashierId(store.id));
-      username = `${organizationId}/${cashierId}`;
+      username = `${store.organizationId}/${cashierId}`;
       signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
       passwordHash = signInPinHash;
     } else {
@@ -470,7 +470,7 @@ export class StoresService {
 
   async createTeam(
     user: AuthUser,
-    organizationId: string,
+    storeId: string,
     dto: BulkCreateStaffDto,
   ) {
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
@@ -478,7 +478,7 @@ export class StoresService {
         'Only store owners or admins can bulk-add staff',
       );
     }
-    const store = await this.requireStoreForStaff(user, organizationId);
+    const store = await this.requireStoreForStaff(user, storeId);
 
     const managerCount = dto.members.filter(
       (m) => m.role === UserRole.MANAGER,
@@ -491,7 +491,7 @@ export class StoresService {
 
     const created = [];
     for (const m of dto.members) {
-      const result = await this.addMember(user, organizationId, m);
+      const result = await this.addMember(user, storeId, m);
       created.push(result.data);
     }
 
@@ -575,9 +575,9 @@ export class StoresService {
     return serviceResponse({ message: 'Location updated', data: store });
   }
 
-  private async requireStoreForStaff(actor: AuthUser, organizationId: string) {
+  private async requireStoreForStaff(actor: AuthUser, storeId: string) {
     const store = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { id: storeId },
       include: { business: { select: { ownerId: true } } },
     });
     if (!store) throw new NotFoundException('Store not found');
