@@ -99,7 +99,6 @@ export class PaymentsController {
       currency: plan.currency ?? 'NGN',
       reference,
       callbackUrl: this.config.get('PAYSTACK_CALLBACK_URL') ?? process.env.PAYSTACK_CALLBACK_URL,
-      plan: plan.planCode,
       metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
     });
 
@@ -177,13 +176,21 @@ export class PaymentsController {
       case 'charge.success': {
         const { reference, metadata, plan, customer } = data;
         this.logger.log(`Payment successful: ${reference}`, metadata);
-        // If this was a subscription initialization with a plan code
-        if (plan?.plan_code) {
-          const userId = metadata?.userId as string | undefined;
-          if (userId) {
+        // Activate subscription from metadata planId (plan not passed to
+        // initializeTransaction so PayStack shows all channels incl. card).
+        const userId = metadata?.userId as string | undefined;
+        if (userId) {
+          let planCode = plan?.plan_code as string | undefined;
+          if (!planCode && metadata?.planId) {
+            const p = await this.subscriptions.getPlan(
+              metadata.planId as string,
+            );
+            planCode = p?.planCode;
+          }
+          if (planCode) {
             await this.subscriptions.activateSubscriptionFromPaystackCharge({
               userId,
-              planCode: plan.plan_code,
+              planCode,
               customerCode: customer?.customer_code,
               subscriptionCode:
                 data.subscription?.subscription_code ??
