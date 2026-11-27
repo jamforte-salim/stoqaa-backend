@@ -30,6 +30,7 @@ import {
   AdjustStockDto,
   CreateProductDto,
   InventoryManagerProductQueryDto,
+  RequestAdjustmentCodeDto,
   UpdateProductDto,
   InventoryManagerDashboardResponseDto,
   InvManagerProductsResponseDto,
@@ -192,11 +193,38 @@ export class InventoryManagerController {
     return this.inv.previewAdjust(user, id, type, quantity);
   }
 
+  @Post('adjustment-code')
+  @ApiOperation({
+    summary: 'Request inventory adjustment verification code',
+    description:
+      'Sends a 6-digit verification code to the inventory manager email to confirm a stock adjustment. The code is valid for 10 minutes.',
+  })
+  @ApiOkResponse({
+    description: 'Code sent',
+    schema: {
+      example: {
+        message: 'Verification code sent',
+        data: {
+          productId: '550e8400-e29b-41d4-a716-446655440000',
+          productName: 'Rice 5kg',
+          expiresAt: '2026-11-27T09:15:00Z',
+          codeSentTo: 'manager@store.com',
+        },
+      },
+    },
+  })
+  async requestAdjustmentCode(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: RequestAdjustmentCodeDto,
+  ) {
+    return this.inv.requestAdjustmentCode(user, dto);
+  }
+
   @Post('adjust')
   @ApiOperation({
-    summary: 'Confirm stock adjustment',
+    summary: 'Confirm stock adjustment with verification code',
     description:
-      'Requires stock PIN (`pin` field). ADD or REMOVE with reason enum and optional note.',
+      'Requires a valid 6-digit verification code obtained from POST /inventory-manager/adjustment-code. Records who performed the adjustment in the activity log.',
   })
   @ApiOkResponse({ type: InvManagerStockAdjustedResponseDto })
   adjustStock(@CurrentUser() user: AuthUser, @Body() dto: AdjustStockDto) {

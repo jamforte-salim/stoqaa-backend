@@ -15,6 +15,7 @@ import {
   AdjustStockDto,
   CreateProductDto,
   InventoryManagerProductQueryDto,
+  RequestAdjustmentCodeDto,
   UpdateProductDto,
 } from '@app/dto';
 import { PrismaService, serviceResponse } from '@app/service';
@@ -269,13 +270,12 @@ export class InventoryManagerService {
       });
   }
 
-  adjustStock(user: AuthUser, dto: AdjustStockDto) {
-    if (!dto.pin) {
-      throw new BadRequestException(
-        'Stock PIN is required for inventory managers',
-      );
-    }
+  async adjustStock(user: AuthUser, dto: AdjustStockDto) {
     return this.inventory.adjust(user, dto);
+  }
+
+  async requestAdjustmentCode(actor: AuthUser, dto: RequestAdjustmentCodeDto) {
+    return this.inventory.requestAdjustmentCode(actor, dto);
   }
 
   listAdjustments(user: AuthUser, productId?: string) {

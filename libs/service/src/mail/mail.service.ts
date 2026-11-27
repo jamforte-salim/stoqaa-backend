@@ -5,6 +5,7 @@ import {
   paymentFailureEmailTemplate,
   storeVerificationTemplate,
   trialExpiryEmailTemplate,
+  inventoryAdjustmentCodeTemplate,
 } from './mail.templates';
 
 interface SendParams {
@@ -40,6 +41,18 @@ export interface SendTrialExpiryEmailParams {
   to: string;
   storeName: string;
   trialEndsAt: Date;
+}
+
+export interface SendInventoryAdjustmentCodeParams {
+  to: string;
+  storeName: string;
+  code: string;
+  productName: string;
+  adjustmentType: string;
+  quantity?: number;
+  newQuantity?: number;
+  expiresAt: Date;
+  appUrl?: string;
 }
 
 /**
@@ -133,6 +146,25 @@ export class MailService {
     const sent = await this.send({ to: params.to, subject, html });
     if (sent) {
       this.logger.log(`Trial expiry email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Send inventory adjustment verification code email. */
+  async sendInventoryAdjustmentCode(params: SendInventoryAdjustmentCodeParams): Promise<boolean> {
+    const { subject, html } = inventoryAdjustmentCodeTemplate({
+      storeName: params.storeName,
+      code: params.code,
+      productName: params.productName,
+      adjustmentType: params.adjustmentType,
+      quantity: params.quantity,
+      newQuantity: params.newQuantity,
+      expiresAt: params.expiresAt,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Inventory adjustment code sent to ${params.to}`);
     }
     return sent;
   }

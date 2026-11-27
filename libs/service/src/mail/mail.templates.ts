@@ -290,3 +290,74 @@ export function trialExpiryEmailTemplate({
     html: layout({ title: 'Trial expired', preview: `Your free trial for ${safeStore} has expired. Subscribe to a paid plan to continue.`, bodyHtml }),
   };
 }
+
+export interface InventoryAdjustmentCodeParams {
+  storeName: string;
+  code: string;
+  productName: string;
+  adjustmentType: string;
+  quantity?: number;
+  newQuantity?: number;
+  expiresAt: Date;
+  appUrl?: string;
+}
+
+/** Inventory adjustment verification code email. */
+export function inventoryAdjustmentCodeTemplate({
+  storeName,
+  code,
+  productName,
+  adjustmentType,
+  quantity,
+  newQuantity,
+  expiresAt,
+  appUrl,
+}: InventoryAdjustmentCodeParams): { subject: string; html: string } {
+  const safeStore = escapeHtml(storeName || 'your store');
+  const safeProduct = escapeHtml(productName || 'this product');
+  const expires = expiresAt.toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const detailLine = adjustmentType === 'SET'
+    ? `New stock count: <strong style="color:${BRAND.accent};">${newQuantity}</strong>`
+    : `Quantity change: <strong style="color:${BRAND.accent};">${quantity}</strong> units`;
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Open Stoqaa →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Inventory Adjustment Code</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      A stock adjustment was requested for <strong style="color:${BRAND.text};">${safeProduct}</strong> in <strong style="color:${BRAND.text};">${safeStore}</strong>.
+    </p>
+    <p style="margin:0 0 12px;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      Adjustment type: <strong style="color:${BRAND.text};">${adjustmentType}</strong><br/>
+      ${detailLine}
+    </p>
+    <div style="text-align:center;background-color:${BRAND.surface};border:1px dashed ${BRAND.border};border-radius:14px;padding:24px 16px;margin:8px 0 4px;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.muted};margin-bottom:10px;">Verification code</div>
+      <div style="font-size:40px;font-weight:800;letter-spacing:8px;color:${BRAND.accent};font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;">${code}</div>
+    </div>
+    <p style="margin:16px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;text-align:center;">
+      This code expires on <strong style="color:${BRAND.text};">${expires}</strong>.
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      If you didn’t request this adjustment, you can safely ignore this email.
+    </p>
+  `;
+
+  return {
+    subject: `Inventory adjustment code for ${safeProduct}`,
+    html: layout({ title: 'Inventory adjustment code', preview: `Your verification code for inventory adjustment is ${code}`, bodyHtml }),
+  };
+}

@@ -151,6 +151,7 @@ model Store {
   adjustments InventoryAdjustment[]
   settings    Settings?
   subscription Subscription?
+  inventoryAdjustmentVerificationCodes InventoryAdjustmentVerificationCode[]
 
   @@index([businessId])
   @@index([ownerId])
@@ -191,6 +192,7 @@ model User {
   sales         Sale[]
   expenses      Expense[]
   adjustments   InventoryAdjustment[]
+  inventoryAdjustmentVerificationCodes InventoryAdjustmentVerificationCode[]
   refreshTokens RefreshToken[]
   passwordResets PasswordResetToken[]
 
@@ -289,6 +291,26 @@ model InventoryAdjustment {
   @@index([storeId])
   @@index([productId])
   @@map("inventory_adjustments")
+}
+
+// ---------- Inventory Adjustment Verification Codes ----------
+
+model InventoryAdjustmentVerificationCode {
+  id        String   @id @default(uuid())
+  storeId   String
+  userId    String   // The inventory manager requesting the adjustment
+  productId String   // The product being adjusted
+  codeHash  String   // Hashed 6-digit code
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([storeId])
+  @@index([userId])
+  @@map("inventory_adjustment_verification_codes")
 }
 
 // ---------- Sales ----------
