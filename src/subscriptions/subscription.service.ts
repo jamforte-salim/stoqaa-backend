@@ -75,9 +75,9 @@ export class SubscriptionService {
 
   // ---------- Subscription lookups ----------
 
-  async getSubscription(storeId: string) {
+  async getSubscription(userId: string) {
     return this.prisma.subscription.findUnique({
-      where: { storeId },
+      where: { userId },
       include: { plan: true },
     });
   }
@@ -90,13 +90,13 @@ export class SubscriptionService {
     });
   }
 
-  async getForStore(storeId: string) {
-    const sub = await this.getSubscription(storeId);
+  async getForStore(userId: string) {
+    const sub = await this.getSubscription(userId);
     return serviceResponse({ message: 'Subscription retrieved', data: sub });
   }
 
-  async getSubscriptionStatus(storeId: string) {
-    const sub = await this.getSubscription(storeId);
+  async getSubscriptionStatus(userId: string) {
+    const sub = await this.getSubscription(userId);
     if (!sub) {
       return serviceResponse({
         message: 'No subscription found',
@@ -116,7 +116,7 @@ export class SubscriptionService {
       !sub.trialExpiryNoticeSent
     ) {
       await this.prisma.subscription.update({
-        where: { storeId },
+        where: { userId },
         data: {
           status: SubscriptionStatus.RESTRICTED,
           trialEndsAt: null,
@@ -127,7 +127,7 @@ export class SubscriptionService {
       restricted = true;
 
       // Send trial expiry email to store owner (best-effort)
-      await this.sendTrialExpiryNotice(storeId, sub.trialEndsAt);
+      await this.sendTrialExpiryNotice(userId, sub.trialEndsAt);
     }
 
     // Grace period expired → restricted
@@ -137,7 +137,7 @@ export class SubscriptionService {
       sub.gracePeriodEndsAt.getTime() < now.getTime()
     ) {
       await this.prisma.subscription.update({
-        where: { storeId },
+        where: { userId },
         data: { status: SubscriptionStatus.RESTRICTED },
       });
       sub.status = SubscriptionStatus.RESTRICTED;
@@ -290,9 +290,19 @@ export class SubscriptionService {
 
   // ---------- Enforcement (single source of truth) ----------
 
+  /** Resolve a store to its owner's subscription (subscription is per-user/owner). */
+  async getSubscriptionForStore(storeId: string) {
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: { ownerId: true },
+    });
+    if (!store?.ownerId) return null;
+    return this.getSubscription(store.ownerId);
+  }
+
   /** Whether another active seat of `role` may be added to the store. */
   async canAddSeat(storeId: string, role: UserRole): Promise<boolean> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return true; // not gated when no subscription exists
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
     const seats = (sub.plan.seats ?? {}) as Record<string, number>;
@@ -317,7 +327,7 @@ export class SubscriptionService {
 
   /** Whether a gated feature is enabled for the store's plan. */
   async canUseFeature(storeId: string, featureKey: string): Promise<boolean> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return true;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
@@ -326,7 +336,7 @@ export class SubscriptionService {
 
   /** Numeric/config limit for a feature (e.g. sales_history_months). */
   async getLimit(storeId: string, featureKey: string): Promise<unknown | null> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return null;
     if (sub.status === SubscriptionStatus.RESTRICTED) return null;
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
@@ -337,7 +347,7 @@ export class SubscriptionService {
 
   /** Sales history retention in months. null = unlimited. */
   async getSalesHistoryMonths(storeId: string): Promise<number | null> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return null;
     if (sub.status === SubscriptionStatus.RESTRICTED) return null;
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
@@ -347,7 +357,7 @@ export class SubscriptionService {
 
   /** Whether the store may export data (CSV/PDF). */
   async canExportData(storeId: string): Promise<boolean> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return false;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
@@ -356,7 +366,7 @@ export class SubscriptionService {
 
   /** Whether the store may use the multi-store dashboard. */
   async canUseMultiStoreDashboard(storeId: string): Promise<boolean> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return false;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
@@ -365,7 +375,7 @@ export class SubscriptionService {
 
   /** Inventory adjustment level: "basic" | "full" | "full+custom". */
   async getInventoryAdjustmentLevel(storeId: string): Promise<string> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return 'basic';
     if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
@@ -374,7 +384,7 @@ export class SubscriptionService {
 
   /** Reports level: "basic" | "full" | "full+scheduled". */
   async getReportsLevel(storeId: string): Promise<string> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return 'basic';
     if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
@@ -383,7 +393,7 @@ export class SubscriptionService {
 
   /** Roles allowed to add/edit products for this store's plan. */
   async getAllowedProductRoles(storeId: string): Promise<string[]> {
-    const sub = await this.getSubscription(storeId);
+    const sub = await this.getSubscriptionForStore(storeId);
     if (!sub) return [UserRole.ADMIN, UserRole.MANAGER];
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
     const roles = features['allowed_product_roles'] as string[] | undefined;
@@ -432,7 +442,7 @@ export class SubscriptionService {
     tier: SubscriptionTier = SubscriptionTier.PRO,
   ): Promise<void> {
     const existing = await this.prisma.subscription.findUnique({
-      where: { storeId },
+      where: { userId: storeId },
       select: { freeTrialUsed: true, status: true, tier: true },
     });
     if (existing?.freeTrialUsed) {
@@ -448,7 +458,7 @@ export class SubscriptionService {
     );
 
     await this.prisma.subscription.upsert({
-      where: { storeId },
+      where: { userId: storeId },
       update: {
         planId: plan.id,
         tier: plan.tier,
@@ -458,7 +468,7 @@ export class SubscriptionService {
         freeTrialStartedAt: now,
       },
       create: {
-        storeId,
+        userId: storeId,
         planId: plan.id,
         tier: plan.tier,
         status: SubscriptionStatus.TRIALING,
@@ -481,7 +491,7 @@ export class SubscriptionService {
    *   then the frontend initializes a separate transaction for card payment.
    */
   async createSubscription(
-    storeId: string,
+    userId: string,
     ownerEmail: string,
     dto: CreateSubscriptionDto,
   ) {
@@ -509,7 +519,7 @@ export class SubscriptionService {
 
     // Check existing subscription
     const existing = await this.prisma.subscription.findUnique({
-      where: { storeId },
+      where: { userId: userId },
       include: { plan: true },
     });
 
@@ -517,7 +527,7 @@ export class SubscriptionService {
       // ---------- Free trial path (no Paystack) ----------
       if (existing?.freeTrialUsed) {
         throw new ForbiddenException(
-          'Free trial has already been used for this store. Please subscribe to a paid plan.',
+          'Free trial has already been used. Please subscribe to a paid plan.',
         );
       }
       if (existing?.status === SubscriptionStatus.ACTIVE) {
@@ -533,7 +543,7 @@ export class SubscriptionService {
       );
 
       const updated = await this.prisma.subscription.upsert({
-        where: { storeId },
+        where: { userId: userId },
         update: {
           planId: plan.id,
           tier: plan.tier,
@@ -548,7 +558,7 @@ export class SubscriptionService {
           currentPeriodEnd: null,
         },
         create: {
-          storeId,
+          userId: userId,
           planId: plan.id,
           tier: plan.tier,
           billingCycle: plan.billingCycle,
@@ -610,7 +620,7 @@ export class SubscriptionService {
 
     const now = new Date();
     const updated = await this.prisma.subscription.update({
-      where: { storeId },
+      where: { userId: userId },
       data: {
         paystackCustomerId: customerCode,
         paystackSubscriptionId: paystackSub.subscription_code,
@@ -698,7 +708,7 @@ export class SubscriptionService {
    * we only need to mark the local Subscription record active).
    */
   async activateSubscriptionFromPaystackCharge(params: {
-    storeId: string;
+    userId: string;
     planCode: string;
     customerCode: string;
     subscriptionCode?: string;
@@ -715,11 +725,11 @@ export class SubscriptionService {
     }
 
     const sub = await this.prisma.subscription.findFirst({
-      where: { storeId: params.storeId, planId: plan.id },
+      where: { userId: params.userId, planId: plan.id },
     });
     if (!sub) {
       this.logger.warn(
-        `No local subscription found for store ${params.storeId} and plan ${plan.id}`,
+        `No local subscription found for user ${params.userId} and plan ${plan.id}`,
       );
       return null;
     }
@@ -786,18 +796,18 @@ export class SubscriptionService {
    * is started instead.
    */
   async changeSubscription(
-    storeId: string,
+    userId: string,
     tier: SubscriptionTier,
     billingCycle: BillingCycle,
   ) {
-    const sub = await this.getSubscription(storeId);
-    if (!sub) throw new NotFoundException('No subscription found for store');
+    const sub = await this.getSubscription(userId);
+    if (!sub) throw new NotFoundException('No subscription found for user');
 
     const plan = await this.ensurePlan(tier, billingCycle);
     const now = new Date();
 
     // Determine if current usage exceeds new tier limits
-    const overLimit = await this.checkOverLimit(storeId, plan);
+    const overLimit = await this.checkOverLimit(userId, plan);
 
     let status: SubscriptionStatus;
     let gracePeriodEndsAt: Date | null = null;
@@ -811,7 +821,7 @@ export class SubscriptionService {
         now.getTime() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000,
       );
       this.logger.log(
-        `Store ${storeId} downgraded to ${tier} with usage over limit; grace period until ${gracePeriodEndsAt}`,
+        `User ${userId} downgraded to ${tier} with usage over limit; grace period until ${gracePeriodEndsAt}`,
       );
     } else if (this.isHigherTier(tier, sub.tier)) {
       // Upgrade → immediate effect
@@ -824,7 +834,7 @@ export class SubscriptionService {
     }
 
     const updated = await this.prisma.subscription.update({
-      where: { storeId },
+      where: { userId: userId },
       data: {
         planId: plan.id,
         tier: plan.tier,
@@ -850,16 +860,16 @@ export class SubscriptionService {
    * Cancel a subscription. Store falls to Free tier at period end (not deleted).
    * Owner keeps account and store data, loses paid features and excess seats.
    */
-  async cancelSubscription(storeId: string, immediate = false) {
-    const sub = await this.getSubscription(storeId);
-    if (!sub) throw new NotFoundException('No subscription found for store');
+  async cancelSubscription(userId: string, immediate = false) {
+    const sub = await this.getSubscription(userId);
+    if (!sub) throw new NotFoundException('No subscription found for user');
 
     const now = new Date();
     const freePlan = await this.ensurePlan(SubscriptionTier.FREE, BillingCycle.NONE);
 
     if (immediate) {
       await this.prisma.subscription.update({
-        where: { storeId },
+        where: { userId: userId },
         data: {
           planId: freePlan.id,
           tier: SubscriptionTier.FREE,
@@ -878,7 +888,7 @@ export class SubscriptionService {
 
     // Cancel at period end
     await this.prisma.subscription.update({
-      where: { storeId },
+      where: { userId: userId },
       data: {
         planId: freePlan.id,
         tier: SubscriptionTier.FREE,
@@ -900,9 +910,9 @@ export class SubscriptionService {
    * sends email + in-app notice; after that, the store enters restricted mode
    * like a downgrade (3.3), not immediate lockout.
    */
-  async recordPaymentFailure(storeId: string, invoiceId: string, reason?: string) {
-    const sub = await this.getSubscription(storeId);
-    if (!sub) throw new NotFoundException('No subscription found for store');
+  async recordPaymentFailure(userId: string, invoiceId: string, reason?: string) {
+    const sub = await this.getSubscription(userId);
+    if (!sub) throw new NotFoundException('No subscription found for user');
 
     const now = new Date();
     const retryEndsAt = new Date(
@@ -910,7 +920,7 @@ export class SubscriptionService {
     );
 
     await this.prisma.subscription.update({
-      where: { storeId },
+      where: { userId: userId },
       data: {
         status: SubscriptionStatus.GRACE_PERIOD,
         gracePeriodEndsAt: retryEndsAt,
@@ -921,10 +931,10 @@ export class SubscriptionService {
     });
 
     // Send email + in-app notice (best-effort, never blocks)
-    await this.sendPaymentFailureNotice(storeId, sub, invoiceId, reason, retryEndsAt);
+    await this.sendPaymentFailureNotice(userId, sub, invoiceId, reason, retryEndsAt);
 
     this.logger.log(
-      `Payment failure recorded for store ${storeId}: invoice ${invoiceId}, reason ${reason ?? 'unknown'}. Retry window until ${retryEndsAt}`,
+      `Payment failure recorded for user ${userId}: invoice ${invoiceId}, reason ${reason ?? 'unknown'}. Retry window until ${retryEndsAt}`,
     );
 
     return serviceResponse({
@@ -944,15 +954,15 @@ export class SubscriptionService {
    * Best-effort: never throws.
    */
   private async sendPaymentFailureNotice(
-    storeId: string,
+    userId: string,
     sub: any,
     invoiceId: string,
     reason?: string,
     retryEndsAt?: Date,
   ) {
     try {
-      const store = await this.prisma.store.findUnique({
-        where: { id: storeId },
+      const store = await this.prisma.store.findFirst({
+        where: { ownerId: userId },
         select: { name: true, ownerId: true },
       });
       if (!store?.ownerId) return;
@@ -974,14 +984,14 @@ export class SubscriptionService {
 
       // Mark notice as sent (in-app flag)
       await this.prisma.subscription.update({
-        where: { storeId },
+        where: { userId },
         data: { paymentFailureNoticeSent: true },
       });
 
-      this.logger.log(`Payment failure email sent to ${owner.email} for store ${storeId}`);
+      this.logger.log(`Payment failure email sent to ${owner.email} for user ${userId}`);
     } catch (error) {
       this.logger.error(
-        `Failed to send payment failure notice for store ${storeId}`,
+        `Failed to send payment failure notice for user ${userId}`,
         error instanceof Error ? error.stack : error,
       );
     }
@@ -990,10 +1000,10 @@ export class SubscriptionService {
   /**
    * Send trial expiry email to store owner (best-effort, never throws).
    */
-  private async sendTrialExpiryNotice(storeId: string, trialEndsAt: Date) {
+  private async sendTrialExpiryNotice(userId: string, trialEndsAt: Date) {
     try {
-      const store = await this.prisma.store.findUnique({
-        where: { id: storeId },
+      const store = await this.prisma.store.findFirst({
+        where: { ownerId: userId },
         select: { name: true, ownerId: true },
       });
       if (!store?.ownerId) return;
@@ -1010,10 +1020,10 @@ export class SubscriptionService {
         trialEndsAt,
       });
 
-      this.logger.log(`Trial expiry email sent to ${owner.email} for store ${storeId}`);
+      this.logger.log(`Trial expiry email sent to ${owner.email} for user ${userId}`);
     } catch (error) {
       this.logger.error(
-        `Failed to send trial expiry notice for store ${storeId}`,
+        `Failed to send trial expiry notice for user ${userId}`,
         error instanceof Error ? error.stack : error,
       );
     }

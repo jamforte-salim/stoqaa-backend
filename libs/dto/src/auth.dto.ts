@@ -26,12 +26,12 @@ export class RegisterOwnerDto {
   phone?: string;
 
   @ApiProperty({
-    minLength: 8,
-    description: 'Min 8 chars with uppercase, lowercase, and number',
+    minLength: 6,
+    description: 'Min 6 chars with uppercase, lowercase, and number',
   })
   @IsString()
   @IsNotEmpty()
-  @MinLength(8)
+  @MinLength(6)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
     message:
       'Password must contain at least one uppercase letter, one lowercase letter, and one number',
@@ -115,9 +115,9 @@ export class ChangePasswordDto {
   @IsString()
   currentPassword: string;
 
-  @ApiProperty({ minLength: 8 })
+  @ApiProperty({ minLength: 6 })
   @IsString()
-  @MinLength(8)
+  @MinLength(6)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
     message:
       'Password must contain at least one uppercase letter, one lowercase letter, and one number',
@@ -132,9 +132,9 @@ export class ResetPasswordDto {
   @IsString()
   token: string;
 
-  @ApiProperty({ minLength: 8 })
+  @ApiProperty({ minLength: 6 })
   @IsString()
-  @MinLength(8)
+  @MinLength(6)
   @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
     message:
       'Password must contain at least one uppercase letter, one lowercase letter, and one number',

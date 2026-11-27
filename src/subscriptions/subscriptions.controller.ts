@@ -130,10 +130,7 @@ export class SubscriptionsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateSubscriptionDto,
   ) {
-    if (!user.storeId) {
-      throw new Error('No store context');
-    }
-    return this.subscriptions.createSubscription(user.storeId, user.email ?? '', dto);
+    return this.subscriptions.createSubscription(user.id, user.email ?? '', dto);
   }
 
   // ---------- Owner-only subscription management ----------
@@ -150,10 +147,7 @@ export class SubscriptionsController {
     type: SubscriptionResponseDto,
   })
   async getStatus(@CurrentUser() user: AuthUser) {
-    if (!user.storeId) {
-      return { message: 'No store context', data: { restricted: false, status: null } };
-    }
-    return this.subscriptions.getSubscriptionStatus(user.storeId);
+    return this.subscriptions.getSubscriptionStatus(user.id);
   }
 
   @Post('change')
@@ -182,11 +176,11 @@ export class SubscriptionsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: ChangeSubscriptionDto,
   ) {
-    if (!user.storeId) {
-      throw new Error('No store context');
+    if (!user.id) {
+      throw new Error('No user context');
     }
     return this.subscriptions.changeSubscription(
-      user.storeId,
+      user.id,
       dto.tier,
       dto.billingCycle,
     );
@@ -216,11 +210,11 @@ export class SubscriptionsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CancelSubscriptionDto,
   ) {
-    if (!user.storeId) {
-      throw new Error('No store context');
+    if (!user.id) {
+      throw new Error('No user context');
     }
     return this.subscriptions.cancelSubscription(
-      user.storeId,
+      user.id,
       dto.immediate ?? false,
     );
   }
@@ -252,11 +246,11 @@ export class SubscriptionsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: PaymentFailureDto,
   ) {
-    if (!user.storeId) {
-      throw new Error('No store context');
+    if (!user.id) {
+      throw new Error('No user context');
     }
     return this.subscriptions.recordPaymentFailure(
-      user.storeId,
+      user.id,
       dto.invoiceId,
       dto.reason,
     );

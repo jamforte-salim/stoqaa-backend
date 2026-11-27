@@ -29,7 +29,7 @@ export class SettingsService {
     const storeId = this.storeId(user);
 
     // Gate: receipt customization level from plan features
-    const sub = await this.subscriptions.getSubscription(storeId);
+    const sub = await this.subscriptions.getSubscriptionForStore(storeId);
     const features = (sub?.plan?.features ?? {}) as Record<string, unknown>;
     const receiptLevel = (features['receipt_customization'] as string) ?? 'basic';
 

@@ -150,7 +150,6 @@ model Store {
   expenses    Expense[]
   adjustments InventoryAdjustment[]
   settings    Settings?
-  subscription Subscription?
   inventoryAdjustmentVerificationCodes InventoryAdjustmentVerificationCode[]
 
   @@index([businessId])
@@ -195,6 +194,7 @@ model User {
   inventoryAdjustmentVerificationCodes InventoryAdjustmentVerificationCode[]
   refreshTokens RefreshToken[]
   passwordResets PasswordResetToken[]
+  subscription Subscription?
 
   @@index([storeId])
   @@index([role])
@@ -309,7 +309,6 @@ model InventoryAdjustmentVerificationCode {
   user  User  @relation(fields: [userId], references: [id])
 
   @@index([storeId])
-  @@index([userId])
   @@map("inventory_adjustment_verification_codes")
 }
 
@@ -346,7 +345,7 @@ model Sale {
   @@unique([storeId, receiptNumber])
   @@unique([storeId, clientId])
   @@index([storeId, createdAt])
-  @@index([userId])
+  @@index([storeId])
   @@map("sales")
 }
 
@@ -441,10 +440,10 @@ model Plan {
   @@map("plans")
 }
 
-// Per-store subscription (billing is per store, flat monthly/annual).
+// Per-user subscription (billing is per store owner / user, flat monthly/annual).
 model Subscription {
   id                 String             @id @default(uuid())
-  storeId            String             @unique
+  userId             String             @unique
   planId             String
   tier               SubscriptionTier
   billingCycle       BillingCycle       @default(MONTHLY)
@@ -469,9 +468,9 @@ model Subscription {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan  Plan  @relation(fields: [planId], references: [id])
 
-  @@index([storeId])
+  @@index([userId])
   @@map("subscriptions")
 }

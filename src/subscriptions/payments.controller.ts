@@ -92,7 +92,7 @@ export class PaymentsController {
         : plan.priceMonthly;
     if (!amount) throw new NotFoundException('Pricing not configured for this plan');
 
-    const reference = `stoq_pay_${user.storeId}_${Date.now()}`;
+    const reference = `stoq_pay_${user.id}_${Date.now()}`;
     const result = await this.paystack.initializeTransaction({
       email: user.email ?? '',
       amount: Math.round(Number(amount) * 100), // convert to kobo
@@ -100,7 +100,7 @@ export class PaymentsController {
       reference,
       callbackUrl: this.config.get('PAYSTACK_CALLBACK_URL') ?? process.env.PAYSTACK_CALLBACK_URL,
       plan: plan.planCode,
-      metadata: { storeId: user.storeId, planId: plan.id, billingCycle: plan.billingCycle },
+      metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
     });
 
     if (!result) throw new InternalServerErrorException('Failed to initialize payment');
@@ -179,10 +179,10 @@ export class PaymentsController {
         this.logger.log(`Payment successful: ${reference}`, metadata);
         // If this was a subscription initialization with a plan code
         if (plan?.plan_code) {
-          const storeId = metadata?.storeId as string | undefined;
-          if (storeId) {
+          const userId = metadata?.userId as string | undefined;
+          if (userId) {
             await this.subscriptions.activateSubscriptionFromPaystackCharge({
-              storeId,
+              userId,
               planCode: plan.plan_code,
               customerCode: customer?.customer_code,
               subscriptionCode:
@@ -214,7 +214,7 @@ export class PaymentsController {
         );
         if (sub) {
           await this.subscriptions.recordPaymentFailure(
-            sub.storeId,
+            sub.userId,
             data.invoice?.id ?? subscription.subscription_code,
             data.invoice?.failure_reason ?? 'Payment failed',
           );

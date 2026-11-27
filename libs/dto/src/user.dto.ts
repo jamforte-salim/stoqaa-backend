@@ -48,7 +48,7 @@ export class CreateStaffDto {
   })
   @IsOptional()
   @IsString()
-  @MinLength(8)
+  @MinLength(6)
   password?: string;
 
   @ApiProperty({ enum: UserRole, example: UserRole.CASHIER })
