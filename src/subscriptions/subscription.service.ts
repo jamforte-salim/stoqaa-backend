@@ -607,14 +607,29 @@ export class SubscriptionService {
       );
     }
 
-    // Create Paystack subscription using the plan's planCode
-    const paystackSub = await this.paystack.createSubscription({
-      customer: customerCode,
-      plan: plan.planCode,
-    });
-    if (!paystackSub) {
-      throw new InternalServerErrorException(
-        'Failed to create Paystack subscription',
+    // Try to create Paystack subscription (may fail without card authorization;
+    // the frontend then calls /payments/initialize and the webhook activates)
+    let paystackSub: any = null;
+    let paystackSubscriptionId: string | null = null;
+    let status: SubscriptionStatus = SubscriptionStatus.PENDING;
+    let currentPeriodStart: Date | null = null;
+    let currentPeriodEnd: Date | null = null;
+
+    try {
+      paystackSub = await this.paystack.createSubscription({
+        customer: customerCode,
+        plan: plan.planCode,
+      });
+      if (paystackSub) {
+        paystackSubscriptionId = paystackSub.subscription_code;
+        status = SubscriptionStatus.ACTIVE;
+        const now = new Date();
+        currentPeriodStart = now;
+        currentPeriodEnd = this.addBillingPeriod(now, billingCycle);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Paystack subscription creation failed for user ${userId}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
 
@@ -623,18 +638,20 @@ export class SubscriptionService {
       where: { userId: userId },
       data: {
         paystackCustomerId: customerCode,
-        paystackSubscriptionId: paystackSub.subscription_code,
+        paystackSubscriptionId,
         tier: plan.tier,
         billingCycle,
-        status: SubscriptionStatus.ACTIVE,
-        currentPeriodStart: now,
-        currentPeriodEnd: this.addBillingPeriod(now, billingCycle),
+        status,
+        currentPeriodStart,
+        currentPeriodEnd,
       },
       include: { plan: true },
     });
 
     return serviceResponse({
-      message: 'Subscription created successfully',
+      message: paystackSub
+        ? 'Subscription created successfully'
+        : 'Subscription created. Complete payment to activate.',
       data: {
         id: updated.id,
         tier: updated.tier,
@@ -644,10 +661,11 @@ export class SubscriptionService {
         paystackSubscriptionId: updated.paystackSubscriptionId,
         currentPeriodStart: updated.currentPeriodStart,
         currentPeriodEnd: updated.currentPeriodEnd,
-        subscriptionCode: paystackSub.subscription_code,
-        nextPaymentDate: paystackSub.next_payment_date,
+        subscriptionCode: paystackSub?.subscription_code ?? null,
+        nextPaymentDate: paystackSub?.next_payment_date ?? null,
         planId: plan.id,
         amount: Number(amount),
+        requiresPayment: !paystackSub,
       },
     });
   }

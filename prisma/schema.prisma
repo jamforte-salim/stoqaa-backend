@@ -84,6 +84,7 @@ enum BillingCycle {
 enum SubscriptionStatus {
   ACTIVE
   TRIALING
+  PENDING
   GRACE_PERIOD
   RESTRICTED
   CANCELED
