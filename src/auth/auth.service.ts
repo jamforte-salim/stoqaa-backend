@@ -29,6 +29,7 @@ import {
   StaffRoleLoginDto,
 } from '@app/dto';
 import { JwtPayload } from '@app/strategy';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 const ADMIN_LOGIN_ROLES: UserRole[] = [
   UserRole.ADMIN,
@@ -50,6 +51,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly mail: MailService,
+    private readonly subscriptions: SubscriptionService,
   ) {
     this.saltRounds = Number(config.get('BCRYPT_SALT_ROUNDS') ?? 10);
   }
@@ -159,6 +161,9 @@ export class AuthService {
 
   private async onboardingStep(user: User): Promise<string> {
     if (user.role !== UserRole.STORE_OWNER) return 'COMPLETED';
+
+    const subscription = await this.subscriptions.getSubscription(user.id);
+    if (!subscription) return 'SUBSCRIBE';
 
     const businesses = await this.prisma.business.findMany({
       where: { ownerId: user.id },
