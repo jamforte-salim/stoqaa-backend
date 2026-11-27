@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BillingCycle, SubscriptionStatus, SubscriptionTier } from '@prisma/client';
 import {
+  IsArray,
   IsBoolean,
   IsEmail,
   IsEnum,
@@ -51,11 +52,12 @@ export class CreatePlanDto {
 
   @ApiProperty({
     description:
-      'Feature gating config, e.g. { "reports": true, "data_export": false, "sales_history_days": 180 }.',
-    example: { reports: true, data_export: false, sales_history_days: 180 },
+      'Enabled feature names as an array of strings, e.g. ["reports", "data_export", "sales_history_days"]. Present = enabled, absent = disabled.',
+    example: ['reports', 'data_export', 'sales_history_days'],
   })
-  @IsObject()
-  features: Record<string, unknown>;
+  @IsArray()
+  @IsString({ each: true })
+  features: string[];
 
   @ApiPropertyOptional({
     description: 'Free trial length in days granted to new stores on this plan.',
@@ -110,10 +112,10 @@ export class PlanResponseDto {
   seats?: Record<string, number>;
 
   @ApiPropertyOptional({
-    description: 'Feature gating config.',
-    example: { reports: true, data_export: false, sales_history_days: 180 },
+    description: 'Enabled feature names as an array of strings.',
+    example: ['reports', 'data_export', 'sales_history_days'],
   })
-  features?: Record<string, unknown>;
+  features?: string[];
 
   @ApiPropertyOptional({ example: 14 })
   trialDays?: number;
@@ -159,12 +161,13 @@ export class UpdatePlanDto {
   seats?: Record<string, number>;
 
   @ApiPropertyOptional({
-    description: 'Feature gating config.',
-    example: { reports: true, data_export: false, sales_history_days: 180 },
+    description: 'Enabled feature names as an array of strings.',
+    example: ['reports', 'data_export', 'sales_history_days'],
   })
   @IsOptional()
-  @IsObject()
-  features?: Record<string, unknown>;
+  @IsArray()
+  @IsString({ each: true })
+  features?: string[];
 
   @ApiPropertyOptional({
     description: 'Free trial length in days.',

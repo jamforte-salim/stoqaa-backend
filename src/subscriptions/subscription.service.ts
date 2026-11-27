@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { ConfigService } from '@nestjs/config';
 import {
   BillingCycle,
   Prisma,
@@ -21,7 +22,7 @@ import {
   PlanResponseDto,
   UpdatePlanDto,
 } from '@app/dto';
-import { PrismaService, serviceResponse } from '@app/service';
+import { PrismaService, MailService, serviceResponse } from '@app/service';
 import { PaystackService } from './paystack.service';
 
 const GRACE_PERIOD_DAYS = 7;
@@ -52,6 +53,8 @@ export class SubscriptionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly paystack: PaystackService,
+    private readonly mail: MailService,
+    private readonly config: ConfigService,
   ) {}
 
   // ---------- Constants ----------
@@ -75,6 +78,14 @@ export class SubscriptionService {
   async getSubscription(storeId: string) {
     return this.prisma.subscription.findUnique({
       where: { storeId },
+      include: { plan: true },
+    });
+  }
+
+  /** Find a subscription by Paystack subscription code (for webhooks). */
+  async getSubscriptionByPaystackCode(paystackSubscriptionId: string) {
+    return this.prisma.subscription.findFirst({
+      where: { paystackSubscriptionId },
       include: { plan: true },
     });
   }
@@ -290,25 +301,32 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return true;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
-    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
-    return features[featureKey] === true;
+    const features = (sub.plan.features ?? []) as string[];
+    return features.includes(featureKey);
   }
 
-  /** Numeric/config limit for a feature (e.g. sales_history_days). */
+  /** Numeric/config limit for a feature (e.g. sales_history_months). */
   async getLimit(storeId: string, featureKey: string): Promise<unknown | null> {
     const sub = await this.getSubscription(storeId);
     if (!sub) return null;
     if (sub.status === SubscriptionStatus.RESTRICTED) return null;
-    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
-    return features[featureKey] ?? null;
+    const features = (sub.plan.features ?? []) as string[];
+    if (!features.includes(featureKey)) return null;
+    return true;
   }
 
   // ---------- Typed feature enforcement (Starter / Pro / Enterprise) ----------
 
   /** Sales history retention in months. null = unlimited. */
   async getSalesHistoryMonths(storeId: string): Promise<number | null> {
-    const val = await this.getLimit(storeId, 'sales_history_months');
-    return val === null ? null : (Number(val) || null);
+    const sub = await this.getSubscription(storeId);
+    if (!sub) return null;
+    if (sub.status === SubscriptionStatus.RESTRICTED) return null;
+    const features = (sub.plan.features ?? []) as string[];
+    if (features.includes('sales_history_unlimited')) return null;
+    if (features.includes('sales_history_24_months')) return 24;
+    if (features.includes('sales_history_6_months')) return 6;
+    return null;
   }
 
   /** Whether the store may export data (CSV/PDF). */
@@ -316,8 +334,8 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return false;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
-    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
-    return features['data_export'] === true;
+    const features = (sub.plan.features ?? []) as string[];
+    return features.includes('data_export');
   }
 
   /** Whether the store may use the multi-store dashboard. */
@@ -325,8 +343,8 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return false;
     if (sub.status === SubscriptionStatus.RESTRICTED) return false;
-    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
-    return features['multi_store_dashboard'] === true;
+    const features = (sub.plan.features ?? []) as string[];
+    return features.includes('multi_store_dashboard');
   }
 
   /** Inventory adjustment level: "basic" | "full" | "full+custom". */
@@ -334,8 +352,10 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return 'basic';
     if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
-    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
-    return (features['inventory_adjustment'] as string) ?? 'basic';
+    const features = (sub.plan.features ?? []) as string[];
+    if (features.includes('inventory_adjustment_full_custom')) return 'full+custom';
+    if (features.includes('inventory_adjustment_full')) return 'full';
+    return 'basic';
   }
 
   /** Reports level: "basic" | "full" | "full+scheduled". */
@@ -343,17 +363,22 @@ export class SubscriptionService {
     const sub = await this.getSubscription(storeId);
     if (!sub) return 'basic';
     if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
-    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
-    return (features['reports'] as string) ?? 'basic';
+    const features = (sub.plan.features ?? []) as string[];
+    if (features.includes('reports_full_scheduled')) return 'full+scheduled';
+    if (features.includes('reports_full')) return 'full';
+    return 'basic';
   }
 
   /** Roles allowed to add/edit products for this store's plan. */
   async getAllowedProductRoles(storeId: string): Promise<string[]> {
     const sub = await this.getSubscription(storeId);
     if (!sub) return [UserRole.ADMIN, UserRole.MANAGER];
-    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
-    const roles = features['allowed_product_roles'] as string[] | undefined;
-    return roles ?? [UserRole.ADMIN, UserRole.MANAGER];
+    const features = (sub.plan.features ?? []) as string[];
+    const productRoles = features.filter((f) => f.startsWith('product_role:'));
+    if (productRoles.length > 0) {
+      return productRoles.map((f) => f.replace('product_role:', ''));
+    }
+    return [UserRole.ADMIN, UserRole.MANAGER];
   }
 
   /** Throws if the store cannot export data. */
@@ -766,8 +791,9 @@ export class SubscriptionService {
   }
 
   /**
-   * Record a payment failure for a store. Starts a 3-day retry window;
-   * after that, the store enters grace/restricted mode like a downgrade.
+   * Record a payment failure for a store (3.5). Starts a 3-day retry window;
+   * sends email + in-app notice; after that, the store enters restricted mode
+   * like a downgrade (3.3), not immediate lockout.
    */
   async recordPaymentFailure(storeId: string, invoiceId: string, reason?: string) {
     const sub = await this.getSubscription(storeId);
@@ -783,9 +809,14 @@ export class SubscriptionService {
       data: {
         status: SubscriptionStatus.GRACE_PERIOD,
         gracePeriodEndsAt: retryEndsAt,
+        paymentFailedAt: now,
+        paymentFailureNoticeSent: false,
       },
       include: { plan: true },
     });
+
+    // Send email + in-app notice (best-effort, never blocks)
+    await this.sendPaymentFailureNotice(storeId, sub, invoiceId, reason, retryEndsAt);
 
     this.logger.log(
       `Payment failure recorded for store ${storeId}: invoice ${invoiceId}, reason ${reason ?? 'unknown'}. Retry window until ${retryEndsAt}`,
@@ -798,8 +829,57 @@ export class SubscriptionService {
         retryEndsAt,
         invoiceId,
         reason,
+        paymentFailedAt: now,
       },
     });
+  }
+
+  /**
+   * Send payment failure email + mark in-app notice as sent (3.5).
+   * Best-effort: never throws.
+   */
+  private async sendPaymentFailureNotice(
+    storeId: string,
+    sub: any,
+    invoiceId: string,
+    reason?: string,
+    retryEndsAt?: Date,
+  ) {
+    try {
+      const store = await this.prisma.store.findUnique({
+        where: { id: storeId },
+        select: { name: true, ownerId: true },
+      });
+      if (!store?.ownerId) return;
+
+      const owner = await this.prisma.user.findUnique({
+        where: { id: store.ownerId },
+        select: { email: true, name: true },
+      });
+      if (!owner?.email) return;
+
+      // Send email via MailService
+      await this.mail.sendPaymentFailureEmail({
+        to: owner.email,
+        storeName: store.name,
+        invoiceId,
+        reason: reason ?? 'Payment failed',
+        retryEndsAt: retryEndsAt ?? new Date(Date.now() + PAYMENT_RETRY_DAYS * 24 * 60 * 60 * 1000),
+      });
+
+      // Mark notice as sent (in-app flag)
+      await this.prisma.subscription.update({
+        where: { storeId },
+        data: { paymentFailureNoticeSent: true },
+      });
+
+      this.logger.log(`Payment failure email sent to ${owner.email} for store ${storeId}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send payment failure notice for store ${storeId}`,
+        error instanceof Error ? error.stack : error,
+      );
+    }
   }
 
   /**

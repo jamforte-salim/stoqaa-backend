@@ -186,10 +186,17 @@ export class PaymentsController {
         this.logger.warn(
           `Payment failed for subscription ${subscription.subscription_code}`,
         );
-        await this.subscriptions.updateFromPaystackWebhook(
+        // Find the store by Paystack subscription code, then start 3-day retry window
+        const sub = await this.subscriptions.getSubscriptionByPaystackCode(
           subscription.subscription_code,
-          { status: SubscriptionStatus.RESTRICTED },
         );
+        if (sub) {
+          await this.subscriptions.recordPaymentFailure(
+            sub.storeId,
+            data.invoice?.id ?? subscription.subscription_code,
+            data.invoice?.failure_reason ?? 'Payment failed',
+          );
+        }
         break;
       }
 

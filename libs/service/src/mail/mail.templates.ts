@@ -182,3 +182,62 @@ export function storeVerificationTemplate({
     html: layout({ title: 'Verify your store', preview: `Your ${safeStore} verification code is ${code}`, bodyHtml }),
   };
 }
+
+export interface PaymentFailureEmailParams {
+  storeName: string;
+  invoiceId: string;
+  reason: string;
+  retryEndsAt: Date;
+  appUrl?: string;
+}
+
+/** Payment failure notice email (3-day retry window). */
+export function paymentFailureEmailTemplate({
+  storeName,
+  invoiceId,
+  reason,
+  retryEndsAt,
+  appUrl,
+}: PaymentFailureEmailParams): { subject: string; html: string } {
+  const safeStore = escapeHtml(storeName || 'your store');
+  const retryEnds = retryEndsAt.toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Update Payment →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Payment Failed — Action Required</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      Your subscription payment for <strong style="color:${BRAND.text};">${safeStore}</strong> could not be processed (${escapeHtml(reason)}).
+    </p>
+    <div style="text-align:center;background-color:${BRAND.surface};border:1px dashed ${BRAND.border};border-radius:14px;padding:24px 16px;margin:8px 0 4px;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.muted};margin-bottom:10px;">Retry window expires</div>
+      <div style="font-size:18px;font-weight:700;color:${BRAND.accent};">${escapeHtml(retryEnds)}</div>
+    </div>
+    <p style="margin:16px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      Invoice: <strong style="color:${BRAND.text};">${escapeHtml(invoiceId)}</strong>
+    </p>
+    <p style="margin:16px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      You have 3 days to update your payment method. After that, your store will enter restricted mode (checkout still works, but seats and gated features will be limited).
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      If you didn’t expect this, please contact support.
+    </p>
+  `;
+
+  return {
+    subject: `Payment failed for ${safeStore} — update your payment method`,
+    html: layout({ title: 'Payment failed', preview: `Your payment for ${safeStore} failed. You have 3 days to update your payment method before restricted mode.`, bodyHtml }),
+  };
+}

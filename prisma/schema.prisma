@@ -434,6 +434,9 @@ model Subscription {
   paystackCustomerId String?
   // Paystack subscription code for recurring billing
   paystackSubscriptionId String?
+  // Payment failure tracking (3.5: 3-day retry window with email + in-app notice)
+  paymentFailedAt          DateTime?
+  paymentFailureNoticeSent Boolean          @default(false)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 

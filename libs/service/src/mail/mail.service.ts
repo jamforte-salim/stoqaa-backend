@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { loginWelcomeTemplate, storeVerificationTemplate } from './mail.templates';
+import {
+  loginWelcomeTemplate,
+  paymentFailureEmailTemplate,
+  storeVerificationTemplate,
+} from './mail.templates';
 
 interface SendParams {
   to: string;
@@ -21,6 +25,14 @@ export interface SendLoginWelcomeParams {
   name: string;
   role: string;
   loginAt: Date;
+}
+
+export interface SendPaymentFailureEmailParams {
+  to: string;
+  storeName: string;
+  invoiceId: string;
+  reason: string;
+  retryEndsAt: Date;
 }
 
 /**
@@ -84,6 +96,22 @@ export class MailService {
     const sent = await this.send({ to: params.to, subject, html });
     if (sent) {
       this.logger.log(`Login welcome email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Send the payment failure notice email (3-day retry window). */
+  async sendPaymentFailureEmail(params: SendPaymentFailureEmailParams): Promise<boolean> {
+    const { subject, html } = paymentFailureEmailTemplate({
+      storeName: params.storeName,
+      invoiceId: params.invoiceId,
+      reason: params.reason,
+      retryEndsAt: params.retryEndsAt,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Payment failure email sent to ${params.to}`);
     }
     return sent;
   }
