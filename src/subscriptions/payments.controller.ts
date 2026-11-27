@@ -131,8 +131,36 @@ export class PaymentsController {
     },
   })
   async verify(@CurrentUser() user: AuthUser, @Body() dto: VerifyPaymentDto) {
-    const tx = await this.paystack.verifyTransaction(dto.reference);
-    this.logger.log(`Verify transaction ${dto.reference}: tx=${!!tx}, status=${tx?.status}`);
+    let tx: any = null;
+    let verifyError: string | null = null;
+
+    // Try PayStack transaction verify API
+    try {
+      const res = await fetch(
+        `https://api.paystack.co/transaction/verify/${dto.reference}`,
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          },
+        },
+      );
+      const data = (await res.json()) as any;
+      this.logger.log(
+        `PayStack verify API: res.ok=${res.ok}, data.status=${data.status}, data.message=${data.message}`,
+      );
+      if (res.ok && data.status) {
+        tx = data.data;
+      } else {
+        verifyError = data.message ?? 'Unknown error';
+      }
+    } catch (error) {
+      verifyError = error instanceof Error ? error.message : String(error);
+      this.logger.error('PayStack verify fetch error', verifyError);
+    }
+
+    this.logger.log(
+      `Verify transaction ${dto.reference}: tx=${!!tx}, status=${tx?.status}, verifyError=${verifyError}`,
+    );
     if (tx && tx.status === 'success') {
       // Payment succeeded — activate the user's subscription from metadata planId
       const rawMeta = tx.metadata;
