@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -467,6 +468,49 @@ export class StoreOwnerController {
     summary: 'Bulk-add staff to a store',
     description:
       'Each member follows the same rules as POST /stores/:storeId/staff — cashiers need checkoutPin, others need email + password.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        members: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', example: 'Jane Doe' },
+              role: { type: 'string', example: 'CASHIER' },
+              checkoutPin: { type: 'string', example: '1234' },
+              cashierId: { type: 'string', example: '0001' },
+              username: { type: 'string', example: 'jane.doe' },
+              email: { type: 'string', example: 'jane@example.com' },
+              password: { type: 'string', example: 'Pass@123' },
+            },
+          },
+        },
+      },
+    },
+    examples: {
+      'staff-bulk': {
+        value: {
+          members: [
+            {
+              name: 'Jane Doe',
+              role: 'CASHIER',
+              checkoutPin: '1234',
+              cashierId: '0001',
+            },
+            {
+              name: 'John Manager',
+              role: 'MANAGER',
+              username: 'john.manager',
+              email: 'john@example.com',
+              password: 'Pass@123',
+            },
+          ],
+        },
+      },
+    },
   })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   addTeam(
