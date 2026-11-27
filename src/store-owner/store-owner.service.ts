@@ -139,19 +139,23 @@ export class StoreOwnerService {
       orderBy: { createdAt: 'asc' },
     });
 
+    const subscription = await this.subscriptions.getSubscription(user.id);
+    const hasTrial = !!subscription;
     const hasBusiness = businesses.length > 0;
     const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
     const primary = businesses[0];
 
     const steps = [
       { step: 'REGISTER', completed: true },
+      { step: 'SUBSCRIBE', completed: hasTrial },
       { step: 'CREATE_BUSINESS', completed: hasBusiness },
       { step: 'CREATE_STORE', completed: storeCount > 0 },
       { step: 'ADD_STAFF', completed: storeCount > 0 },
     ];
 
-    let currentStep = 'CREATE_BUSINESS';
-    if (!hasBusiness) currentStep = 'CREATE_BUSINESS';
+    let currentStep = 'SUBSCRIBE';
+    if (!hasTrial) currentStep = 'SUBSCRIBE';
+    else if (!hasBusiness) currentStep = 'CREATE_BUSINESS';
     else if (storeCount === 0) currentStep = 'CREATE_STORE';
     else currentStep = 'COMPLETED';
 
@@ -1095,9 +1099,23 @@ export class StoreOwnerService {
     return store;
   }
 
-  createBusiness(user: AuthUser, dto: CreateBusinessDto) {
+  async createBusiness(user: AuthUser, dto: CreateBusinessDto) {
     this.assertOwner(user);
+    const subscription = await this.subscriptions.getSubscription(user.id);
+    if (!subscription) {
+      throw new ForbiddenException(
+        'You must start a free trial before creating a business. Subscribe first.',
+      );
+    }
     return this.businesses.create(user, dto);
+  }
+
+  async subscribe(user: AuthUser) {
+    this.assertOwner(user);
+    await this.subscriptions.startTrial(user.id);
+    return serviceResponse({
+      message: 'Free trial started (14 days). No payment required.',
+    });
   }
 
   listBusinesses(user: AuthUser) {

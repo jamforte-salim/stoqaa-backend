@@ -71,7 +71,7 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Onboarding progress',
     description:
-      'After register → create business (businessId) → create store (organizationId) → add staff.',
+      'After register → start free trial (subscribe) → create business (businessId) → create store (organizationId) → add staff.',
   })
   @ApiOkResponse({ type: OnboardingStatusResponseDto })
   onboarding(@CurrentUser() user: AuthUser) {
@@ -80,7 +80,7 @@ export class StoreOwnerController {
 
   @Post('businesses')
   @ApiOperation({
-    summary: 'Create business profile (step 2)',
+    summary: 'Create business profile (step 3)',
     description:
       'Provide businessName and ownerName. Returns businessId. Each store location gets its own organizationId when created.',
   })
@@ -90,6 +90,24 @@ export class StoreOwnerController {
     @Body() dto: CreateBusinessDto,
   ) {
     return this.owner.createBusiness(user, dto);
+  }
+
+  @Post('subscribe')
+  @ApiOperation({
+    summary: 'Start free trial (step 2)',
+    description:
+      'Start a 14-day free trial on the Pro plan. No payment required. Must be done after registration and before creating a business.',
+  })
+  @ApiOkResponse({
+    description: 'Free trial started',
+    schema: {
+      example: {
+        message: 'Free trial started (14 days). No payment required.',
+      },
+    },
+  })
+  async subscribe(@CurrentUser() user: AuthUser) {
+    return this.owner.subscribe(user);
   }
 
   // ─── Session & dashboard ─────────────────────────────────────────────────

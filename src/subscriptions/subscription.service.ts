@@ -433,21 +433,21 @@ export class SubscriptionService {
   // ---------- Trial provisioning ----------
 
   /**
-   * Start (or restart) a store's free trial on the given tier's plan.
+   * Start (or restart) a user's free trial on the given tier's plan.
    * Creates a default plan if the tier has not been configured by an admin.
-   * Checks freeTrialUsed so a store cannot get another free trial.
+   * Checks freeTrialUsed so a user cannot get another free trial.
    */
   async startTrial(
-    storeId: string,
+    userId: string,
     tier: SubscriptionTier = SubscriptionTier.PRO,
   ): Promise<void> {
     const existing = await this.prisma.subscription.findUnique({
-      where: { userId: storeId },
+      where: { userId },
       select: { freeTrialUsed: true, status: true, tier: true },
     });
     if (existing?.freeTrialUsed) {
       throw new ForbiddenException(
-        'Free trial has already been used for this store.',
+        'Free trial has already been used for this user.',
       );
     }
 
@@ -458,7 +458,7 @@ export class SubscriptionService {
     );
 
     await this.prisma.subscription.upsert({
-      where: { userId: storeId },
+      where: { userId },
       update: {
         planId: plan.id,
         tier: plan.tier,
@@ -468,7 +468,7 @@ export class SubscriptionService {
         freeTrialStartedAt: now,
       },
       create: {
-        userId: storeId,
+        userId,
         planId: plan.id,
         tier: plan.tier,
         status: SubscriptionStatus.TRIALING,
