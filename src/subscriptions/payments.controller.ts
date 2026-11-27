@@ -134,11 +134,26 @@ export class PaymentsController {
     const tx = await this.paystack.verifyTransaction(dto.reference);
     this.logger.log(`Verify transaction ${dto.reference}: tx=${!!tx}, status=${tx?.status}`);
     if (tx && tx.status === 'success') {
+      // Payment succeeded — activate the user's subscription from metadata planId
+      const rawMeta = tx.metadata;
+      const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta ?? '{}') : (rawMeta ?? {});
+      const planId = meta?.planId as string | undefined;
+      if (planId) {
+        const plan = await this.subscriptions.getPlan(planId);
+        if (plan?.planCode) {
+          await this.subscriptions.activateSubscriptionFromPaystackCharge({
+            userId: user.id,
+            planCode: plan.planCode,
+            customerCode: tx.customer?.customer_code,
+            subscriptionCode: tx.subscription?.subscription_code ?? tx.subscription_code,
+            status: SubscriptionStatus.ACTIVE,
+          });
+        }
+      }
       return { message: 'Payment verified', data: { verified: true, reference: tx.reference, metadata: tx.metadata } };
     }
 
-    // PayStack verify may fail due to timing; the charge.success webhook
-    // activates the subscription asynchronously. Check local DB as fallback.
+    // PayStack verify may fail due to timing; check local DB as fallback.
     const sub = await this.subscriptions.getSubscription(user.id);
     this.logger.log(`Local subscription: ${sub?.id}, status=${sub?.status}, paystackSubId=${sub?.paystackSubscriptionId}`);
     if (sub && sub.status === SubscriptionStatus.ACTIVE) {
