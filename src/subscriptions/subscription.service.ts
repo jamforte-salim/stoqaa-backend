@@ -634,14 +634,26 @@ export class SubscriptionService {
     }
 
     const now = new Date();
-    const updated = await this.prisma.subscription.update({
+    const updated = await this.prisma.subscription.upsert({
       where: { userId: userId },
-      data: {
+      update: {
         paystackCustomerId: customerCode,
         paystackSubscriptionId,
+        planId: plan.id,
         tier: plan.tier,
         billingCycle,
         status,
+        currentPeriodStart,
+        currentPeriodEnd,
+      },
+      create: {
+        userId: userId,
+        planId: plan.id,
+        tier: plan.tier,
+        billingCycle,
+        status,
+        paystackCustomerId: customerCode,
+        paystackSubscriptionId,
         currentPeriodStart,
         currentPeriodEnd,
       },
