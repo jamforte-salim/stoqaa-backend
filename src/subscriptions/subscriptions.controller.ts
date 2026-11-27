@@ -21,6 +21,7 @@ import { CurrentUser, AuthUser, Public, Roles } from '@app/decorator';
 import {
   ChangeSubscriptionDto,
   CancelSubscriptionDto,
+  CreateSubscriptionDto,
   PaymentFailureDto,
 } from '@app/dto';
 import { SubscriptionService } from './subscription.service';
@@ -58,6 +59,25 @@ export class SubscriptionsController {
     const plan = await this.subscriptions.getPlan(id);
     if (!plan) return { message: 'Plan not found', data: null };
     return { message: 'Plan retrieved', data: plan };
+  }
+
+  @Post('subscribe')
+  @ApiBearerAuth('access-token')
+  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Subscribe a store to a plan (creates Paystack subscription)',
+    description:
+      'Creates a Paystack customer and subscription for the store. Requires a plan with a Paystack planCode.',
+  })
+  @ApiOkResponse({ description: 'Subscription created' })
+  async createSubscription(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateSubscriptionDto,
+  ) {
+    if (!user.storeId) {
+      throw new Error('No store context');
+    }
+    return this.subscriptions.createSubscription(user.storeId, dto);
   }
 
   // ---------- Owner-only subscription management ----------

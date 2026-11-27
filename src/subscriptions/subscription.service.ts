@@ -14,7 +14,12 @@ import {
   UserRole,
 } from '@prisma/client';
 
-import { CreatePlanDto, PlanResponseDto, UpdatePlanDto } from '@app/dto';
+import {
+  CreatePlanDto,
+  CreateSubscriptionDto,
+  PlanResponseDto,
+  UpdatePlanDto,
+} from '@app/dto';
 import { PrismaService, serviceResponse } from '@app/service';
 import { PaystackService } from './paystack.service';
 
@@ -311,6 +316,152 @@ export class SubscriptionService {
         trialEndsAt,
       },
     });
+  }
+
+  /**
+   * Create a Paystack subscription for a store.
+   * 1. Creates a Paystack customer for the store owner email
+   * 2. Creates a Paystack subscription using the plan's planCode
+   * 3. Saves customerCode + subscriptionCode to the Subscription record
+   */
+  async createSubscription(
+    storeId: string,
+    dto: CreateSubscriptionDto,
+  ) {
+    const sub = await this.getSubscription(storeId);
+    if (!sub) throw new NotFoundException('No subscription found for store');
+
+    const plan = await this.prisma.plan.findUnique({
+      where: { id: sub.planId },
+    });
+    if (!plan?.planCode) {
+      throw new NotFoundException(
+        'Plan has no Paystack planCode. Please configure the plan first.',
+      );
+    }
+
+    // Create Paystack customer
+    const customerCode = await this.paystack.createCustomer({
+      email: dto.email,
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      phone: dto.phone,
+    });
+    if (!customerCode) {
+      throw new Error('Failed to create Paystack customer');
+    }
+
+    // Determine billing cycle interval for Paystack
+    const interval = this.mapBillingCycleToInterval(dto.billingCycle);
+
+    // Create Paystack subscription
+    const paystackSub = await this.paystack.createSubscription({
+      customer: customerCode,
+      plan: plan.planCode,
+    });
+    if (!paystackSub) {
+      throw new Error('Failed to create Paystack subscription');
+    }
+
+    const now = new Date();
+    const updated = await this.prisma.subscription.update({
+      where: { storeId },
+      data: {
+        paystackCustomerId: customerCode,
+        paystackSubscriptionId: paystackSub.subscription_code,
+        tier: plan.tier,
+        billingCycle: dto.billingCycle,
+        status: SubscriptionStatus.ACTIVE,
+        currentPeriodStart: now,
+        currentPeriodEnd: this.addBillingPeriod(now, dto.billingCycle),
+      },
+      include: { plan: true },
+    });
+
+    return serviceResponse({
+      message: 'Subscription created successfully',
+      data: {
+        id: updated.id,
+        tier: updated.tier,
+        billingCycle: updated.billingCycle,
+        status: updated.status,
+        paystackCustomerId: updated.paystackCustomerId,
+        paystackSubscriptionId: updated.paystackSubscriptionId,
+        currentPeriodStart: updated.currentPeriodStart,
+        currentPeriodEnd: updated.currentPeriodEnd,
+        subscriptionCode: paystackSub.subscription_code,
+        emailToken: paystackSub.email_token,
+        nextPaymentDate: paystackSub.next_payment_date,
+      },
+    });
+  }
+
+  private mapBillingCycleToInterval(
+    cycle: BillingCycle,
+  ): 'monthly' | 'quarterly' | 'annually' {
+    switch (cycle) {
+      case BillingCycle.ANNUAL:
+        return 'annually';
+      case BillingCycle.QUARTERLY:
+        return 'quarterly';
+      case BillingCycle.MONTHLY:
+      default:
+        return 'monthly';
+    }
+  }
+
+  /**
+   * Update a subscription record from a Paystack webhook event.
+   * Matches by paystackSubscriptionId (subscription code).
+   */
+  async updateFromPaystackWebhook(
+    paystackSubscriptionId: string,
+    updates: Partial<{
+      status: SubscriptionStatus;
+      paystackCustomerId: string;
+      paystackSubscriptionId: string;
+    }>,
+  ) {
+    const sub = await this.prisma.subscription.findFirst({
+      where: { paystackSubscriptionId },
+    });
+    if (!sub) {
+      this.logger.warn(
+        `No local subscription found for Paystack ID ${paystackSubscriptionId}`,
+      );
+      return null;
+    }
+
+    return this.prisma.subscription.update({
+      where: { id: sub.id },
+      data: {
+        status: updates.status ?? sub.status,
+        paystackCustomerId:
+          updates.paystackCustomerId ?? sub.paystackCustomerId,
+        paystackSubscriptionId:
+          updates.paystackSubscriptionId ?? sub.paystackSubscriptionId,
+      },
+      include: { plan: true },
+    });
+  }
+
+  mapPaystackStatusToInternal(
+    status: string,
+  ): SubscriptionStatus {
+    switch (status?.toLowerCase()) {
+      case 'active':
+        return SubscriptionStatus.ACTIVE;
+      case 'non-renewing':
+        return SubscriptionStatus.ACTIVE;
+      case 'attention':
+        return SubscriptionStatus.GRACE_PERIOD;
+      case 'completed':
+        return SubscriptionStatus.CANCELED;
+      case 'cancelled':
+        return SubscriptionStatus.CANCELED;
+      default:
+        return SubscriptionStatus.RESTRICTED;
+    }
   }
 
   /** Ensure a plan exists for the tier; create a default one if missing. */

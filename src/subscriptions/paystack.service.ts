@@ -198,6 +198,123 @@ export class PaystackService {
     return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
   }
 
+  /** Create a customer on Paystack. Returns customer code. */
+  async createCustomer(params: {
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+  }): Promise<string | null> {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(`${this.baseUrl}/customer`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.secretKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: params.email,
+          first_name: params.firstName,
+          last_name: params.lastName,
+          phone: params.phone,
+        }),
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok || !data.status) {
+        this.logger.error(`Paystack create customer failed: ${data.message}`);
+        return null;
+      }
+      return data.data.customer_code;
+    } catch (error) {
+      this.logger.error('Paystack create customer error', error instanceof Error ? error.stack : error);
+      return null;
+    }
+  }
+
+  /** Create a subscription on Paystack. Returns subscription object. */
+  async createSubscription(params: {
+    customer: string; // customer code
+    plan: string; // plan code
+    authorization?: string; // authorization code
+    startDate?: string; // ISO date string
+  }): Promise<any | null> {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(`${this.baseUrl}/subscription`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.secretKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          customer: params.customer,
+          plan: params.plan,
+          authorization: params.authorization,
+          start_date: params.startDate,
+        }),
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok || !data.status) {
+        this.logger.error(`Paystack create subscription failed: ${data.message}`);
+        return null;
+      }
+      return data.data;
+    } catch (error) {
+      this.logger.error('Paystack create subscription error', error instanceof Error ? error.stack : error);
+      return null;
+    }
+  }
+
+  /** Disable (cancel) a subscription on Paystack. */
+  async disableSubscription(
+    subscriptionCode: string,
+    token?: string,
+  ): Promise<any | null> {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(`${this.baseUrl}/subscription/disable`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.secretKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          code: subscriptionCode,
+          token,
+        }),
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok || !data.status) {
+        this.logger.error(`Paystack disable subscription failed: ${data.message}`);
+        return null;
+      }
+      return data.data;
+    } catch (error) {
+      this.logger.error('Paystack disable subscription error', error instanceof Error ? error.stack : error);
+      return null;
+    }
+  }
+
+  /** Fetch a subscription from Paystack. */
+  async getSubscription(subscriptionCodeOrId: string): Promise<any | null> {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(`${this.baseUrl}/subscription/${subscriptionCodeOrId}`, {
+        headers: { Authorization: `Bearer ${this.secretKey}` },
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok || !data.status) {
+        this.logger.warn(`Paystack get subscription failed: ${data.message}`);
+        return null;
+      }
+      return data.data;
+    } catch (error) {
+      this.logger.error('Paystack get subscription error', error instanceof Error ? error.stack : error);
+      return null;
+    }
+  }
+
   private generateReference(): string {
     return `stoq_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   }

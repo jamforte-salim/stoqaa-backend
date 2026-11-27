@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
+import { SubscriptionStatus } from '@prisma/client';
 
 import { CurrentUser, AuthUser } from '@app/decorator';
 import { PaystackService } from './paystack.service';
@@ -122,11 +123,92 @@ export class PaymentsController {
     }
 
     const event = JSON.parse(payload);
-    if (event.event === 'charge.success') {
-      const { reference, metadata } = event.data;
-      // Here you would mark the business/subscription as paid
-      this.logger.log(`Payment successful: ${reference}`, metadata);
+    const { event: eventType, data } = event;
+
+    // Handle subscription lifecycle events
+    switch (eventType) {
+      case 'subscription.create': {
+        const { subscription_code, customer, plan, status } = data;
+        this.logger.log(
+          `Paystack subscription created: ${subscription_code} for customer ${customer.customer_code}`,
+        );
+        // Update our subscription record with Paystack data
+        await this.subscriptions.updateFromPaystackWebhook(
+          subscription_code,
+          {
+            status: this.subscriptions.mapPaystackStatusToInternal(status),
+            paystackSubscriptionId: subscription_code,
+            paystackCustomerId: customer.customer_code,
+          },
+        );
+        break;
+      }
+
+      case 'charge.success': {
+        const { reference, metadata, plan } = data;
+        this.logger.log(`Payment successful: ${reference}`, metadata);
+        // If this was a subscription initialization with a plan code
+        if (plan?.plan_code) {
+          await this.subscriptions.updateFromPaystackWebhook(
+            plan.plan_code,
+            { status: SubscriptionStatus.ACTIVE },
+          );
+        }
+        break;
+      }
+
+      case 'invoice.create': {
+        const { subscription, status } = data;
+        this.logger.log(
+          `Invoice created for subscription ${subscription.subscription_code}, status: ${status}`,
+        );
+        break;
+      }
+
+      case 'invoice.payment_failed': {
+        const { subscription } = data;
+        this.logger.warn(
+          `Payment failed for subscription ${subscription.subscription_code}`,
+        );
+        await this.subscriptions.updateFromPaystackWebhook(
+          subscription.subscription_code,
+          { status: SubscriptionStatus.RESTRICTED },
+        );
+        break;
+      }
+
+      case 'invoice.update': {
+        const { subscription, status } = data;
+        this.logger.log(
+          `Invoice updated for subscription ${subscription.subscription_code}, status: ${status}`,
+        );
+        break;
+      }
+
+      case 'subscription.not_renew': {
+        const { subscription_code } = data;
+        this.logger.log(
+          `Subscription ${subscription_code} will not renew`,
+        );
+        break;
+      }
+
+      case 'subscription.disable': {
+        const { subscription_code, status } = data;
+        this.logger.log(
+          `Subscription ${subscription_code} disabled`,
+        );
+        await this.subscriptions.updateFromPaystackWebhook(
+          subscription_code,
+          { status: SubscriptionStatus.CANCELED },
+        );
+        break;
+      }
+
+      default:
+        this.logger.log(`Unhandled Paystack event: ${eventType}`);
     }
+
     return { message: 'Webhook received' };
   }
 }

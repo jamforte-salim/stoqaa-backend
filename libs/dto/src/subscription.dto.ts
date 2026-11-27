@@ -2,8 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BillingCycle, SubscriptionStatus, SubscriptionTier } from '@prisma/client';
 import {
   IsBoolean,
+  IsEmail,
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
@@ -193,6 +195,97 @@ export class ChangeSubscriptionDto {
   @ApiProperty({ enum: BillingCycle, example: BillingCycle.MONTHLY })
   @IsEnum(BillingCycle)
   billingCycle: BillingCycle;
+}
+
+export class CreateSubscriptionDto {
+  @ApiProperty({
+    description: 'Email of the customer (store owner) to subscribe',
+    example: 'owner@example.com',
+  })
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
+  @ApiProperty({
+    description: 'Plan tier to subscribe to',
+    enum: SubscriptionTier,
+    example: SubscriptionTier.PRO,
+  })
+  @IsEnum(SubscriptionTier)
+  tier: SubscriptionTier;
+
+  @ApiProperty({
+    description: 'Billing cycle',
+    enum: BillingCycle,
+    example: BillingCycle.MONTHLY,
+  })
+  @IsEnum(BillingCycle)
+  billingCycle: BillingCycle;
+
+  @ApiPropertyOptional({
+    description: 'Optional first name of the customer',
+    example: 'John',
+  })
+  @IsOptional()
+  @IsString()
+  firstName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional last name of the customer',
+    example: 'Doe',
+  })
+  @IsOptional()
+  @IsString()
+  lastName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Optional phone number of the customer',
+    example: '+2348012345678',
+  })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+}
+
+export class SubscriptionDetailsDto {
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+
+  @ApiProperty({ example: 'PRO' })
+  tier: SubscriptionTier;
+
+  @ApiProperty({ example: 'MONTHLY' })
+  billingCycle: BillingCycle;
+
+  @ApiProperty({ example: 'ACTIVE' })
+  status: SubscriptionStatus;
+
+  @ApiPropertyOptional({
+    description: 'Paystack customer code',
+    example: 'CUS_00w4ath3e2ukno4',
+  })
+  paystackCustomerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Paystack subscription code',
+    example: 'SUB_fq7dbe8tju0i1v8',
+  })
+  paystackSubscriptionId?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  currentPeriodEnd?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  trialEndsAt?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  gracePeriodEndsAt?: Date;
+
+  @ApiPropertyOptional()
+  createdAt?: Date;
+
+  @ApiPropertyOptional()
+  updatedAt?: Date;
 }
 
 export class CancelSubscriptionDto {

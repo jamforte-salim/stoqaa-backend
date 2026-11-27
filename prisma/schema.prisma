@@ -428,6 +428,10 @@ model Subscription {
   currentPeriodEnd   DateTime?
   gracePeriodEndsAt  DateTime?
   seatsPurchased     Json?
+  // Paystack customer code for the store owner
+  paystackCustomerId String?
+  // Paystack subscription code for recurring billing
+  paystackSubscriptionId String?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
