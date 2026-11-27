@@ -15,6 +15,10 @@ import {
   AdjustStockDto,
   CreateProductDto,
   InventoryManagerProductQueryDto,
+<<<<<<< HEAD
+=======
+  RequestAdjustmentCodeDto,
+>>>>>>> feature-x
   UpdateProductDto,
 } from '@app/dto';
 import { PrismaService, serviceResponse } from '@app/service';
@@ -170,7 +174,11 @@ export class InventoryManagerService {
     });
   }
 
+<<<<<<< HEAD
   getProduct(user: AuthUser, productId: number) {
+=======
+  getProduct(user: AuthUser, productId: string) {
+>>>>>>> feature-x
     return this.products.findOne(user, productId).then((res) =>
       serviceResponse({
         message: res.message,
@@ -202,7 +210,11 @@ export class InventoryManagerService {
 
   updateProduct(
     user: AuthUser,
+<<<<<<< HEAD
     productId: number,
+=======
+    productId: string,
+>>>>>>> feature-x
     dto: UpdateProductDto,
     image?: Express.Multer.File,
   ) {
@@ -214,7 +226,11 @@ export class InventoryManagerService {
     );
   }
 
+<<<<<<< HEAD
   deactivateProduct(user: AuthUser, productId: number) {
+=======
+  deactivateProduct(user: AuthUser, productId: string) {
+>>>>>>> feature-x
     return this.products.remove(user, productId).then((res) =>
       serviceResponse({ message: 'Product deactivated', data: res.data }),
     );
@@ -234,7 +250,11 @@ export class InventoryManagerService {
 
   previewAdjust(
     user: AuthUser,
+<<<<<<< HEAD
     productId: number,
+=======
+    productId: string,
+>>>>>>> feature-x
     type: InventoryAdjustmentType,
     quantity: number,
   ) {
@@ -269,6 +289,7 @@ export class InventoryManagerService {
       });
   }
 
+<<<<<<< HEAD
   adjustStock(user: AuthUser, dto: AdjustStockDto) {
     if (!dto.pin) {
       throw new BadRequestException(
@@ -283,6 +304,21 @@ export class InventoryManagerService {
   }
 
   private async buildSummary(storeId: number) {
+=======
+  async adjustStock(user: AuthUser, dto: AdjustStockDto) {
+    return this.inventory.adjust(user, dto);
+  }
+
+  async requestAdjustmentCode(actor: AuthUser, dto: RequestAdjustmentCodeDto) {
+    return this.inventory.requestAdjustmentCode(actor, dto);
+  }
+
+  listAdjustments(user: AuthUser, productId?: string) {
+    return this.inventory.listAdjustments(user, productId);
+  }
+
+  private async buildSummary(storeId: string) {
+>>>>>>> feature-x
     const rows = await this.prisma.inventory.findMany({
       where: { storeId, product: { active: true } },
       include: { product: true },
@@ -309,7 +345,11 @@ export class InventoryManagerService {
   private mapRow(r: {
     quantity: number;
     product: {
+<<<<<<< HEAD
       id: number;
+=======
+      id: string;
+>>>>>>> feature-x
       name: string;
       barcode: string | null;
       sellingPrice: Prisma.Decimal;
@@ -331,7 +371,11 @@ export class InventoryManagerService {
   }
 
   private mapRowFromProduct(product: {
+<<<<<<< HEAD
     id: number;
+=======
+    id: string;
+>>>>>>> feature-x
     name: string;
     barcode: string | null;
     sellingPrice: Prisma.Decimal;

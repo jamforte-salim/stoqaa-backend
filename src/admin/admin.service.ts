@@ -16,9 +16,17 @@ import {
   AdminStoresQueryDto,
   AdminUpdateBusinessDto,
   BulkCreateStaffDto,
+<<<<<<< HEAD
   CreateStaffDto,
   ManagerReportPeriod,
   UpdateAdminProfileDto,
+=======
+  CreatePlanDto,
+  CreateStaffDto,
+  ManagerReportPeriod,
+  UpdateAdminProfileDto,
+  UpdatePlanDto,
+>>>>>>> feature-x
   UpdateStoreOwnerDto,
 } from '@app/dto';
 import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
@@ -29,6 +37,10 @@ import {
 } from '../manager/manager-report.util';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { StoresService } from '../stores/stores.service';
+<<<<<<< HEAD
+=======
+import { SubscriptionService } from '../subscriptions/subscription.service';
+>>>>>>> feature-x
 
 const COMPLETED_SALE: SaleStatus[] = [
   SaleStatus.COMPLETED,
@@ -56,8 +68,32 @@ export class AdminService {
     private readonly prisma: PrismaService,
     private readonly analytics: StoreAnalyticsService,
     private readonly stores: StoresService,
+<<<<<<< HEAD
   ) {}
 
+=======
+    private readonly subscriptions: SubscriptionService,
+  ) {}
+
+  // ─── Subscription plans (admin-managed) ─────────────────────────────────────
+
+  listPlans() {
+    return this.subscriptions.listPlans();
+  }
+
+  createPlan(dto: CreatePlanDto) {
+    return this.subscriptions.createPlan(dto);
+  }
+
+  updatePlan(id: string, dto: UpdatePlanDto) {
+    return this.subscriptions.updatePlan(id, dto);
+  }
+
+  deletePlan(id: string) {
+    return this.subscriptions.deletePlan(id);
+  }
+
+>>>>>>> feature-x
   // ─── Profile ───────────────────────────────────────────────────────────────
 
   async getProfile(user: AuthUser) {
@@ -277,7 +313,11 @@ export class AdminService {
     });
   }
 
+<<<<<<< HEAD
   async getOwner(id: number) {
+=======
+  async getOwner(id: string) {
+>>>>>>> feature-x
     const owner = await this.prisma.user.findFirst({
       where: { id, role: UserRole.STORE_OWNER },
       select: {
@@ -328,7 +368,11 @@ export class AdminService {
     });
   }
 
+<<<<<<< HEAD
   async updateOwner(id: number, dto: UpdateStoreOwnerDto) {
+=======
+  async updateOwner(id: string, dto: UpdateStoreOwnerDto) {
+>>>>>>> feature-x
     const existing = await this.prisma.user.findFirst({
       where: { id, role: UserRole.STORE_OWNER },
     });
@@ -513,7 +557,11 @@ export class AdminService {
     return this.stores.createTeam(actor, organizationId, dto);
   }
 
+<<<<<<< HEAD
   async getBusiness(actor: AuthUser, id: number) {
+=======
+  async getBusiness(actor: AuthUser, id: string) {
+>>>>>>> feature-x
     const business = await this.prisma.business.findUnique({
       where: { id },
       include: {
@@ -609,7 +657,11 @@ export class AdminService {
     });
   }
 
+<<<<<<< HEAD
   async updateBusiness(id: number, dto: AdminUpdateBusinessDto) {
+=======
+  async updateBusiness(id: string, dto: AdminUpdateBusinessDto) {
+>>>>>>> feature-x
     const business = await this.prisma.business.findUnique({ where: { id } });
     if (!business) throw new NotFoundException('Business not found');
 
@@ -733,7 +785,11 @@ export class AdminService {
     });
   }
 
+<<<<<<< HEAD
   async getOrder(id: number) {
+=======
+  async getOrder(id: string) {
+>>>>>>> feature-x
     const sale = await this.prisma.sale.findUnique({
       where: { id },
       include: {
@@ -887,7 +943,11 @@ export class AdminService {
 
   private mapProductRow(
     p: {
+<<<<<<< HEAD
       id: number;
+=======
+      id: string;
+>>>>>>> feature-x
       name: string;
       barcode: string | null;
       sellingPrice: Prisma.Decimal;
@@ -914,9 +974,15 @@ export class AdminService {
   }
 
   private async resolveStoreIds(query: {
+<<<<<<< HEAD
     businessId?: number;
     organizationId?: string;
   }): Promise<number[]> {
+=======
+    businessId?: string;
+    organizationId?: string;
+  }): Promise<string[]> {
+>>>>>>> feature-x
     if (query.organizationId) {
       const store = await this.prisma.store.findUnique({
         where: { organizationId: query.organizationId },
@@ -959,7 +1025,11 @@ export class AdminService {
     };
   }
 
+<<<<<<< HEAD
   private async aggregateSales(storeIds: number[], from: Date, to: Date) {
+=======
+  private async aggregateSales(storeIds: string[], from: Date, to: Date) {
+>>>>>>> feature-x
     if (!storeIds.length) {
       return {
         revenue: 0,

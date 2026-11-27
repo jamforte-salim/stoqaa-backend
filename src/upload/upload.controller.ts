@@ -30,7 +30,11 @@ export class UploadController {
   constructor(private readonly upload: UploadService) {}
 
   @Post()
+<<<<<<< HEAD
   @ApiOperation({ summary: 'Upload an image to Cloudinary' })
+=======
+  @ApiOperation({ summary: 'Upload an image to S3 storage' })
+>>>>>>> feature-x
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -60,7 +64,11 @@ export class UploadController {
   }
 
   @Delete()
+<<<<<<< HEAD
   @ApiOperation({ summary: 'Delete an image from Cloudinary' })
+=======
+  @ApiOperation({ summary: 'Delete an image from S3 storage' })
+>>>>>>> feature-x
   @ApiOkResponse({ type: DeleteImageResponseDto })
   deleteImage(@Body() dto: DeleteImageDto) {
     return this.upload.deleteImage(dto);

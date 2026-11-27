@@ -67,6 +67,7 @@ enum SubscriptionPlan {
   ENTERPRISE
 }
 
+<<<<<<< HEAD
 // ---------- Business (retail brand / company owned by store owner) ----------
 
 model Business {
@@ -82,6 +83,46 @@ model Business {
   subscriptionPlan     SubscriptionPlan @default(BASIC)
   subscriptionRenewsAt DateTime?
   ownerId              Int
+=======
+enum SubscriptionTier {
+  FREE
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+  NONE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PENDING
+  GRACE_PERIOD
+  RESTRICTED
+  CANCELED
+}
+
+// ---------- Business (retail brand / company owned by store owner) ----------
+
+model Business {
+  id                   String           @id @default(uuid())
+  name                 String
+  category             String?
+  country              String?
+  stateCity            String?
+  address              String?
+  phone                String?
+  email                String?
+  currency             String           @default("NGN")
+  subscriptionPlan     SubscriptionPlan @default(BASIC)
+  subscriptionRenewsAt DateTime?
+  ownerId              String
+>>>>>>> feature-x
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
@@ -95,8 +136,13 @@ model Business {
 // ---------- Stores (physical location / branch — tenant root for POS data) ----------
 
 model Store {
+<<<<<<< HEAD
   id               Int      @id @default(autoincrement())
   businessId       Int
+=======
+  id               String   @id @default(uuid())
+  businessId       String
+>>>>>>> feature-x
   // Human-friendly organization id staff use to log in (e.g. "SQAA-0123").
   organizationId   String   @unique
   name             String
@@ -107,7 +153,18 @@ model Store {
   email            String?
   currency         String   @default("NGN")
   active           Boolean  @default(true)
+<<<<<<< HEAD
   ownerId          Int?
+=======
+  ownerId          String?
+  // Store activation: a code is emailed on creation and expires after N hours.
+  verificationCodeHash      String?
+  verificationCodeExpiresAt DateTime?
+  verifiedAt                DateTime?
+  // Per-store isolated Neon database (provisioned on verification).
+  neonDatabaseName     String?
+  neonConnectionString String?
+>>>>>>> feature-x
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -121,6 +178,10 @@ model Store {
   expenses    Expense[]
   adjustments InventoryAdjustment[]
   settings    Settings?
+<<<<<<< HEAD
+=======
+  inventoryAdjustmentVerificationCodes InventoryAdjustmentVerificationCode[]
+>>>>>>> feature-x
 
   @@index([businessId])
   @@index([ownerId])
@@ -130,20 +191,34 @@ model Store {
 // ---------- Users ----------
 
 model User {
+<<<<<<< HEAD
   id           Int       @id @default(autoincrement())
   name         String
   email        String?   @unique
   phone        String?   @unique
   username       String?   @unique
+=======
+  id           String     @id @default(uuid())
+  name         String
+  email        String?    @unique
+  phone        String?    @unique
+  username       String?    @unique
+>>>>>>> feature-x
   passwordHash   String
   // Staff sign-in: 6 unique digits (hashed). Also used as password hash for managers per spec.
   signInPinHash  String?
   role           UserRole
   active         Boolean   @default(true)
   isOnline       Boolean   @default(false)
+<<<<<<< HEAD
   storeId        Int?
   // Store owner's UI-selected location (filters dashboard / orders).
   activeStoreId  Int?
+=======
+  storeId        String?
+  // Store owner's UI-selected location (filters dashboard / orders).
+  activeStoreId  String?
+>>>>>>> feature-x
   // Optional pin used by inventory managers for stock adjustments.
   stockPinHash   String?
   notifyNewSale      Boolean @default(true)
@@ -161,8 +236,15 @@ model User {
   sales         Sale[]
   expenses      Expense[]
   adjustments   InventoryAdjustment[]
+<<<<<<< HEAD
   refreshTokens RefreshToken[]
   passwordResets PasswordResetToken[]
+=======
+  inventoryAdjustmentVerificationCodes InventoryAdjustmentVerificationCode[]
+  refreshTokens RefreshToken[]
+  passwordResets PasswordResetToken[]
+  subscription Subscription?
+>>>>>>> feature-x
 
   @@index([storeId])
   @@index([role])
@@ -170,12 +252,21 @@ model User {
 }
 
 model RefreshToken {
+<<<<<<< HEAD
   id        Int       @id @default(autoincrement())
   userId    Int
   tokenHash String    @unique
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime  @default(now())
+=======
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+>>>>>>> feature-x
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -184,12 +275,21 @@ model RefreshToken {
 }
 
 model PasswordResetToken {
+<<<<<<< HEAD
   id        Int       @id @default(autoincrement())
   userId    Int
   tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+=======
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+>>>>>>> feature-x
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -200,8 +300,13 @@ model PasswordResetToken {
 // ---------- Products ----------
 
 model Product {
+<<<<<<< HEAD
   id                Int      @id @default(autoincrement())
   storeId           Int
+=======
+  id                String   @id @default(uuid())
+  storeId           String
+>>>>>>> feature-x
   name              String
   barcode           String?
   // Stored in the store's currency, smallest unit recommended (e.g. kobo / cents).
@@ -228,9 +333,15 @@ model Product {
 // ---------- Inventory ----------
 
 model Inventory {
+<<<<<<< HEAD
   id        Int      @id @default(autoincrement())
   productId Int      @unique
   storeId   Int
+=======
+  id        String   @id @default(uuid())
+  productId String   @unique
+  storeId   String
+>>>>>>> feature-x
   quantity  Int      @default(0)
   updatedAt DateTime @updatedAt
 
@@ -242,10 +353,17 @@ model Inventory {
 }
 
 model InventoryAdjustment {
+<<<<<<< HEAD
   id        Int                       @id @default(autoincrement())
   storeId   Int
   productId Int
   userId    Int?
+=======
+  id        String                       @id @default(uuid())
+  storeId   String
+  productId String
+  userId    String?
+>>>>>>> feature-x
   type      InventoryAdjustmentType
   reason    InventoryAdjustmentReason @default(MANUAL_CORRECTION)
   quantity  Int
@@ -261,12 +379,40 @@ model InventoryAdjustment {
   @@map("inventory_adjustments")
 }
 
+<<<<<<< HEAD
 // ---------- Sales ----------
 
 model Sale {
   id               Int           @id @default(autoincrement())
   storeId          Int
   userId           Int
+=======
+// ---------- Inventory Adjustment Verification Codes ----------
+
+model InventoryAdjustmentVerificationCode {
+  id        String   @id @default(uuid())
+  storeId   String
+  userId    String   // The inventory manager requesting the adjustment
+  productId String   // The product being adjusted
+  codeHash  String   // Hashed 6-digit code
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([storeId])
+  @@map("inventory_adjustment_verification_codes")
+}
+
+// ---------- Sales ----------
+
+model Sale {
+  id               String        @id @default(uuid())
+  storeId          String
+  userId           String
+>>>>>>> feature-x
   // Human-friendly receipt number, unique within a store.
   receiptNumber    String
   subtotal         Decimal       @db.Decimal(14, 2)
@@ -294,14 +440,24 @@ model Sale {
   @@unique([storeId, receiptNumber])
   @@unique([storeId, clientId])
   @@index([storeId, createdAt])
+<<<<<<< HEAD
   @@index([userId])
+=======
+  @@index([storeId])
+>>>>>>> feature-x
   @@map("sales")
 }
 
 model SaleItem {
+<<<<<<< HEAD
   id          Int     @id @default(autoincrement())
   saleId      Int
   productId   Int
+=======
+  id          String  @id @default(uuid())
+  saleId      String
+  productId   String
+>>>>>>> feature-x
   // Snapshot fields so historical sales aren't broken by later product edits.
   productName String
   barcode     String?
@@ -320,9 +476,15 @@ model SaleItem {
 // ---------- Expenses (accountant-logged store costs) ----------
 
 model Expense {
+<<<<<<< HEAD
   id          Int      @id @default(autoincrement())
   storeId     Int
   userId      Int
+=======
+  id          String   @id @default(uuid())
+  storeId     String
+  userId      String
+>>>>>>> feature-x
   amount      Decimal  @db.Decimal(14, 2)
   category    String?
   description String?
@@ -338,8 +500,13 @@ model Expense {
 // ---------- Settings ----------
 
 model Settings {
+<<<<<<< HEAD
   id            Int      @id @default(autoincrement())
   storeId       Int      @unique
+=======
+  id            String   @id @default(uuid())
+  storeId       String   @unique
+>>>>>>> feature-x
   taxPercentage Decimal  @default(0) @db.Decimal(5, 2)
   receiptFooter String?
   currency      String   @default("NGN")
@@ -355,3 +522,74 @@ model Settings {
 
   @@map("settings")
 }
+<<<<<<< HEAD
+=======
+
+// ---------- Subscriptions ----------
+
+// Admin-managed plan configuration (tier limits + pricing + free trial length).
+model Plan {
+  id          String           @id @default(uuid())
+  tier        SubscriptionTier
+  billingCycle BillingCycle     @default(MONTHLY)
+  name        String
+  description String?
+  priceMonthly Decimal?        @db.Decimal(12, 2)
+  priceAnnual  Decimal?        @db.Decimal(12, 2)
+  currency    String           @default("NGN")
+  // Paystack plan code (created when plan is provisioned via Paystack).
+  planCode    String?
+  // Per-role seat limits, e.g. { "MANAGER": 1, "CASHIER": 2, "ACCOUNTANT": 0 }.
+  // A missing/empty value means unlimited for that role.
+  seats       Json
+  // Feature gating config, e.g. { "sales_history_months": 6, "data_export": false, ... }.
+  features    Json
+  // Human-readable sentences describing what the plan includes.
+  featuresSentence Json?
+  // Free trial length (days) granted to new stores on this plan.
+  trialDays   Int              @default(14)
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  subscriptions Subscription[]
+
+  @@unique([tier, billingCycle])
+  @@map("plans")
+}
+
+// Per-user subscription (billing is per store owner / user, flat monthly/annual).
+model Subscription {
+  id                 String             @id @default(uuid())
+  userId             String             @unique
+  planId             String
+  tier               SubscriptionTier
+  billingCycle       BillingCycle       @default(MONTHLY)
+  status             SubscriptionStatus @default(TRIALING)
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  gracePeriodEndsAt  DateTime?
+  seatsPurchased     Json?
+  // Paystack customer code for the store owner
+  paystackCustomerId String?
+  // Paystack subscription code for recurring billing
+  paystackSubscriptionId String?
+  // Payment failure tracking (3.5: 3-day retry window with email + in-app notice)
+  paymentFailedAt          DateTime?
+  paymentFailureNoticeSent Boolean          @default(false)
+  // Free trial tracking
+  freeTrialUsed            Boolean          @default(false)
+  freeTrialStartedAt       DateTime?
+  // Trial expiry notice sent flag (so we don't spam emails)
+  trialExpiryNoticeSent    Boolean          @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan  Plan  @relation(fields: [planId], references: [id])
+
+  @@index([userId])
+  @@map("subscriptions")
+}
+>>>>>>> feature-x

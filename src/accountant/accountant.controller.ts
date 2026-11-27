@@ -4,7 +4,11 @@ import {
   Delete,
   Get,
   Param,
+<<<<<<< HEAD
   ParseIntPipe,
+=======
+  ParseUUIDPipe,
+>>>>>>> feature-x
   Patch,
   Post,
   Query,
@@ -14,6 +18,10 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+<<<<<<< HEAD
+=======
+  ApiParam,
+>>>>>>> feature-x
   ApiTags,
 } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
@@ -134,9 +142,16 @@ export class AccountantController {
 
   @Patch('expenses/:id')
   @ApiOperation({ summary: 'Update an expense' })
+<<<<<<< HEAD
   updateExpense(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  updateExpense(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateExpenseDto,
   ) {
     return this.accountant.updateExpense(user, id, dto);
@@ -144,9 +159,16 @@ export class AccountantController {
 
   @Delete('expenses/:id')
   @ApiOperation({ summary: 'Delete an expense' })
+<<<<<<< HEAD
   deleteExpense(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  deleteExpense(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.accountant.deleteExpense(user, id);
   }

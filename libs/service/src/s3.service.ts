@@ -43,12 +43,25 @@ export class S3Service implements OnModuleInit {
       this.configService.get<string>('AWS_SECRET_ACCESS_KEY') ||
       '';
 
+<<<<<<< HEAD
+=======
+    const endpoint =
+      this.configService.get<string>('S3_ENDPOINT') ||
+      this.configService.get<string>('AWS_S3_ENDPOINT') ||
+      '';
+
+>>>>>>> feature-x
     if (!this.bucketName || !accessKeyId || !secretAccessKey) {
       return;
     }
 
     this.s3Client = new S3Client({
       region: this.region,
+<<<<<<< HEAD
+=======
+      endpoint: endpoint || undefined,
+      forcePathStyle: !!endpoint,
+>>>>>>> feature-x
       credentials: { accessKeyId, secretAccessKey },
     });
   }
@@ -90,18 +103,35 @@ export class S3Service implements OnModuleInit {
     }
 
     try {
+<<<<<<< HEAD
       await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucketName }));
+=======
+      await this.s3Client.send(
+        new HeadBucketCommand({ Bucket: this.bucketName }),
+      );
+>>>>>>> feature-x
       return;
     } catch (err: any) {
       if (err?.$metadata?.httpStatusCode !== 404) {
         throw new Error(
+<<<<<<< HEAD
           err?.message || 'Could not reach S3 bucket (check credentials, region, and bucket name)',
+=======
+          err?.message ||
+            'Could not reach S3 bucket (check credentials, region, and bucket name)',
+>>>>>>> feature-x
         );
       }
     }
 
     try {
+<<<<<<< HEAD
       await this.s3Client.send(new CreateBucketCommand({ Bucket: this.bucketName }));
+=======
+      await this.s3Client.send(
+        new CreateBucketCommand({ Bucket: this.bucketName }),
+      );
+>>>>>>> feature-x
 
       const publicReadPolicy = {
         Version: '2012-10-17',
@@ -122,9 +152,13 @@ export class S3Service implements OnModuleInit {
         }),
       );
     } catch (createError: any) {
+<<<<<<< HEAD
       throw new Error(
         createError?.message || 'Failed to create S3 bucket',
       );
+=======
+      throw new Error(createError?.message || 'Failed to create S3 bucket');
+>>>>>>> feature-x
     }
   }
 
@@ -136,7 +170,14 @@ export class S3Service implements OnModuleInit {
     }
   }
 
+<<<<<<< HEAD
   async uploadFile(file: Express.Multer.File, folder: string = 'uploads'): Promise<string> {
+=======
+  async uploadFile(
+    file: Express.Multer.File,
+    folder: string = 'uploads',
+  ): Promise<string> {
+>>>>>>> feature-x
     this.assertEnabled();
 
     try {
@@ -163,6 +204,7 @@ export class S3Service implements OnModuleInit {
       const tmpPath = (file as any).path;
       if (tmpPath) await unlink(tmpPath).catch(() => undefined);
 
+<<<<<<< HEAD
       return `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${fileName}`;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -171,11 +213,47 @@ export class S3Service implements OnModuleInit {
   }
 
   async uploadMultipleFiles(files: Express.Multer.File[], folder: string = 'uploads'): Promise<string[]> {
+=======
+      const endpoint =
+        this.configService.get<string>('S3_ENDPOINT') ||
+        this.configService.get<string>('AWS_S3_ENDPOINT');
+      if (endpoint) {
+        const base = endpoint.replace(/\/$/, '');
+        return `${base}/${this.bucketName}/${fileName}`;
+      }
+      return `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${fileName}`;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new ServiceUnavailableException(
+        `Failed to upload file: ${message}`,
+      );
+    }
+  }
+
+  async uploadMultipleFiles(
+    files: Express.Multer.File[],
+    folder: string = 'uploads',
+  ): Promise<string[]> {
+>>>>>>> feature-x
     return Promise.all(files.map((file) => this.uploadFile(file, folder)));
   }
 
   extractKey(url: string): string {
+<<<<<<< HEAD
     return url.split('.amazonaws.com/')[1];
+=======
+    const amazon = url.split('.amazonaws.com/')[1];
+    if (amazon) return amazon;
+    const endpoint =
+      this.configService.get<string>('S3_ENDPOINT') ||
+      this.configService.get<string>('AWS_S3_ENDPOINT');
+    if (endpoint) {
+      const base = endpoint.replace(/\/$/, '');
+      const prefix = `${base}/${this.bucketName}/`;
+      if (url.startsWith(prefix)) return url.slice(prefix.length);
+    }
+    return url.split('/').slice(-2).join('/');
+>>>>>>> feature-x
   }
 
   async deleteFile(url: string): Promise<void> {
@@ -183,7 +261,13 @@ export class S3Service implements OnModuleInit {
 
     try {
       const key = this.extractKey(url);
+<<<<<<< HEAD
       await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: key }));
+=======
+      await this.s3Client.send(
+        new DeleteObjectCommand({ Bucket: this.bucketName, Key: key }),
+      );
+>>>>>>> feature-x
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Failed to delete file from S3: ${message}`);

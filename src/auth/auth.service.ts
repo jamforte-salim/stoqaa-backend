@@ -15,6 +15,10 @@ import * as crypto from 'crypto';
 import {
   isValidUniqueSixDigitPin,
   isAdmin,
+<<<<<<< HEAD
+=======
+  MailService,
+>>>>>>> feature-x
   PrismaService,
   serviceResponse,
 } from '@app/service';
@@ -25,10 +29,28 @@ import {
   RegisterOwnerDto,
   ResetPasswordDto,
   StaffLoginDto,
+<<<<<<< HEAD
 } from '@app/dto';
 import { JwtPayload } from '@app/strategy';
 
 const EMAIL_LOGIN_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.STORE_OWNER];
+=======
+  StaffRoleLoginDto,
+} from '@app/dto';
+import { JwtPayload } from '@app/strategy';
+import { SubscriptionService } from '../subscriptions/subscription.service';
+
+const ADMIN_LOGIN_ROLES: UserRole[] = [
+  UserRole.ADMIN,
+  UserRole.STORE_OWNER,
+];
+
+const STAFF_ROLE_LOGIN_ROLES: UserRole[] = [
+  UserRole.MANAGER,
+  UserRole.INVENTORY_MANAGER,
+  UserRole.ACCOUNTANT,
+];
+>>>>>>> feature-x
 
 @Injectable()
 export class AuthService {
@@ -38,6 +60,11 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+<<<<<<< HEAD
+=======
+    private readonly mail: MailService,
+    private readonly subscriptions: SubscriptionService,
+>>>>>>> feature-x
   ) {
     this.saltRounds = Number(config.get('BCRYPT_SALT_ROUNDS') ?? 10);
   }
@@ -94,9 +121,15 @@ export class AuthService {
     if (!user || !user.active)
       throw new UnauthorizedException('Invalid credentials');
 
+<<<<<<< HEAD
     if (!EMAIL_LOGIN_ROLES.includes(user.role)) {
       throw new ForbiddenException(
         'Staff must sign in with store id, username, and PIN',
+=======
+    if (!ADMIN_LOGIN_ROLES.includes(user.role)) {
+      throw new ForbiddenException(
+        'Staff and cashiers must use /auth/staff-login or /auth/cashier-login instead.',
+>>>>>>> feature-x
       );
     }
 
@@ -106,18 +139,81 @@ export class AuthService {
     await this.setOnline(user.id, true);
     const storeId =
       user.role === UserRole.STORE_OWNER ? user.activeStoreId : user.storeId;
+<<<<<<< HEAD
     return serviceResponse({
       message: 'Login successful',
       data: await this.issueTokens(user, storeId ?? undefined),
     });
   }
 
+=======
+    const tokens = await this.issueTokens(user, storeId ?? undefined);
+
+    // Send welcome back email (best-effort, never blocks login)
+    await this.mail.sendLoginWelcome({
+      to: user.email,
+      name: user.name,
+      role: user.role,
+      loginAt: new Date(),
+    });
+
+    // Build stores array for store owners
+    let stores: Array<{ id: string; organizationId: string; name: string; isActivated: boolean }> = [];
+    if (user.role === UserRole.STORE_OWNER) {
+      const ownedStores = await this.prisma.store.findMany({
+        where: { ownerId: user.id },
+        select: { id: true, organizationId: true, name: true, verifiedAt: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const activeStoreId = user.activeStoreId ?? user.storeId;
+      stores = ownedStores
+        .sort((a, b) => (a.id === activeStoreId ? -1 : b.id === activeStoreId ? 1 : 0))
+        .map((s) => ({
+          id: s.id,
+          organizationId: s.organizationId,
+          name: s.name,
+          isActivated: !!s.verifiedAt,
+        }));
+    }
+
+    return serviceResponse({
+      message: 'Login successful',
+      data: {
+        ...tokens,
+        onboardingStep: await this.onboardingStep(user),
+        ...(stores.length > 0 ? { stores } : {}),
+      },
+    });
+  }
+
+  private async onboardingStep(user: User): Promise<string> {
+    if (user.role !== UserRole.STORE_OWNER) return 'COMPLETED';
+
+    const subscription = await this.subscriptions.getSubscription(user.id);
+    if (!subscription) return 'SUBSCRIBE';
+
+    const businesses = await this.prisma.business.findMany({
+      where: { ownerId: user.id },
+      select: { _count: { select: { stores: true } } },
+    });
+    if (businesses.length === 0) return 'CREATE_BUSINESS';
+
+    const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
+    if (storeCount === 0) return 'CREATE_STORE';
+    return 'COMPLETED';
+  }
+
+>>>>>>> feature-x
   async forgotPassword(data: ForgotPasswordDto) {
     const user = await this.prisma.user.findUnique({
       where: { email: data.email },
     });
 
+<<<<<<< HEAD
     if (!user || !EMAIL_LOGIN_ROLES.includes(user.role)) {
+=======
+    if (!user || !ADMIN_LOGIN_ROLES.includes(user.role)) {
+>>>>>>> feature-x
       return serviceResponse({
         message:
           'If an account exists for that email, a reset link can be generated',
@@ -174,6 +270,7 @@ export class AuthService {
   }
 
   async loginStaff(data: StaffLoginDto) {
+<<<<<<< HEAD
     const user = await this.prisma.user.findFirst({
       where: {
         username: data.username,
@@ -192,6 +289,54 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
 
     const ok = await bcrypt.compare(data.signInPin, user.signInPinHash);
+=======
+    const store = await this.prisma.store.findUnique({
+      where: { organizationId: data.storeId },
+      select: { id: true },
+    });
+    if (!store) throw new UnauthorizedException('Invalid credentials');
+
+    const username = `${data.storeId}/${data.cashierId}`;
+    const user = await this.prisma.user.findFirst({
+      where: {
+        username,
+        storeId: store.id,
+        active: true,
+        role: UserRole.CASHIER,
+      },
+    });
+    if (!user) throw new UnauthorizedException('Invalid credentials');
+
+    await this.setOnline(user.id, true);
+    return serviceResponse({
+      message: 'Login successful',
+      data: await this.issueTokens(user),
+    });
+  }
+
+  /**
+   * Staff login for MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles.
+   * Requires storeId + username + temporary password set when the staff member was added.
+   */
+  async loginStaffRole(data: StaffRoleLoginDto) {
+    const store = await this.prisma.store.findUnique({
+      where: { organizationId: data.storeId },
+      select: { id: true },
+    });
+    if (!store) throw new UnauthorizedException('Invalid credentials');
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        username: data.username,
+        storeId: store.id,
+        active: true,
+        role: { in: STAFF_ROLE_LOGIN_ROLES },
+      },
+    });
+    if (!user) throw new UnauthorizedException('Invalid credentials');
+
+    const ok = await bcrypt.compare(data.password, user.passwordHash);
+>>>>>>> feature-x
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
     await this.setOnline(user.id, true);
@@ -238,21 +383,33 @@ export class AuthService {
     return serviceResponse({ message: 'Logged out' });
   }
 
+<<<<<<< HEAD
   async issueTokensForUser(userId: number) {
+=======
+  async issueTokensForUser(userId: string) {
+>>>>>>> feature-x
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
     return this.issueTokens(user);
   }
 
+<<<<<<< HEAD
   async issueTokensForStore(userId: number, storeId: number) {
+=======
+  async issueTokensForStore(userId: string, storeId: string) {
+>>>>>>> feature-x
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
     return this.issueTokens(user, storeId);
   }
 
+<<<<<<< HEAD
   async getMe(userId: number) {
+=======
+  async getMe(userId: string) {
+>>>>>>> feature-x
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -290,9 +447,15 @@ export class AuthService {
     return serviceResponse({ message: 'Profile retrieved', data: user });
   }
 
+<<<<<<< HEAD
   async changePassword(userId: number, dto: ChangePasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || !EMAIL_LOGIN_ROLES.includes(user.role)) {
+=======
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !ADMIN_LOGIN_ROLES.includes(user.role)) {
+>>>>>>> feature-x
       throw new ForbiddenException(
         'Password change is only for admin and store owner accounts',
       );
@@ -310,7 +473,11 @@ export class AuthService {
     return serviceResponse({ message: 'Password updated', data: {} });
   }
 
+<<<<<<< HEAD
   async listMyStores(userId: number) {
+=======
+  async listMyStores(userId: string) {
+>>>>>>> feature-x
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
@@ -330,7 +497,11 @@ export class AuthService {
     return serviceResponse({ message: 'Locations retrieved', data: stores });
   }
 
+<<<<<<< HEAD
   async switchStore(userId: number, storeId: number) {
+=======
+  async switchStore(userId: string, storeId: string) {
+>>>>>>> feature-x
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
@@ -366,7 +537,11 @@ export class AuthService {
     return { signInPinHash, passwordHash };
   }
 
+<<<<<<< HEAD
   private async setOnline(userId: number, isOnline: boolean) {
+=======
+  private async setOnline(userId: string, isOnline: boolean) {
+>>>>>>> feature-x
     await this.prisma.user.update({
       where: { id: userId },
       data: {
@@ -376,7 +551,11 @@ export class AuthService {
     });
   }
 
+<<<<<<< HEAD
   private async issueTokens(user: User, storeId?: number) {
+=======
+  private async issueTokens(user: User, storeId?: string) {
+>>>>>>> feature-x
     const secret = this.config.get<string>('JWT_SECRET');
     if (!secret) {
       throw new BadRequestException(

@@ -38,6 +38,10 @@ import {
   paymentMethodLabel,
   percentChange,
 } from './manager-report.util';
+<<<<<<< HEAD
+=======
+import { SubscriptionService } from '../subscriptions/subscription.service';
+>>>>>>> feature-x
 
 @Injectable()
 export class ManagerService {
@@ -49,6 +53,10 @@ export class ManagerService {
     private readonly analytics: StoreAnalyticsService,
     private readonly users: UsersService,
     private readonly sales: SalesService,
+<<<<<<< HEAD
+=======
+    private readonly subscriptions: SubscriptionService,
+>>>>>>> feature-x
   ) {}
 
   private storeId(user: AuthUser) {
@@ -142,6 +150,25 @@ export class ManagerService {
     query: ManagerReportQueryDto,
   ) {
     const storeId = this.storeId(user);
+<<<<<<< HEAD
+=======
+
+    // Gate: reports level from plan features
+    const reportsLevel = await this.subscriptions.getReportsLevel(storeId);
+    if (reportsLevel === 'basic') {
+      // Basic plan: only daily/weekly summary, no custom range
+      if (
+        query.period &&
+        query.period !== ManagerReportPeriod.TODAY &&
+        query.period !== ManagerReportPeriod.WEEKLY
+      ) {
+        throw new ForbiddenException(
+          'Custom date range reports require Pro or Enterprise plan.',
+        );
+      }
+    }
+
+>>>>>>> feature-x
     const period = query.period ?? ManagerReportPeriod.TODAY;
     const range = this.analytics.resolvePeriod(period);
     const end = new Date();
@@ -298,7 +325,11 @@ export class ManagerService {
     return serviceResponse({ message: 'Assignable roles', data: roles });
   }
 
+<<<<<<< HEAD
   async getStaff(user: AuthUser, id: number) {
+=======
+  async getStaff(user: AuthUser, id: string) {
+>>>>>>> feature-x
     const storeId = this.storeId(user);
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -338,11 +369,19 @@ export class ManagerService {
     });
   }
 
+<<<<<<< HEAD
   updateStaff(user: AuthUser, id: number, dto: UpdateStaffDto) {
     return this.users.update(user, id, dto);
   }
 
   async deactivateStaff(user: AuthUser, id: number) {
+=======
+  updateStaff(user: AuthUser, id: string, dto: UpdateStaffDto) {
+    return this.users.update(user, id, dto);
+  }
+
+  async deactivateStaff(user: AuthUser, id: string) {
+>>>>>>> feature-x
     const storeId = this.storeId(user);
     const staff = await this.prisma.user.findFirst({
       where: {
@@ -474,7 +513,11 @@ export class ManagerService {
     });
   }
 
+<<<<<<< HEAD
   getProduct(user: AuthUser, productId: number) {
+=======
+  getProduct(user: AuthUser, productId: string) {
+>>>>>>> feature-x
     return this.products.findOne(user, productId).then((res) =>
       serviceResponse({
         message: res.message,
@@ -485,7 +528,11 @@ export class ManagerService {
 
   updateProduct(
     user: AuthUser,
+<<<<<<< HEAD
     productId: number,
+=======
+    productId: string,
+>>>>>>> feature-x
     dto: UpdateProductDto,
     image?: Express.Multer.File,
   ) {
@@ -499,7 +546,11 @@ export class ManagerService {
 
   previewAdjustStock(
     user: AuthUser,
+<<<<<<< HEAD
     productId: number,
+=======
+    productId: string,
+>>>>>>> feature-x
     type: InventoryAdjustmentType | 'SET',
     quantity: number,
   ) {
@@ -555,7 +606,11 @@ export class ManagerService {
     });
   }
 
+<<<<<<< HEAD
   async deleteProduct(user: AuthUser, productId: number) {
+=======
+  async deleteProduct(user: AuthUser, productId: string) {
+>>>>>>> feature-x
     return this.products.remove(user, productId);
   }
 
@@ -656,11 +711,19 @@ export class ManagerService {
     });
   }
 
+<<<<<<< HEAD
   refundTransaction(user: AuthUser, saleId: number, dto: RefundSaleDto) {
     return this.sales.refund(user, saleId, dto);
   }
 
   getTransaction(user: AuthUser, saleId: number) {
+=======
+  refundTransaction(user: AuthUser, saleId: string, dto: RefundSaleDto) {
+    return this.sales.refund(user, saleId, dto);
+  }
+
+  getTransaction(user: AuthUser, saleId: string) {
+>>>>>>> feature-x
     return this.sales.findOne(user, saleId).then((res) => {
       const sale = res.data;
       return serviceResponse({
@@ -688,7 +751,11 @@ export class ManagerService {
     });
   }
 
+<<<<<<< HEAD
   private async staffOverviewCounts(storeId: number) {
+=======
+  private async staffOverviewCounts(storeId: string) {
+>>>>>>> feature-x
     const staffWhere: Prisma.UserWhereInput = {
       storeId,
       role: {
@@ -732,7 +799,11 @@ export class ManagerService {
   private mapInventoryRow(r: {
     quantity: number;
     product: {
+<<<<<<< HEAD
       id: number;
+=======
+      id: string;
+>>>>>>> feature-x
       name: string;
       barcode: string | null;
       sellingPrice: Prisma.Decimal;
@@ -759,7 +830,11 @@ export class ManagerService {
   }
 
   private mapProductDetail(product: {
+<<<<<<< HEAD
     id: number;
+=======
+    id: string;
+>>>>>>> feature-x
     name: string;
     barcode: string | null;
     sellingPrice: Prisma.Decimal;

@@ -182,7 +182,11 @@ export class InvManagerStockAdjustedResponseDto {
     },
   })
   data: {
+<<<<<<< HEAD
     id: number;
+=======
+    id: string;
+>>>>>>> feature-x
     type: InventoryAdjustmentType;
     quantity: number;
     reason: InventoryAdjustmentReason;

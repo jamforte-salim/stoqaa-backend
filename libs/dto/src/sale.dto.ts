@@ -16,7 +16,11 @@ import {
 } from 'class-validator';
 
 export class SaleItemDto {
+<<<<<<< HEAD
   @ApiProperty() @Type(() => Number) @IsInt() productId: number;
+=======
+  @ApiProperty({ description: 'Product UUID' }) @IsString() productId: string;
+>>>>>>> feature-x
 
   @ApiProperty({ minimum: 1 })
   @Type(() => Number)
@@ -115,9 +119,14 @@ export class SalesQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string;
   @ApiPropertyOptional()
   @IsOptional()
+<<<<<<< HEAD
   @Type(() => Number)
   @IsInt()
   userId?: number;
+=======
+  @IsString()
+  userId?: string;
+>>>>>>> feature-x
   @ApiPropertyOptional({ enum: PaymentMethod })
   @IsOptional()
   @IsEnum(PaymentMethod)

@@ -1,0 +1,294 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  InternalServerErrorException,
+  NotFoundException,
+  Post,
+  Query,
+  RawBodyRequest,
+  Req,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiTags,
+} from '@nestjs/swagger';
+import { Logger } from '@nestjs/common';
+import { SubscriptionStatus } from '@prisma/client';
+import { IsString, IsNotEmpty, IsOptional, IsEnum } from 'class-validator';
+
+import { CurrentUser, AuthUser } from '@app/decorator';
+import { PaystackService } from './paystack.service';
+import { SubscriptionService } from './subscription.service';
+
+class InitializePaymentDto {
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  @IsString()
+  @IsNotEmpty()
+  planId: string;
+}
+
+class VerifyPaymentDto {
+  @ApiProperty({ example: 'stoq_1234567890_abc123' })
+  reference: string;
+}
+
+@ApiTags('Payments')
+@Controller('payments')
+export class PaymentsController {
+  private readonly logger = new Logger(PaymentsController.name);
+  constructor(
+    private readonly paystack: PaystackService,
+    private readonly subscriptions: SubscriptionService,
+    private readonly config: ConfigService,
+  ) {}
+
+  @Post('initialize')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Initialize a subscription payment with Paystack',
+    description:
+      'Creates a Paystack transaction for the selected plan. Returns authorization_url to redirect the user.',
+  })
+  @ApiOkResponse({
+    description: 'Payment initialized',
+    schema: {
+      example: {
+        message: 'Payment initialized',
+        data: {
+          authorizationUrl:
+            'https://checkout.paystack.com/3ni8kdavz62431k',
+          accessCode: '3ni8kdavz62431k',
+          reference: 'stoq_pay_storeId_1234567890',
+        },
+      },
+    },
+  })
+  async initialize(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: InitializePaymentDto,
+  ) {
+    // Fetch the plan to get pricing and planCode
+    const plans = await this.subscriptions.listPlans();
+    const plan = (plans.data as any[]).find((p) => p.id === dto.planId);
+    if (!plan) throw new NotFoundException('Plan not found');
+    if (!plan.planCode) {
+      throw new NotFoundException(
+        'Plan has no Paystack planCode. Please subscribe first.',
+      );
+    }
+
+    const amount =
+      plan.billingCycle === 'ANNUAL' && plan.priceAnnual
+        ? plan.priceAnnual
+        : plan.priceMonthly;
+    if (!amount) throw new NotFoundException('Pricing not configured for this plan');
+
+    const reference = `stoq_pay_${user.id}_${Date.now()}`;
+    const result = await this.paystack.initializeTransaction({
+      email: user.email ?? '',
+      amount: Math.round(Number(amount) * 100), // convert to kobo
+      currency: plan.currency ?? 'NGN',
+      reference,
+      callbackUrl: this.config.get('PAYSTACK_CALLBACK_URL') ?? process.env.PAYSTACK_CALLBACK_URL,
+      metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
+    });
+
+    if (!result) throw new InternalServerErrorException('Failed to initialize payment');
+
+    return {
+      message: 'Payment initialized',
+      data: {
+        authorizationUrl: result.authorizationUrl,
+        accessCode: result.accessCode,
+        reference: result.reference,
+      },
+    };
+  }
+
+  @Post('verify')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Verify a Paystack payment by reference' })
+  @ApiOkResponse({
+    description: 'Payment verification result',
+    schema: {
+      example: {
+        message: 'Payment verified',
+        data: {
+          verified: true,
+          reference: 'stoq_pay_storeId_1234567890',
+          metadata: { storeId: 'uuid', planId: 'uuid' },
+        },
+      },
+    },
+  })
+  async verify(@CurrentUser() user: AuthUser, @Body() dto: VerifyPaymentDto) {
+    const tx = await this.paystack.verifyTransaction(dto.reference);
+    if (tx && tx.status === 'success') {
+      return { message: 'Payment verified', data: { verified: true, reference: tx.reference, metadata: tx.metadata } };
+    }
+
+    // PayStack verify may fail due to timing; the charge.success webhook
+    // activates the subscription asynchronously. Check local DB as fallback.
+    const sub = await this.subscriptions.getSubscription(user.id);
+    if (sub && sub.status === SubscriptionStatus.ACTIVE) {
+      return {
+        message: 'Payment verified (activated via webhook)',
+        data: { verified: true, reference: dto.reference, metadata: sub },
+      };
+    }
+
+    // PayStack verify + local DB both not yet updated; check PayStack directly
+    // via the subscription API. If PayStack says active, update local DB.
+    if (sub?.paystackSubscriptionId) {
+      const paystackSub = await this.paystack.getSubscription(
+        sub.paystackSubscriptionId,
+      );
+      if (paystackSub && paystackSub.status === 'active') {
+        await this.subscriptions.updateFromPaystackWebhook(
+          sub.paystackSubscriptionId,
+          { status: SubscriptionStatus.ACTIVE },
+        );
+        return {
+          message: 'Payment verified (synced from PayStack)',
+          data: { verified: true, reference: dto.reference, metadata: sub },
+        };
+      }
+    }
+
+    return { message: 'Payment not successful', data: { verified: false, status: tx?.status } };
+  }
+
+  @Post('webhook')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Paystack webhook endpoint' })
+  @ApiBody({ description: 'Raw Paystack webhook payload' })
+  async webhook(@Req() req: RawBodyRequest<Request>) {
+    const signature = req.headers['x-paystack-signature'] as string;
+    const payload = req.rawBody?.toString() ?? JSON.stringify(req.body);
+
+    if (!this.paystack.verifyWebhookSignature(payload, signature)) {
+      return { message: 'Invalid signature' };
+    }
+
+    const event = JSON.parse(payload);
+    const { event: eventType, data } = event;
+
+    // Handle subscription lifecycle events
+    switch (eventType) {
+      case 'subscription.create': {
+        const { subscription_code, customer, plan, status } = data;
+        this.logger.log(
+          `Paystack subscription created: ${subscription_code} for customer ${customer.customer_code}`,
+        );
+        // Update our subscription record with Paystack data
+        await this.subscriptions.updateFromPaystackWebhook(
+          subscription_code,
+          {
+            status: this.subscriptions.mapPaystackStatusToInternal(status),
+            paystackSubscriptionId: subscription_code,
+            paystackCustomerId: customer.customer_code,
+          },
+        );
+        break;
+      }
+
+      case 'charge.success': {
+        const { reference, metadata, plan, customer } = data;
+        this.logger.log(`Payment successful: ${reference}`, metadata);
+        // Activate subscription from metadata planId (plan not passed to
+        // initializeTransaction so PayStack shows all channels incl. card).
+        const userId = metadata?.userId as string | undefined;
+        if (userId) {
+          let planCode = plan?.plan_code as string | undefined;
+          if (!planCode && metadata?.planId) {
+            const p = await this.subscriptions.getPlan(
+              metadata.planId as string,
+            );
+            planCode = p?.planCode;
+          }
+          if (planCode) {
+            await this.subscriptions.activateSubscriptionFromPaystackCharge({
+              userId,
+              planCode,
+              customerCode: customer?.customer_code,
+              subscriptionCode:
+                data.subscription?.subscription_code ??
+                data.subscription_code,
+              status: SubscriptionStatus.ACTIVE,
+            });
+          }
+        }
+        break;
+      }
+
+      case 'invoice.create': {
+        const { subscription, status } = data;
+        this.logger.log(
+          `Invoice created for subscription ${subscription.subscription_code}, status: ${status}`,
+        );
+        break;
+      }
+
+      case 'invoice.payment_failed': {
+        const { subscription } = data;
+        this.logger.warn(
+          `Payment failed for subscription ${subscription.subscription_code}`,
+        );
+        // Find the store by Paystack subscription code, then start 3-day retry window
+        const sub = await this.subscriptions.getSubscriptionByPaystackCode(
+          subscription.subscription_code,
+        );
+        if (sub) {
+          await this.subscriptions.recordPaymentFailure(
+            sub.userId,
+            data.invoice?.id ?? subscription.subscription_code,
+            data.invoice?.failure_reason ?? 'Payment failed',
+          );
+        }
+        break;
+      }
+
+      case 'invoice.update': {
+        const { subscription, status } = data;
+        this.logger.log(
+          `Invoice updated for subscription ${subscription.subscription_code}, status: ${status}`,
+        );
+        break;
+      }
+
+      case 'subscription.not_renew': {
+        const { subscription_code } = data;
+        this.logger.log(
+          `Subscription ${subscription_code} will not renew`,
+        );
+        break;
+      }
+
+      case 'subscription.disable': {
+        const { subscription_code, status } = data;
+        this.logger.log(
+          `Subscription ${subscription_code} disabled`,
+        );
+        await this.subscriptions.updateFromPaystackWebhook(
+          subscription_code,
+          { status: SubscriptionStatus.CANCELED },
+        );
+        break;
+      }
+
+      default:
+        this.logger.log(`Unhandled Paystack event: ${eventType}`);
+    }
+
+    return { message: 'Webhook received' };
+  }
+}

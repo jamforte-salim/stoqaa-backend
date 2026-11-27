@@ -1,4 +1,8 @@
 import {
+<<<<<<< HEAD
+=======
+  BadRequestException,
+>>>>>>> feature-x
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -18,10 +22,23 @@ import {
 } from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { PaginationDto, CreateStaffDto, UpdateStaffDto } from '@app/dto';
+<<<<<<< HEAD
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
+=======
+import { DualWriteService } from '../stores/dual-write.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dual: DualWriteService,
+    private readonly subscriptions: SubscriptionService,
+  ) {}
+>>>>>>> feature-x
 
   async createStaff(actor: AuthUser, data: CreateStaffDto) {
     if (!actor.storeId) throw new ForbiddenException('No location context');
@@ -32,12 +49,17 @@ export class UsersService {
       actor.storeId,
       data.role,
     );
+<<<<<<< HEAD
+=======
+    await this.subscriptions.assertCanAddSeat(actor.storeId, data.role);
+>>>>>>> feature-x
 
     const store = await this.prisma.store.findUnique({
       where: { id: actor.storeId },
     });
     if (!store) throw new NotFoundException('Store not found');
 
+<<<<<<< HEAD
     const loc = store.location || store.name;
     let username = data.username;
     if (!username) {
@@ -49,6 +71,30 @@ export class UsersService {
         (await this.prisma.user.findUnique({ where: { username } })) &&
         attempts < 30
       );
+=======
+    let username: string;
+    let signInPinHash: string | null = null;
+    let passwordHash: string;
+
+    if (data.role === UserRole.CASHIER) {
+      if (!data.checkoutPin) {
+        throw new BadRequestException('checkoutPin is required for cashiers');
+      }
+      const cashierId = data.cashierId ?? (await this.generateCashierId(store.id));
+      username = `${store.organizationId}/${cashierId}`;
+      signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
+      passwordHash = signInPinHash;
+    } else {
+      if (!data.password) {
+        throw new BadRequestException('password is required for non-cashier staff');
+      }
+      if (!data.email) {
+        throw new BadRequestException('email is required for non-cashier staff');
+      }
+      passwordHash = await bcrypt.hash(data.password, 10);
+      const loc = store.location || store.name;
+      username = data.username ?? generateStaffUsername(data.role, loc);
+>>>>>>> feature-x
     }
 
     const existingUsername = await this.prisma.user.findUnique({
@@ -58,6 +104,7 @@ export class UsersService {
       throw new ConflictException('Username already taken');
     }
 
+<<<<<<< HEAD
     const stockPinHash = data.stockPin ? await bcrypt.hash(data.stockPin, 10) : null;
     const { signInPinHash, passwordHash } = await this.hashSignIn(
       data.signInPin,
@@ -73,10 +120,36 @@ export class UsersService {
         signInPinHash,
         passwordHash,
         stockPinHash,
+=======
+    const user = await this.prisma.user.create({
+      data: {
+        name: username,
+        username,
+        email: data.email,
+        role: data.role,
+        signInPinHash,
+        passwordHash,
+        stockPinHash: null,
+>>>>>>> feature-x
         storeId: actor.storeId,
       },
       select: this.publicSelect(),
     });
+<<<<<<< HEAD
+=======
+
+    await this.dual.create(actor.storeId, 'user', {
+      id: user.id,
+      name: username,
+      username,
+      email: data.email,
+      role: data.role,
+      signInPinHash,
+      passwordHash,
+      storeId: actor.storeId,
+    });
+
+>>>>>>> feature-x
     return serviceResponse({ message: 'Staff created', data: user });
   }
 
@@ -107,7 +180,11 @@ export class UsersService {
     return serviceResponse({ message: 'Staff list retrieved', data, metadata });
   }
 
+<<<<<<< HEAD
   async findOne(actor: AuthUser, id: number) {
+=======
+  async findOne(actor: AuthUser, id: string) {
+>>>>>>> feature-x
     const user = await this.prisma.user.findFirst({
       where: { id, storeId: actor.storeId },
       select: this.publicSelect(),
@@ -116,7 +193,11 @@ export class UsersService {
     return serviceResponse({ message: 'Staff retrieved', data: user });
   }
 
+<<<<<<< HEAD
   async update(actor: AuthUser, id: number, data: UpdateStaffDto) {
+=======
+  async update(actor: AuthUser, id: string, data: UpdateStaffDto) {
+>>>>>>> feature-x
     const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
     if (!target) throw new NotFoundException('Staff not found');
 
@@ -138,6 +219,7 @@ export class UsersService {
     }
 
     const payload: Prisma.UserUpdateInput = { ...data };
+<<<<<<< HEAD
     if (data.signInPin) {
       const hashed = await this.hashSignIn(data.signInPin);
       payload.signInPinHash = hashed.signInPinHash;
@@ -146,6 +228,17 @@ export class UsersService {
     if (data.password) payload.passwordHash = await bcrypt.hash(data.password, 10);
     if ('password' in payload) delete (payload as any).password;
     if ('signInPin' in payload) delete (payload as any).signInPin;
+=======
+    if (data.checkoutPin) {
+      const hashed = await bcrypt.hash(data.checkoutPin, 10);
+      payload.signInPinHash = hashed;
+      payload.passwordHash = hashed;
+    }
+    if (data.password) payload.passwordHash = await bcrypt.hash(data.password, 10);
+    if ('password' in payload) delete (payload as any).password;
+    if ('checkoutPin' in payload) delete (payload as any).checkoutPin;
+    if ('cashierId' in payload) delete (payload as any).cashierId;
+>>>>>>> feature-x
     if (data.stockPin) payload.stockPinHash = await bcrypt.hash(data.stockPin, 10);
     if ('stockPin' in payload) delete (payload as any).stockPin;
 
@@ -157,7 +250,11 @@ export class UsersService {
     return serviceResponse({ message: 'Staff updated', data: updated });
   }
 
+<<<<<<< HEAD
   async remove(actor: AuthUser, id: number) {
+=======
+  async remove(actor: AuthUser, id: string) {
+>>>>>>> feature-x
     const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
     if (!target) throw new NotFoundException('Staff not found');
     if (target.role === UserRole.STORE_OWNER) {
@@ -168,13 +265,21 @@ export class UsersService {
     return serviceResponse({ message: 'Staff deactivated' });
   }
 
+<<<<<<< HEAD
   async verifyStockPin(userId: number, pin: string): Promise<boolean> {
+=======
+  async verifyStockPin(userId: string, pin: string): Promise<boolean> {
+>>>>>>> feature-x
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user?.stockPinHash) return false;
     return bcrypt.compare(pin, user.stockPinHash);
   }
 
+<<<<<<< HEAD
   async verifySignInPin(userId: number, pin: string): Promise<boolean> {
+=======
+  async verifySignInPin(userId: string, pin: string): Promise<boolean> {
+>>>>>>> feature-x
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user?.signInPinHash) return false;
     return bcrypt.compare(pin, user.signInPinHash);
@@ -191,6 +296,21 @@ export class UsersService {
     return { signInPinHash, passwordHash };
   }
 
+<<<<<<< HEAD
+=======
+  private async generateCashierId(storeId: string): Promise<string> {
+    for (let i = 0; i < 9000; i++) {
+      const id = String(Math.floor(Math.random() * 9000) + 1000);
+      const existing = await this.prisma.user.findFirst({
+        where: { storeId, role: UserRole.CASHIER, username: { endsWith: `/${id}` } },
+        select: { id: true },
+      });
+      if (!existing) return id;
+    }
+    throw new ConflictException('No available cashier IDs');
+  }
+
+>>>>>>> feature-x
   private publicSelect() {
     return {
       id: true,

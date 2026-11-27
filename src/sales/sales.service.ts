@@ -29,13 +29,24 @@ import {
   RefundSaleDto,
   SalesQueryDto,
 } from '@app/dto';
+<<<<<<< HEAD
 import { UsersService } from '../users/users.service';
+=======
+import { SubscriptionService } from '../subscriptions/subscription.service';
+import { UsersService } from '../users/users.service';
+import { DualWriteService } from '../stores/dual-write.service';
+>>>>>>> feature-x
 
 @Injectable()
 export class SalesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
+<<<<<<< HEAD
+=======
+    private readonly dual: DualWriteService,
+    private readonly subscriptions: SubscriptionService,
+>>>>>>> feature-x
   ) {}
 
   private storeId(user: AuthUser) {
@@ -62,12 +73,21 @@ export class SalesService {
     if (!isAdmin(user) && user.role !== UserRole.CASHIER) {
       throw new ForbiddenException('Only cashiers can use this checkout');
     }
+<<<<<<< HEAD
     if (data.signInPin) {
       const pinOk = await this.usersService.verifySignInPin(
         user.id,
         data.signInPin,
       );
       if (!pinOk) throw new ForbiddenException('Invalid sign-in PIN');
+=======
+    if (data.checkoutPin) {
+      const pinOk = await this.usersService.verifySignInPin(
+        user.id,
+        data.checkoutPin,
+      );
+      if (!pinOk) throw new ForbiddenException('Invalid checkout PIN');
+>>>>>>> feature-x
     }
     return this.executeSale(user, data);
   }
@@ -219,12 +239,74 @@ export class SalesService {
         include: { items: true },
       });
     });
+<<<<<<< HEAD
+=======
+
+    // Mirror the sale (and its stock effects) into the store's isolated database.
+    for (const i of data.items) {
+      await this.dual.update(
+        storeId,
+        'inventory',
+        { productId: i.productId },
+        { quantity: { decrement: i.quantity } },
+      );
+      await this.dual.create(storeId, 'inventoryAdjustment', {
+        storeId,
+        productId: i.productId,
+        userId: user.id,
+        type: InventoryAdjustmentType.REMOVE,
+        reason: InventoryAdjustmentReason.OTHER,
+        quantity: i.quantity,
+        note: `Sale ${receiptNumber}`,
+      });
+    }
+    await this.dual.create(storeId, 'sale', {
+      id: sale.id,
+      storeId,
+      userId: user.id,
+      receiptNumber,
+      subtotal,
+      discountAmount: discount,
+      taxAmount,
+      totalAmount,
+      paymentMethod: data.paymentMethod,
+      paymentBreakdown:
+        data.paymentMethod === PaymentMethod.SPLIT
+          ? (data.paymentBreakdown as unknown as Prisma.InputJsonValue)
+          : undefined,
+      amountTendered: data.amountTendered,
+      changeToReturn,
+      status: SaleStatus.COMPLETED,
+      source: data.source ?? SyncSource.ONLINE,
+      clientId: data.clientId,
+      notes: data.notes,
+      createdAt,
+    });
+    for (const item of sale.items) {
+      await this.dual.create(storeId, 'saleItem', {
+        id: item.id,
+        saleId: sale.id,
+        productId: item.productId,
+        productName: item.productName,
+        barcode: item.barcode,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        totalPrice: item.totalPrice,
+      });
+    }
+
+>>>>>>> feature-x
     return serviceResponse({ message: 'Sale completed', data: sale });
   }
 
   private async buildSaleLines(
+<<<<<<< HEAD
     storeId: number,
     items: { productId: number; quantity: number }[],
+=======
+    storeId: string,
+    items: { productId: string; quantity: number }[],
+>>>>>>> feature-x
   ) {
     const productIds = items.map((i) => i.productId);
     const products = await this.prisma.product.findMany({
@@ -262,8 +344,13 @@ export class SalesService {
   }
 
   private async buildSaleRows(
+<<<<<<< HEAD
     storeId: number,
     items: { productId: number; quantity: number }[],
+=======
+    storeId: string,
+    items: { productId: string; quantity: number }[],
+>>>>>>> feature-x
   ) {
     const { lines, subtotal, productMap } = await this.buildSaleLines(
       storeId,
@@ -283,15 +370,37 @@ export class SalesService {
   async list(user: AuthUser, q: SalesQueryDto) {
     const storeId = this.storeId(user);
 
+<<<<<<< HEAD
+=======
+    // Apply sales history retention limit from the store's plan
+    const retentionMonths = await this.subscriptions.getSalesHistoryMonths(
+      storeId,
+    );
+    const retentionFilter: Prisma.DateTimeFilter | undefined =
+      retentionMonths !== null
+        ? {
+            gte: new Date(Date.now() - retentionMonths * 30 * 24 * 60 * 60 * 1000),
+          }
+        : undefined;
+
+>>>>>>> feature-x
     const where: Prisma.SaleWhereInput = {
       storeId,
       ...(q.userId ? { userId: q.userId } : {}),
       ...(q.paymentMethod ? { paymentMethod: q.paymentMethod } : {}),
+<<<<<<< HEAD
       ...(q.from || q.to
+=======
+      ...(q.from || q.to || retentionFilter
+>>>>>>> feature-x
         ? {
             createdAt: {
               ...(q.from ? { gte: new Date(q.from) } : {}),
               ...(q.to ? { lte: new Date(q.to) } : {}),
+<<<<<<< HEAD
+=======
+              ...(retentionFilter ? { gte: retentionFilter.gte } : {}),
+>>>>>>> feature-x
             },
           }
         : {}),
@@ -319,7 +428,11 @@ export class SalesService {
     });
   }
 
+<<<<<<< HEAD
   async findOne(user: AuthUser, id: number) {
+=======
+  async findOne(user: AuthUser, id: string) {
+>>>>>>> feature-x
     const storeId = this.storeId(user);
     const sale = await this.prisma.sale.findFirst({
       where: { id, storeId },
@@ -332,7 +445,11 @@ export class SalesService {
     return serviceResponse({ message: 'Sale retrieved', data: sale });
   }
 
+<<<<<<< HEAD
   async refundForOwner(user: AuthUser, id: number, data: RefundSaleDto) {
+=======
+  async refundForOwner(user: AuthUser, id: string, data: RefundSaleDto) {
+>>>>>>> feature-x
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can use this refund');
     }
@@ -347,7 +464,11 @@ export class SalesService {
     return this.executeRefund(user.id, sale.storeId, sale, data);
   }
 
+<<<<<<< HEAD
   async refund(user: AuthUser, id: number, data: RefundSaleDto) {
+=======
+  async refund(user: AuthUser, id: string, data: RefundSaleDto) {
+>>>>>>> feature-x
     const storeId = this.storeId(user);
     const sale = await this.prisma.sale.findFirst({
       where: { id, storeId },
@@ -358,9 +479,15 @@ export class SalesService {
   }
 
   private async executeRefund(
+<<<<<<< HEAD
     userId: number,
     storeId: number,
     sale: { id: number; receiptNumber: string; status: SaleStatus; items: { productId: number; quantity: number }[] },
+=======
+    userId: string,
+    storeId: string,
+    sale: { id: string; receiptNumber: string; status: SaleStatus; items: { productId: string; quantity: number }[] },
+>>>>>>> feature-x
     data: RefundSaleDto,
   ) {
     if (sale.status === SaleStatus.REFUNDED) {
@@ -374,6 +501,16 @@ export class SalesService {
           quantity: i.quantity,
         }));
 
+<<<<<<< HEAD
+=======
+    const fullRefund =
+      refundItems.length === sale.items.length &&
+      refundItems.every((r) => {
+        const o = sale.items.find((i) => i.productId === r.productId);
+        return o && r.quantity === o.quantity;
+      });
+
+>>>>>>> feature-x
     const updated = await this.prisma.$transaction(async (tx) => {
       for (const r of refundItems) {
         const original = sale.items.find((i) => i.productId === r.productId);
@@ -402,6 +539,7 @@ export class SalesService {
         });
       }
 
+<<<<<<< HEAD
       const fullRefund =
         refundItems.length === sale.items.length &&
         refundItems.every((r) => {
@@ -409,6 +547,8 @@ export class SalesService {
           return o && r.quantity === o.quantity;
         });
 
+=======
+>>>>>>> feature-x
       return tx.sale.update({
         where: { id: sale.id },
         data: {
@@ -419,6 +559,39 @@ export class SalesService {
         include: { items: true },
       });
     });
+<<<<<<< HEAD
+=======
+
+    // Mirror refund stock effects + sale status into the store's database.
+    for (const r of refundItems) {
+      await this.dual.update(
+        storeId,
+        'inventory',
+        { productId: r.productId },
+        { quantity: { increment: r.quantity } },
+      );
+      await this.dual.create(storeId, 'inventoryAdjustment', {
+        storeId,
+        productId: r.productId,
+        userId,
+        type: InventoryAdjustmentType.ADD,
+        reason: InventoryAdjustmentReason.RETURN,
+        quantity: r.quantity,
+        note: `Refund of sale ${sale.receiptNumber}${data.reason ? ` — ${data.reason}` : ''}`,
+      });
+    }
+    await this.dual.update(
+      storeId,
+      'sale',
+      { id: sale.id },
+      {
+        status: fullRefund
+          ? SaleStatus.REFUNDED
+          : SaleStatus.PARTIALLY_REFUNDED,
+      },
+    );
+
+>>>>>>> feature-x
     return serviceResponse({ message: 'Sale refunded', data: updated });
   }
 }

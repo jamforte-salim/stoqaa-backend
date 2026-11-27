@@ -16,7 +16,12 @@ import { AuthUser } from '@app/decorator';
 import {
   CreateBusinessDto,
   CreateStaffDto,
+<<<<<<< HEAD
   CreateStoreWithTeamDto,
+=======
+  CreateStoreDto,
+  VerifyStoreDto,
+>>>>>>> feature-x
   ManagerReportPeriod,
   PaginationDto,
   RefundSaleDto,
@@ -33,7 +38,10 @@ import {
   UpdateStoreDto,
 } from '@app/dto';
 import {
+<<<<<<< HEAD
   isValidUniqueSixDigitPin,
+=======
+>>>>>>> feature-x
   isAdmin,
   paginatedServiceResponse,
   PrismaService,
@@ -51,6 +59,10 @@ import { StoresService } from '../stores/stores.service';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { AuthService } from '../auth/auth.service';
 import { SalesService } from '../sales/sales.service';
+<<<<<<< HEAD
+=======
+import { SubscriptionService } from '../subscriptions/subscription.service';
+>>>>>>> feature-x
 
 @Injectable()
 export class StoreOwnerService {
@@ -61,6 +73,10 @@ export class StoreOwnerService {
     private readonly analytics: StoreAnalyticsService,
     private readonly auth: AuthService,
     private readonly sales: SalesService,
+<<<<<<< HEAD
+=======
+    private readonly subscriptions: SubscriptionService,
+>>>>>>> feature-x
   ) {}
 
   private assertOwner(user: AuthUser) {
@@ -70,11 +86,19 @@ export class StoreOwnerService {
     }
   }
 
+<<<<<<< HEAD
   private ownerScope(user: AuthUser): { ownerId?: number } {
     return isAdmin(user) ? {} : { ownerId: user.id };
   }
 
   private async ownedStoreIds(user: AuthUser, businessId?: number) {
+=======
+  private ownerScope(user: AuthUser): { ownerId?: string } {
+    return isAdmin(user) ? {} : { ownerId: user.id };
+  }
+
+  private async ownedStoreIds(user: AuthUser, businessId?: string) {
+>>>>>>> feature-x
     const stores = await this.prisma.store.findMany({
       where: {
         ...this.ownerScope(user),
@@ -87,7 +111,11 @@ export class StoreOwnerService {
 
   private async resolveStoreScope(
     user: AuthUser,
+<<<<<<< HEAD
     opts: { businessId?: number; organizationId?: string },
+=======
+    opts: { businessId?: string; organizationId?: string },
+>>>>>>> feature-x
   ) {
     const stores = await this.ownedStoreIds(user, opts.businessId);
     if (opts.organizationId) {
@@ -137,21 +165,38 @@ export class StoreOwnerService {
       orderBy: { createdAt: 'asc' },
     });
 
+<<<<<<< HEAD
+=======
+    const subscription = await this.subscriptions.getSubscription(user.id);
+    const hasTrial = !!subscription;
+>>>>>>> feature-x
     const hasBusiness = businesses.length > 0;
     const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
     const primary = businesses[0];
 
     const steps = [
       { step: 'REGISTER', completed: true },
+<<<<<<< HEAD
+=======
+      { step: 'SUBSCRIBE', completed: hasTrial },
+>>>>>>> feature-x
       { step: 'CREATE_BUSINESS', completed: hasBusiness },
       { step: 'CREATE_STORE', completed: storeCount > 0 },
       { step: 'ADD_STAFF', completed: storeCount > 0 },
     ];
 
+<<<<<<< HEAD
     let currentStep = 'CREATE_BUSINESS';
     if (!hasBusiness) currentStep = 'CREATE_BUSINESS';
     else if (storeCount === 0) currentStep = 'CREATE_STORE';
     else currentStep = 'DASHBOARD';
+=======
+    let currentStep = 'SUBSCRIBE';
+    if (!hasTrial) currentStep = 'SUBSCRIBE';
+    else if (!hasBusiness) currentStep = 'CREATE_BUSINESS';
+    else if (storeCount === 0) currentStep = 'CREATE_STORE';
+    else currentStep = 'COMPLETED';
+>>>>>>> feature-x
 
     return serviceResponse({
       message: 'Onboarding status',
@@ -167,6 +212,41 @@ export class StoreOwnerService {
 
   async getSession(user: AuthUser) {
     this.assertOwner(user);
+<<<<<<< HEAD
+=======
+
+    // Gate: multi_store_dashboard (Enterprise only)
+    const canMultiStore = await this.subscriptions.canUseMultiStoreDashboard(
+      user.id,
+    );
+    if (!canMultiStore) {
+      // Return only the active store when not on Enterprise
+      const activeStoreId = user.storeId;
+      if (!activeStoreId) {
+        throw new ForbiddenException(
+          'Multi-store dashboard is only available on the Enterprise plan.',
+        );
+      }
+      const store = await this.prisma.store.findUnique({
+        where: { id: activeStoreId },
+        select: {
+          id: true,
+          organizationId: true,
+          name: true,
+          location: true,
+          verifiedAt: true,
+          settings: true,
+        },
+      });
+      if (!store) throw new NotFoundException('Active store not found');
+      return {
+        owner: { id: user.id, name: user.email ?? '', email: user.email ?? '', role: user.role },
+        activeStore: store,
+        stores: [store],
+        multiStoreEnabled: false,
+      };
+    }
+>>>>>>> feature-x
     const [owner, stores] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: user.id },
@@ -232,6 +312,10 @@ export class StoreOwnerService {
         stores: storeRows,
         storeCount: storeRows.length,
         totalStaff: storeRows.reduce((n, s) => n + s.staffCount, 0),
+<<<<<<< HEAD
+=======
+        multiStoreEnabled: true,
+>>>>>>> feature-x
       },
     });
   }
@@ -379,7 +463,11 @@ export class StoreOwnerService {
     return serviceResponse({ message: 'Settings updated', data: settings });
   }
 
+<<<<<<< HEAD
   async getSubscription(user: AuthUser, businessId: number) {
+=======
+  async getSubscription(user: AuthUser, businessId: string) {
+>>>>>>> feature-x
     this.assertOwner(user);
     const business = await this.prisma.business.findFirst({
       where: { id: businessId, ...this.ownerScope(user) },
@@ -399,7 +487,11 @@ export class StoreOwnerService {
 
   async updateSubscription(
     user: AuthUser,
+<<<<<<< HEAD
     businessId: number,
+=======
+    businessId: string,
+>>>>>>> feature-x
     dto: UpdateBusinessSubscriptionDto,
   ) {
     this.assertOwner(user);
@@ -788,7 +880,11 @@ export class StoreOwnerService {
     });
   }
 
+<<<<<<< HEAD
   async getOrder(user: AuthUser, saleId: number) {
+=======
+  async getOrder(user: AuthUser, saleId: string) {
+>>>>>>> feature-x
     this.assertOwner(user);
     const sale = await this.prisma.sale.findFirst({
       where: {
@@ -877,7 +973,11 @@ export class StoreOwnerService {
     });
   }
 
+<<<<<<< HEAD
   async getStaffDetail(user: AuthUser, staffId: number) {
+=======
+  async getStaffDetail(user: AuthUser, staffId: string) {
+>>>>>>> feature-x
     this.assertOwner(user);
     const staff = await this.prisma.user.findFirst({
       where: {
@@ -931,7 +1031,11 @@ export class StoreOwnerService {
     });
   }
 
+<<<<<<< HEAD
   async deactivateStaff(user: AuthUser, staffId: number) {
+=======
+  async deactivateStaff(user: AuthUser, staffId: string) {
+>>>>>>> feature-x
     this.assertOwner(user);
     const staff = await this.prisma.user.findFirst({
       where: { id: staffId, store: this.ownerScope(user) },
@@ -950,7 +1054,11 @@ export class StoreOwnerService {
     });
   }
 
+<<<<<<< HEAD
   async refundOrder(user: AuthUser, saleId: number, dto: RefundSaleDto) {
+=======
+  async refundOrder(user: AuthUser, saleId: string, dto: RefundSaleDto) {
+>>>>>>> feature-x
     this.assertOwner(user);
     return this.sales.refundForOwner(user, saleId, dto);
   }
@@ -1060,27 +1168,61 @@ export class StoreOwnerService {
     return store;
   }
 
+<<<<<<< HEAD
   createBusiness(user: AuthUser, dto: CreateBusinessDto) {
     this.assertOwner(user);
     return this.businesses.create(user, dto);
   }
 
+=======
+  async createBusiness(user: AuthUser, dto: CreateBusinessDto) {
+    this.assertOwner(user);
+    const subscription = await this.subscriptions.getSubscription(user.id);
+    if (!subscription) {
+      throw new ForbiddenException(
+        'You must start a free trial before creating a business. Subscribe first.',
+      );
+    }
+    return this.businesses.create(user, dto);
+  }
+
+  async subscribe(user: AuthUser) {
+    this.assertOwner(user);
+    await this.subscriptions.startTrial(user.id);
+    return serviceResponse({
+      message: 'Free trial started (14 days). No payment required.',
+    });
+  }
+
+>>>>>>> feature-x
   listBusinesses(user: AuthUser) {
     this.assertOwner(user);
     return this.businesses.listMine(user);
   }
 
+<<<<<<< HEAD
   getBusiness(user: AuthUser, id: number) {
+=======
+  getBusiness(user: AuthUser, id: string) {
+>>>>>>> feature-x
     this.assertOwner(user);
     return this.businesses.findOne(user, id);
   }
 
+<<<<<<< HEAD
   updateBusiness(user: AuthUser, id: number, dto: UpdateBusinessDto) {
+=======
+  updateBusiness(user: AuthUser, id: string, dto: UpdateBusinessDto) {
+>>>>>>> feature-x
     this.assertOwner(user);
     return this.businesses.update(user, id, dto);
   }
 
+<<<<<<< HEAD
   listStores(user: AuthUser, businessId?: number) {
+=======
+  listStores(user: AuthUser, businessId?: string) {
+>>>>>>> feature-x
     this.assertOwner(user);
     return this.prisma.store
       .findMany({
@@ -1124,15 +1266,31 @@ export class StoreOwnerService {
       );
   }
 
+<<<<<<< HEAD
   previewStoreId(businessId: number, location: string) {
     return this.stores.previewOrganizationId(businessId, location);
   }
 
   createStore(user: AuthUser, dto: CreateStoreWithTeamDto) {
+=======
+  previewStoreId(businessId: string, location: string) {
+    return this.stores.previewOrganizationId(businessId, location);
+  }
+
+  createStore(user: AuthUser, dto: CreateStoreDto) {
+>>>>>>> feature-x
     this.assertOwner(user);
     return this.stores.createWithTeam(user, dto);
   }
 
+<<<<<<< HEAD
+=======
+  verifyStore(user: AuthUser, dto: VerifyStoreDto) {
+    this.assertOwner(user);
+    return this.stores.verifyStore(user, dto);
+  }
+
+>>>>>>> feature-x
   getStore(user: AuthUser, organizationId: string) {
     this.assertOwner(user);
     return this.stores.findByOrganizationId(user, organizationId);
@@ -1148,6 +1306,7 @@ export class StoreOwnerService {
     return this.stores.getMembers(user, organizationId, q);
   }
 
+<<<<<<< HEAD
   addStaff(user: AuthUser, organizationId: string, dto: CreateStaffDto) {
     this.assertOwner(user);
     return this.stores.addMember(user, organizationId, dto);
@@ -1159,6 +1318,19 @@ export class StoreOwnerService {
   }
 
   listAllStaff(user: AuthUser, businessId?: number) {
+=======
+  addStaff(user: AuthUser, storeId: string, dto: CreateStaffDto) {
+    this.assertOwner(user);
+    return this.stores.addMember(user, storeId, dto);
+  }
+
+  addTeam(user: AuthUser, storeId: string, members: CreateStaffDto[]) {
+    this.assertOwner(user);
+    return this.stores.createTeam(user, storeId, { members });
+  }
+
+  listAllStaff(user: AuthUser, businessId?: string) {
+>>>>>>> feature-x
     this.assertOwner(user);
     return this.prisma.user
       .findMany({
@@ -1218,7 +1390,11 @@ export class StoreOwnerService {
       );
   }
 
+<<<<<<< HEAD
   async updateStaff(user: AuthUser, id: number, dto: UpdateStaffDto) {
+=======
+  async updateStaff(user: AuthUser, id: string, dto: UpdateStaffDto) {
+>>>>>>> feature-x
     this.assertOwner(user);
     const target = await this.prisma.user.findFirst({
       where: {
@@ -1245,6 +1421,7 @@ export class StoreOwnerService {
       active: dto.active,
     };
 
+<<<<<<< HEAD
     if (dto.signInPin) {
       if (!isValidUniqueSixDigitPin(dto.signInPin)) {
         throw new ForbiddenException(
@@ -1253,6 +1430,11 @@ export class StoreOwnerService {
       }
       payload.signInPinHash = await bcrypt.hash(dto.signInPin, 10);
       payload.passwordHash = await bcrypt.hash(dto.signInPin, 10);
+=======
+    if (dto.checkoutPin) {
+      payload.signInPinHash = await bcrypt.hash(dto.checkoutPin, 10);
+      payload.passwordHash = await bcrypt.hash(dto.checkoutPin, 10);
+>>>>>>> feature-x
     }
     if (dto.password) {
       payload.passwordHash = await bcrypt.hash(dto.password, 10);
@@ -1295,7 +1477,11 @@ export class StoreOwnerService {
     );
   }
 
+<<<<<<< HEAD
   private async aggregateStores(storeIds: number[], from: Date, to: Date) {
+=======
+  private async aggregateStores(storeIds: string[], from: Date, to: Date) {
+>>>>>>> feature-x
     const where: Prisma.SaleWhereInput = {
       storeId: { in: storeIds },
       status: { in: [SaleStatus.COMPLETED, SaleStatus.PARTIALLY_REFUNDED] },
@@ -1322,7 +1508,11 @@ export class StoreOwnerService {
   }
 
   private async fetchTopProductsMulti(
+<<<<<<< HEAD
     storeIds: number[],
+=======
+    storeIds: string[],
+>>>>>>> feature-x
     days: number,
     limit: number,
   ) {

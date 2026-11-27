@@ -16,9 +16,15 @@ export class StaffPolicy {
 
   static async assertSingleManagerPerLocation(
     prisma: PrismaService,
+<<<<<<< HEAD
     storeId: number,
     role: UserRole,
     excludeUserId?: number,
+=======
+    storeId: string,
+    role: UserRole,
+    excludeUserId?: string,
+>>>>>>> feature-x
   ) {
     if (role !== UserRole.MANAGER) return;
 

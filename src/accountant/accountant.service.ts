@@ -20,12 +20,20 @@ import {
   percentChange,
 } from '../manager/manager-report.util';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
+<<<<<<< HEAD
+=======
+import { DualWriteService } from '../stores/dual-write.service';
+>>>>>>> feature-x
 
 @Injectable()
 export class AccountantService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly analytics: StoreAnalyticsService,
+<<<<<<< HEAD
+=======
+    private readonly dual: DualWriteService,
+>>>>>>> feature-x
   ) {}
 
   private storeId(user: AuthUser) {
@@ -231,6 +239,18 @@ export class AccountantService {
       include: { user: { select: { name: true } } },
     });
 
+<<<<<<< HEAD
+=======
+    await this.dual.create(storeId, 'expense', {
+      id: expense.id,
+      storeId,
+      userId: user.id,
+      amount: dto.amount,
+      category: dto.category,
+      description: dto.description,
+    });
+
+>>>>>>> feature-x
     return serviceResponse({
       message: 'Expense recorded',
       data: {
@@ -290,7 +310,11 @@ export class AccountantService {
     });
   }
 
+<<<<<<< HEAD
   async updateExpense(user: AuthUser, id: number, dto: UpdateExpenseDto) {
+=======
+  async updateExpense(user: AuthUser, id: string, dto: UpdateExpenseDto) {
+>>>>>>> feature-x
     const storeId = this.storeId(user);
     const existing = await this.prisma.expense.findFirst({
       where: { id, storeId },
@@ -307,6 +331,20 @@ export class AccountantService {
       include: { user: { select: { name: true } } },
     });
 
+<<<<<<< HEAD
+=======
+    await this.dual.update(
+      storeId,
+      'expense',
+      { id },
+      {
+        amount: dto.amount,
+        category: dto.category,
+        description: dto.description,
+      },
+    );
+
+>>>>>>> feature-x
     return serviceResponse({
       message: 'Expense updated',
       data: {
@@ -320,7 +358,11 @@ export class AccountantService {
     });
   }
 
+<<<<<<< HEAD
   async deleteExpense(user: AuthUser, id: number) {
+=======
+  async deleteExpense(user: AuthUser, id: string) {
+>>>>>>> feature-x
     const storeId = this.storeId(user);
     const existing = await this.prisma.expense.findFirst({
       where: { id, storeId },
@@ -328,6 +370,10 @@ export class AccountantService {
     if (!existing) throw new NotFoundException('Expense not found');
 
     await this.prisma.expense.delete({ where: { id } });
+<<<<<<< HEAD
+=======
+    await this.dual.delete(storeId, 'expense', { id });
+>>>>>>> feature-x
     return serviceResponse({ message: 'Expense deleted', data: { id } });
   }
 

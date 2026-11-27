@@ -39,6 +39,25 @@ Creates a `STORE_OWNER` account. Email must be unique.
 
 Works for `STORE_OWNER` and `ADMIN` roles.
 
+<<<<<<< HEAD
+=======
+The response includes `onboardingStep` for store owners so the client can resume the right flow:
+
+```json
+{
+  "message": "Login successful",
+  "data": {
+    "accessToken": "<accessToken>",
+    "refreshToken": "<refreshToken>",
+    "user": { "...": "..." },
+    "onboardingStep": "CREATE_STORE"
+  }
+}
+```
+
+`onboardingStep` is one of `CREATE_BUSINESS`, `CREATE_STORE`, or `COMPLETED` when onboarding is finished.
+
+>>>>>>> feature-x
 ## Staff login
 
 **Public** — `POST /v1/auth/staff-login`

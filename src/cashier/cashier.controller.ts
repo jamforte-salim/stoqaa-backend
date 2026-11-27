@@ -3,7 +3,11 @@ import {
   Controller,
   Get,
   Param,
+<<<<<<< HEAD
   ParseIntPipe,
+=======
+  ParseUUIDPipe,
+>>>>>>> feature-x
   Post,
   Query,
 } from '@nestjs/common';
@@ -98,7 +102,11 @@ export class CashierController {
   @ApiOkResponse({ type: CashierProductDetailResponseDto })
   product(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.cashier.getProduct(user, id);
   }
@@ -132,7 +140,11 @@ export class CashierController {
   @ApiOperation({
     summary: 'Complete checkout',
     description:
+<<<<<<< HEAD
       'Record sale with CASH, CARD, or BANK_TRANSFER. For cash, send amountTendered. Optional signInPin re-auth.',
+=======
+      'Record sale with CASH, CARD, or BANK_TRANSFER. For cash, send amountTendered. Optional checkoutPin re-auth.',
+>>>>>>> feature-x
   })
   @ApiCreatedResponse({ type: CashierCheckoutSuccessResponseDto })
   checkout(@CurrentUser() user: AuthUser, @Body() dto: CashierCheckoutDto) {
@@ -164,10 +176,17 @@ export class CashierController {
       'Store header, line items, subtotal, tax, total, payment method, change due, cashier name.',
   })
   @ApiOkResponse({ type: CashierReceiptResponseDto })
+<<<<<<< HEAD
   @ApiParam({ name: 'id', example: 101 })
   receipt(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  receipt(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.cashier.getReceipt(user, id);
   }

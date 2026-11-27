@@ -17,7 +17,11 @@ export class CashierStoreDto {
 
 export class CashierProfileDto {
   @ApiProperty({ example: 8 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Sarah Adams' })
   name: string;

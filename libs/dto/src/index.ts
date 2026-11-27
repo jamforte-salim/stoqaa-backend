@@ -15,3 +15,7 @@ export * from './inventory.dto';
 export * from './sale.dto';
 export * from './upload.dto';
 export * from './settings.dto';
+<<<<<<< HEAD
+=======
+export * from './subscription.dto';
+>>>>>>> feature-x

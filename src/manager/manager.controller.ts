@@ -6,6 +6,10 @@ import {
   Param,
   ParseEnumPipe,
   ParseIntPipe,
+<<<<<<< HEAD
+=======
+  ParseUUIDPipe,
+>>>>>>> feature-x
   Patch,
   Post,
   Query,
@@ -177,9 +181,16 @@ export class ManagerController {
     description: 'Line items, subtotal, tax, discount, and payment method.',
   })
   @ApiOkResponse({ type: TransactionReceiptResponseDto })
+<<<<<<< HEAD
   transactionDetail(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  transactionDetail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.manager.getTransaction(user, id);
   }
@@ -188,7 +199,11 @@ export class ManagerController {
   @ApiOperation({ summary: 'Full or partial refund for a transaction' })
   refundTransaction(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: RefundSaleDto,
   ) {
     return this.manager.refundTransaction(user, id, dto);
@@ -244,9 +259,16 @@ export class ManagerController {
   @Get('staff/:id')
   @ApiOperation({ summary: 'Staff member profile' })
   @ApiOkResponse({ type: ManagerStaffDetailResponseDto })
+<<<<<<< HEAD
   staffDetail(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  staffDetail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.manager.getStaff(user, id);
   }
@@ -265,9 +287,16 @@ export class ManagerController {
   @Patch('staff/:id')
   @ApiOperation({ summary: 'Update staff member (name, contact, PIN, active)' })
   @ApiOkResponse({ type: ManagerStaffDetailResponseDto })
+<<<<<<< HEAD
   updateStaff(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  updateStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateStaffDto,
   ) {
     return this.manager.updateStaff(user, id, dto);
@@ -275,9 +304,16 @@ export class ManagerController {
 
   @Delete('staff/:id')
   @ApiOperation({ summary: 'Deactivate staff member' })
+<<<<<<< HEAD
   deactivateStaff(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  deactivateStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.manager.deactivateStaff(user, id);
   }
@@ -327,9 +363,16 @@ export class ManagerController {
   @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Product detail for edit screen' })
   @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+<<<<<<< HEAD
   getProduct(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  getProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.manager.getProduct(user, id);
   }
@@ -355,9 +398,16 @@ export class ManagerController {
   @UseInterceptors(FilesInterceptor('productImage', 1))
   @ApiOperation({ summary: 'Edit product (name, barcode, prices, photo)' })
   @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+<<<<<<< HEAD
   updateProduct(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  updateProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateProductDto,
     @UploadedFiles() images: Express.Multer.File[],
   ) {
@@ -374,9 +424,16 @@ export class ManagerController {
   @ApiOkResponse({
     schema: { example: { message: 'Product archived' } },
   })
+<<<<<<< HEAD
   deleteProduct(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  deleteProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.manager.deleteProduct(user, id);
   }
@@ -403,7 +460,11 @@ export class ManagerController {
   })
   adjustPreview(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
     type: InventoryAdjustmentType,
     @Query('quantity', ParseIntPipe) quantity: number,

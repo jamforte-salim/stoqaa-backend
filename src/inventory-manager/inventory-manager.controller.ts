@@ -6,6 +6,10 @@ import {
   Param,
   ParseEnumPipe,
   ParseIntPipe,
+<<<<<<< HEAD
+=======
+  ParseUUIDPipe,
+>>>>>>> feature-x
   Patch,
   Post,
   Query,
@@ -29,6 +33,10 @@ import {
   AdjustStockDto,
   CreateProductDto,
   InventoryManagerProductQueryDto,
+<<<<<<< HEAD
+=======
+  RequestAdjustmentCodeDto,
+>>>>>>> feature-x
   UpdateProductDto,
   InventoryManagerDashboardResponseDto,
   InvManagerProductsResponseDto,
@@ -107,9 +115,16 @@ export class InventoryManagerController {
   @Get('products/:id')
   @ApiOperation({ summary: 'Product detail for edit screen' })
   @ApiOkResponse({ type: InvManagerProductDetailResponseDto })
+<<<<<<< HEAD
   getProduct(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  getProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.inv.getProduct(user, id);
   }
@@ -137,9 +152,16 @@ export class InventoryManagerController {
     description: 'Update name, barcode, prices, or photo.',
   })
   @ApiOkResponse({ type: InvManagerProductDetailResponseDto })
+<<<<<<< HEAD
   updateProduct(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  updateProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateProductDto,
     @UploadedFiles() images: Express.Multer.File[],
   ) {
@@ -148,9 +170,16 @@ export class InventoryManagerController {
 
   @Delete('products/:id')
   @ApiOperation({ summary: 'Deactivate product (soft delete)' })
+<<<<<<< HEAD
   deactivateProduct(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  deactivateProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.inv.deactivateProduct(user, id);
   }
@@ -180,7 +209,11 @@ export class InventoryManagerController {
   @ApiQuery({ name: 'quantity', type: Number, example: 10 })
   adjustPreview(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
     type: InventoryAdjustmentType,
     @Query('quantity', ParseIntPipe) quantity: number,
@@ -188,11 +221,46 @@ export class InventoryManagerController {
     return this.inv.previewAdjust(user, id, type, quantity);
   }
 
+<<<<<<< HEAD
   @Post('adjust')
   @ApiOperation({
     summary: 'Confirm stock adjustment',
     description:
       'Requires stock PIN (`pin` field). ADD or REMOVE with reason enum and optional note.',
+=======
+  @Post('adjustment-code')
+  @ApiOperation({
+    summary: 'Request inventory adjustment verification code',
+    description:
+      'Sends a 6-digit verification code to the inventory manager email to confirm a stock adjustment. The code is valid for 10 minutes.',
+  })
+  @ApiOkResponse({
+    description: 'Code sent',
+    schema: {
+      example: {
+        message: 'Verification code sent',
+        data: {
+          productId: '550e8400-e29b-41d4-a716-446655440000',
+          productName: 'Rice 5kg',
+          expiresAt: '2026-11-27T09:15:00Z',
+          codeSentTo: 'manager@store.com',
+        },
+      },
+    },
+  })
+  async requestAdjustmentCode(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: RequestAdjustmentCodeDto,
+  ) {
+    return this.inv.requestAdjustmentCode(user, dto);
+  }
+
+  @Post('adjust')
+  @ApiOperation({
+    summary: 'Confirm stock adjustment with verification code',
+    description:
+      'Requires a valid 6-digit verification code obtained from POST /inventory-manager/adjustment-code. Records who performed the adjustment in the activity log.',
+>>>>>>> feature-x
   })
   @ApiOkResponse({ type: InvManagerStockAdjustedResponseDto })
   adjustStock(@CurrentUser() user: AuthUser, @Body() dto: AdjustStockDto) {
@@ -201,11 +269,18 @@ export class InventoryManagerController {
 
   @Get('adjustments')
   @ApiOperation({ summary: 'Recent stock adjustment history' })
+<<<<<<< HEAD
   @ApiQuery({ name: 'productId', required: false, type: Number })
   adjustments(
     @CurrentUser() user: AuthUser,
     @Query('productId', new ParseIntPipe({ optional: true }))
     productId?: number,
+=======
+  @ApiQuery({ name: 'productId', required: false, type: String })
+  adjustments(
+    @CurrentUser() user: AuthUser,
+    @Query('productId') productId?: string,
+>>>>>>> feature-x
   ) {
     return this.inv.listAdjustments(user, productId);
   }

@@ -1,9 +1,16 @@
 import {
   Body,
   Controller,
+<<<<<<< HEAD
   Get,
   Param,
   ParseIntPipe,
+=======
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+>>>>>>> feature-x
   Patch,
   Post,
   Query,
@@ -43,9 +50,17 @@ import {
   AdminProductsListResponseDto,
   AdminMessageDataResponseDto,
   BulkCreateStaffDto,
+<<<<<<< HEAD
   CreateStaffDto,
   StaffCreatedResponseDto,
   BulkStaffCreatedResponseDto,
+=======
+  CreatePlanDto,
+  CreateStaffDto,
+  StaffCreatedResponseDto,
+  BulkStaffCreatedResponseDto,
+  UpdatePlanDto,
+>>>>>>> feature-x
 } from '@app/dto';
 import { AdminService } from './admin.service';
 
@@ -56,6 +71,40 @@ import { AdminService } from './admin.service';
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
+<<<<<<< HEAD
+=======
+  // ─── Subscription plans ─────────────────────────────────────────────────────
+
+  @Get('plans')
+  @ApiOperation({ summary: 'List subscription plans' })
+  listPlans() {
+    return this.admin.listPlans();
+  }
+
+  @Post('plans')
+  @ApiOperation({ summary: 'Create a subscription plan' })
+  createPlan(@Body() dto: CreatePlanDto) {
+    return this.admin.createPlan(dto);
+  }
+
+  @Patch('plans/:id')
+  @ApiOperation({ summary: 'Edit a subscription plan' })
+  @ApiParam({ name: 'id', description: 'Plan UUID' })
+  updatePlan(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePlanDto,
+  ) {
+    return this.admin.updatePlan(id, dto);
+  }
+
+  @Delete('plans/:id')
+  @ApiOperation({ summary: 'Delete a subscription plan' })
+  @ApiParam({ name: 'id', description: 'Plan UUID' })
+  deletePlan(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.deletePlan(id);
+  }
+
+>>>>>>> feature-x
   // ─── Profile ───────────────────────────────────────────────────────────────
 
   @Get('profile')
@@ -116,9 +165,15 @@ export class AdminController {
 
   @Get('owners/:id')
   @ApiOperation({ summary: 'Store owner detail with businesses' })
+<<<<<<< HEAD
   @ApiParam({ name: 'id', example: 5 })
   @ApiOkResponse({ type: AdminOwnerDetailResponseDto })
   getOwner(@Param('id', ParseIntPipe) id: number) {
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiOkResponse({ type: AdminOwnerDetailResponseDto })
+  getOwner(@Param('id', ParseUUIDPipe) id: string) {
+>>>>>>> feature-x
     return this.admin.getOwner(id);
   }
 
@@ -127,10 +182,17 @@ export class AdminController {
     summary: 'Update store owner',
     description: 'Edit name, email, phone, or activate/deactivate account.',
   })
+<<<<<<< HEAD
   @ApiParam({ name: 'id', example: 5 })
   @ApiOkResponse({ type: AdminMessageDataResponseDto })
   updateOwner(
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiOkResponse({ type: AdminMessageDataResponseDto })
+  updateOwner(
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateStoreOwnerDto,
   ) {
     return this.admin.updateOwner(id, dto);
@@ -164,11 +226,19 @@ export class AdminController {
     summary: 'Business detail',
     description: 'Full business with stores and staff (support view).',
   })
+<<<<<<< HEAD
   @ApiParam({ name: 'id', example: 1 })
   @ApiOkResponse({ type: AdminBusinessDetailResponseDto })
   getBusiness(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiOkResponse({ type: AdminBusinessDetailResponseDto })
+  getBusiness(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.admin.getBusiness(user, id);
   }
@@ -178,10 +248,17 @@ export class AdminController {
     summary: 'Update business',
     description: 'Edit profile fields or change subscription plan / renewal date.',
   })
+<<<<<<< HEAD
   @ApiParam({ name: 'id', example: 1 })
   @ApiOkResponse({ type: AdminMessageDataResponseDto })
   updateBusiness(
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiOkResponse({ type: AdminMessageDataResponseDto })
+  updateBusiness(
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: AdminUpdateBusinessDto,
   ) {
     return this.admin.updateBusiness(id, dto);
@@ -203,7 +280,11 @@ export class AdminController {
   @ApiOperation({
     summary: 'Add staff member to a store',
     description:
+<<<<<<< HEAD
       'Platform admin can add manager, cashier, inventory manager, or accountant to any store by organizationId.',
+=======
+      'Platform admin can add manager, cashier, inventory manager, or accountant to any store by organizationId. Cashiers require checkoutPin (4-digit); other staff require email + password.',
+>>>>>>> feature-x
   })
   @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
@@ -249,9 +330,15 @@ export class AdminController {
     summary: 'Order detail',
     description: 'Receipt, line items, customer (cashier), totals, and status.',
   })
+<<<<<<< HEAD
   @ApiParam({ name: 'id', example: 101 })
   @ApiOkResponse({ type: AdminOrderDetailResponseDto })
   getOrder(@Param('id', ParseIntPipe) id: number) {
+=======
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiOkResponse({ type: AdminOrderDetailResponseDto })
+  getOrder(@Param('id', ParseUUIDPipe) id: string) {
+>>>>>>> feature-x
     return this.admin.getOrder(id);
   }
 

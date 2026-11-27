@@ -2,8 +2,13 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 
 export class AuthUserSummaryDto {
+<<<<<<< HEAD
   @ApiProperty({ example: 1 })
   id: number;
+=======
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Ada Okonkwo' })
   name: string;
@@ -18,10 +23,17 @@ export class AuthUserSummaryDto {
   role: UserRole;
 
   @ApiPropertyOptional({
+<<<<<<< HEAD
     description: 'Numeric store id when scoped to a location',
     example: 3,
   })
   storeId?: number | null;
+=======
+    description: 'Store UUID when scoped to a location',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  storeId?: string | null;
+>>>>>>> feature-x
 
   @ApiPropertyOptional({ example: 'johvi4821' })
   username?: string | null;
@@ -45,6 +57,16 @@ export class AuthTokensDataDto {
 
   @ApiProperty({ type: AuthUserSummaryDto })
   user: AuthUserSummaryDto;
+<<<<<<< HEAD
+=======
+
+  @ApiPropertyOptional({
+    description:
+      'Current onboarding step for store owners: CREATE_BUSINESS, CREATE_STORE, or COMPLETED when onboarding is finished',
+    example: 'CREATE_STORE',
+  })
+  onboardingStep?: string;
+>>>>>>> feature-x
 }
 
 export class AuthTokenResponseDto {
@@ -57,7 +79,11 @@ export class AuthTokenResponseDto {
 
 export class OwnerLocationDto {
   @ApiProperty({ example: 3 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'BLELAG4821' })
   organizationId: string;
@@ -75,7 +101,11 @@ export class OwnerLocationDto {
       name: { type: 'string', example: 'Blessing Retail Group' },
     },
   })
+<<<<<<< HEAD
   business: { id: number; name: string };
+=======
+  business: { id: string; name: string };
+>>>>>>> feature-x
 }
 
 export class OwnerLocationsResponseDto {
@@ -97,7 +127,11 @@ export class SwitchLocationDataDto extends AuthTokensDataDto {
     },
   })
   store: {
+<<<<<<< HEAD
     id: number;
+=======
+    id: string;
+>>>>>>> feature-x
     organizationId: string;
     name: string;
     location: string | null;

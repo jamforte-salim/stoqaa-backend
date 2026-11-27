@@ -78,7 +78,11 @@ export class TopProductRowDto {
 
 export class RecentTransactionDto {
   @ApiProperty({ example: 101 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'SQAA123' })
   receiptNumber: string;
@@ -382,7 +386,11 @@ export class SaleLineItemDto {
 
 export class TransactionReceiptDataDto {
   @ApiProperty({ example: 101 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'SQAA123' })
   receiptNumber: string;

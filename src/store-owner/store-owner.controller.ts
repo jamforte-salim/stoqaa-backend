@@ -4,13 +4,21 @@ import {
   Delete,
   Get,
   Param,
+<<<<<<< HEAD
   ParseIntPipe,
+=======
+  ParseUUIDPipe,
+>>>>>>> feature-x
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+<<<<<<< HEAD
+=======
+  ApiBody,
+>>>>>>> feature-x
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -24,7 +32,12 @@ import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   CreateBusinessDto,
   CreateStaffDto,
+<<<<<<< HEAD
   CreateStoreWithTeamDto,
+=======
+  CreateStoreDto,
+  VerifyStoreDto,
+>>>>>>> feature-x
   PaginationDto,
   UpdateBusinessDto,
   UpdateStaffDto,
@@ -70,7 +83,11 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Onboarding progress',
     description:
+<<<<<<< HEAD
       'After register → create business (businessId) → create store (organizationId) → add staff.',
+=======
+      'After register → start free trial (subscribe) → create business (businessId) → create store (organizationId) → add staff.',
+>>>>>>> feature-x
   })
   @ApiOkResponse({ type: OnboardingStatusResponseDto })
   onboarding(@CurrentUser() user: AuthUser) {
@@ -79,7 +96,11 @@ export class StoreOwnerController {
 
   @Post('businesses')
   @ApiOperation({
+<<<<<<< HEAD
     summary: 'Create business profile (step 2)',
+=======
+    summary: 'Create business profile (step 3)',
+>>>>>>> feature-x
     description:
       'Provide businessName and ownerName. Returns businessId. Each store location gets its own organizationId when created.',
   })
@@ -91,6 +112,27 @@ export class StoreOwnerController {
     return this.owner.createBusiness(user, dto);
   }
 
+<<<<<<< HEAD
+=======
+  @Post('subscribe')
+  @ApiOperation({
+    summary: 'Start free trial (step 2)',
+    description:
+      'Start a 14-day free trial on the Pro plan. No payment required. Must be done after registration and before creating a business.',
+  })
+  @ApiOkResponse({
+    description: 'Free trial started',
+    schema: {
+      example: {
+        message: 'Free trial started (14 days). No payment required.',
+      },
+    },
+  })
+  async subscribe(@CurrentUser() user: AuthUser) {
+    return this.owner.subscribe(user);
+  }
+
+>>>>>>> feature-x
   // ─── Session & dashboard ─────────────────────────────────────────────────
 
   @Get('session')
@@ -187,10 +229,17 @@ export class StoreOwnerController {
 
   @Get('orders/:id')
   @ApiOperation({ summary: 'Order detail with line items' })
+<<<<<<< HEAD
   @ApiParam({ name: 'id', type: Number })
   getOrder(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiParam({ name: 'id', type: String, example: '550e8400-e29b-41d4-a716-446655440000' })
+  getOrder(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.owner.getOrder(user, id);
   }
@@ -199,7 +248,11 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Full or partial refund for an owned-store order' })
   refundOrder(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: RefundSaleDto,
   ) {
     return this.owner.refundOrder(user, id, dto);
@@ -250,7 +303,11 @@ export class StoreOwnerController {
   @ApiOkResponse({ type: BusinessDetailResponseDto })
   getBusiness(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.owner.getBusiness(user, id);
   }
@@ -260,7 +317,11 @@ export class StoreOwnerController {
   @ApiOkResponse({ type: BusinessCreatedResponseDto })
   updateBusiness(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateBusinessDto,
   ) {
     return this.owner.updateBusiness(user, id, dto);
@@ -270,7 +331,11 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Subscription plan for a business' })
   getSubscription(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.owner.getSubscription(user, id);
   }
@@ -279,7 +344,11 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Change subscription plan (stub until billing integration)' })
   updateSubscription(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateBusinessSubscriptionDto,
   ) {
     return this.owner.updateSubscription(user, id, dto);
@@ -289,43 +358,85 @@ export class StoreOwnerController {
 
   @Get('stores')
   @ApiOperation({ summary: 'My Stores list (all locations)' })
+<<<<<<< HEAD
   @ApiQuery({ name: 'businessId', required: false, type: Number })
+=======
+  @ApiQuery({ name: 'businessId', required: false, type: String })
+>>>>>>> feature-x
   listStores(
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
   ) {
     return this.owner.listStores(
       user,
+<<<<<<< HEAD
       businessId ? Number(businessId) : undefined,
+=======
+      businessId,
+>>>>>>> feature-x
     );
   }
 
   @Get('stores/preview-id')
   @ApiOperation({ summary: 'Preview store organizationId before create' })
   @ApiOkResponse({ type: OrganizationIdPreviewResponseDto })
+<<<<<<< HEAD
   @ApiQuery({ name: 'businessId', type: Number })
+=======
+  @ApiQuery({ name: 'businessId', type: String })
+>>>>>>> feature-x
   @ApiQuery({ name: 'location', example: 'VI' })
   previewStoreId(
     @Query('businessId') businessId: string,
     @Query('location') location: string,
   ) {
+<<<<<<< HEAD
     return this.owner.previewStoreId(Number(businessId), location);
+=======
+    return this.owner.previewStoreId(businessId, location);
+>>>>>>> feature-x
   }
 
   @Post('stores')
   @ApiOperation({
+<<<<<<< HEAD
     summary: 'Create store + optional initial staff',
     description:
       'Step 3 after business. Pass staff[] to add manager, cashiers, inventory manager, accountant in one request.',
+=======
+    summary: 'Create a store location',
+    description:
+      'Step 3 after business. Staff are added separately via the staff endpoints.',
+>>>>>>> feature-x
   })
   @ApiCreatedResponse({ type: StoreCreatedWithTeamResponseDto })
   createStore(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Body() dto: CreateStoreWithTeamDto,
+=======
+    @Body() dto: CreateStoreDto,
+>>>>>>> feature-x
   ) {
     return this.owner.createStore(user, dto);
   }
 
+<<<<<<< HEAD
+=======
+  @Post('stores/verify')
+  @ApiOperation({
+    summary: 'Verify a store with its emailed code and provision its database',
+    description:
+      'Enter the 6-digit code emailed after store creation. On success the store is activated and its isolated Neon database is provisioned (when Neon is configured).',
+  })
+  verifyStore(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: VerifyStoreDto,
+  ) {
+    return this.owner.verifyStore(user, dto);
+  }
+
+>>>>>>> feature-x
   @Get('stores/:organizationId')
   @ApiOperation({ summary: 'Store detail with staff list' })
   @ApiOkResponse({ type: StoreDetailResponseDto })
@@ -382,14 +493,22 @@ export class StoreOwnerController {
   @Get('staff')
   @ApiOperation({ summary: 'All staff across all stores (directory)' })
   @ApiOkResponse({ type: StoreOwnerStaffListResponseDto })
+<<<<<<< HEAD
   @ApiQuery({ name: 'businessId', required: false, type: Number })
+=======
+  @ApiQuery({ name: 'businessId', required: false, type: String })
+>>>>>>> feature-x
   allStaff(
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
   ) {
     return this.owner.listAllStaff(
       user,
+<<<<<<< HEAD
       businessId ? Number(businessId) : undefined,
+=======
+      businessId,
+>>>>>>> feature-x
     );
   }
 
@@ -415,6 +534,7 @@ export class StoreOwnerController {
     return this.owner.listStoreStaff(user, organizationId, q);
   }
 
+<<<<<<< HEAD
   @Post('stores/:organizationId/staff')
   @ApiOperation({ summary: 'Add one staff member to a store' })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
@@ -435,25 +555,113 @@ export class StoreOwnerController {
     @Body() body: { members: CreateStaffDto[] },
   ) {
     return this.owner.addTeam(user, organizationId, body.members);
+=======
+  @Post('stores/:storeId/staff')
+  @ApiOperation({
+    summary: 'Add one staff member to a store',
+    description:
+      'Cashiers require: name, role, checkoutPin (4-digit). Other staff require: name, role, username, email, password (temporary).',
+  })
+  @ApiCreatedResponse({ type: StaffCreatedResponseDto })
+  addStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Body() dto: CreateStaffDto,
+  ) {
+    return this.owner.addStaff(user, storeId, dto);
+  }
+
+  @Post('stores/:storeId/team')
+  @ApiOperation({
+    summary: 'Bulk-add staff to a store',
+    description:
+      'Each member follows the same rules as POST /stores/:storeId/staff — cashiers need checkoutPin, others need email + password.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        members: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', example: 'Jane Doe' },
+              role: { type: 'string', example: 'CASHIER' },
+              checkoutPin: { type: 'string', example: '1234' },
+              cashierId: { type: 'string', example: '0001' },
+              username: { type: 'string', example: 'jane.doe' },
+              email: { type: 'string', example: 'jane@example.com' },
+              password: { type: 'string', example: 'Pass@123' },
+            },
+          },
+        },
+      },
+    },
+    examples: {
+      'staff-bulk': {
+        value: {
+          members: [
+            {
+              name: 'Jane Doe',
+              role: 'CASHIER',
+              checkoutPin: '1234',
+              cashierId: '0001',
+            },
+            {
+              name: 'John Manager',
+              role: 'MANAGER',
+              username: 'john.manager',
+              email: 'john@example.com',
+              password: 'Pass@123',
+            },
+          ],
+        },
+      },
+    },
+  })
+  @ApiCreatedResponse({ type: StaffCreatedResponseDto })
+  addTeam(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Body() body: { members: CreateStaffDto[] },
+  ) {
+    return this.owner.addTeam(user, storeId, body.members);
+>>>>>>> feature-x
   }
 
   @Get('staff/:id')
   @ApiOperation({
     summary: 'Staff detail',
+<<<<<<< HEAD
     description: 'Includes username and whether a sign-in PIN is configured (PIN value is never returned).',
   })
   getStaff(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+    description: 'Includes username and whether a checkout PIN is configured (PIN value is never returned).',
+  })
+  getStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.owner.getStaffDetail(user, id);
   }
 
   @Patch('staff/:id')
+<<<<<<< HEAD
   @ApiOperation({ summary: 'Update staff member (pass signInPin to reset PIN)' })
   updateStaff(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseIntPipe) id: number,
+=======
+  @ApiOperation({ summary: 'Update staff member (pass checkoutPin to reset cashier PIN)' })
+  updateStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
     @Body() dto: UpdateStaffDto,
   ) {
     return this.owner.updateStaff(user, id, dto);
@@ -463,7 +671,11 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'Deactivate staff member' })
   deactivateStaff(
     @CurrentUser() user: AuthUser,
+<<<<<<< HEAD
     @Param('id', ParseIntPipe) id: number,
+=======
+    @Param('id', ParseUUIDPipe) id: string,
+>>>>>>> feature-x
   ) {
     return this.owner.deactivateStaff(user, id);
   }

@@ -1,13 +1,25 @@
 import {
   ForbiddenException,
   Injectable,
+<<<<<<< HEAD
   NotFoundException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+=======
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { SubscriptionTier, UserRole } from '@prisma/client';
+>>>>>>> feature-x
 
 import { AuthUser } from '@app/decorator';
 import { CreateBusinessDto, UpdateBusinessDto } from '@app/dto';
 import { PrismaService, serviceResponse, isAdmin } from '@app/service';
+<<<<<<< HEAD
+=======
+import { SubscriptionService } from '../subscriptions/subscription.service';
+import { PaystackService } from '../subscriptions/paystack.service';
+>>>>>>> feature-x
 
 const staffSelect = {
   id: true,
@@ -23,6 +35,7 @@ const staffSelect = {
 
 @Injectable()
 export class BusinessesService {
+<<<<<<< HEAD
   constructor(private readonly prisma: PrismaService) {}
 
   async create(actor: AuthUser, data: CreateBusinessDto) {
@@ -32,6 +45,40 @@ export class BusinessesService {
         where: { id: actor.id },
         data: { name: data.ownerName },
       });
+=======
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptions: SubscriptionService,
+    private readonly paystack: PaystackService,
+  ) {}
+
+  async create(actor: AuthUser, data: CreateBusinessDto) {
+    this.assertStoreOwner(actor);
+
+    // If a paid plan tier is selected, require and verify payment
+    const isPaidTier = data.planId && data.planId !== SubscriptionTier.FREE;
+    if (isPaidTier) {
+      if (!data.paymentReference) {
+        throw new NotFoundException('Payment reference is required for paid plans');
+      }
+      const tx = await this.paystack.verifyTransaction(data.paymentReference);
+      if (!tx || tx.status !== 'success') {
+        throw new NotFoundException('Payment not verified or failed');
+      }
+      // Optionally verify the metadata matches
+      if (tx.metadata?.planTier !== data.planId) {
+        throw new NotFoundException('Payment plan mismatch');
+      }
+    }
+
+    const business = await this.prisma.$transaction(async (tx) => {
+      if (data.ownerName) {
+        await tx.user.update({
+          where: { id: actor.id },
+          data: { name: data.ownerName },
+        });
+      }
+>>>>>>> feature-x
       return tx.business.create({
         data: {
           name: data.businessName,
@@ -45,7 +92,18 @@ export class BusinessesService {
           ownerId: actor.id,
         },
       });
+<<<<<<< HEAD
     });
+=======
+    }, { timeout: 30000 });
+
+    // If a planId (tier) was provided, pre-provision it so the first store
+    // gets the right trial/subscription when verified.
+    if (data.planId) {
+      await this.subscriptions.ensurePlan(data.planId).catch(() => undefined);
+    }
+
+>>>>>>> feature-x
     return serviceResponse({
       message: 'Business created',
       data: {
@@ -80,7 +138,11 @@ export class BusinessesService {
     });
   }
 
+<<<<<<< HEAD
   async findOne(actor: AuthUser, id: number) {
+=======
+  async findOne(actor: AuthUser, id: string) {
+>>>>>>> feature-x
     const business = await this.requireAccess(actor, id);
     const stores = await this.prisma.store.findMany({
       where: { businessId: id },
@@ -121,7 +183,11 @@ export class BusinessesService {
     });
   }
 
+<<<<<<< HEAD
   async update(actor: AuthUser, id: number, data: UpdateBusinessDto) {
+=======
+  async update(actor: AuthUser, id: string, data: UpdateBusinessDto) {
+>>>>>>> feature-x
     this.assertStoreOwner(actor);
     await this.requireAccess(actor, id);
     const business = await this.prisma.business.update({
@@ -134,7 +200,11 @@ export class BusinessesService {
     });
   }
 
+<<<<<<< HEAD
   async listLocations(actor: AuthUser, businessId: number) {
+=======
+  async listLocations(actor: AuthUser, businessId: string) {
+>>>>>>> feature-x
     await this.requireAccess(actor, businessId);
     const stores = await this.prisma.store.findMany({
       where: { businessId },
@@ -155,11 +225,19 @@ export class BusinessesService {
     });
   }
 
+<<<<<<< HEAD
   async requireOwnedBusiness(actor: AuthUser, businessId: number) {
     return this.requireAccess(actor, businessId);
   }
 
   private async requireAccess(actor: AuthUser, businessId: number) {
+=======
+  async requireOwnedBusiness(actor: AuthUser, businessId: string) {
+    return this.requireAccess(actor, businessId);
+  }
+
+  private async requireAccess(actor: AuthUser, businessId: string) {
+>>>>>>> feature-x
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
       include: {
@@ -180,7 +258,11 @@ export class BusinessesService {
     }
   }
 
+<<<<<<< HEAD
   private businessScope(actor: AuthUser): { ownerId?: number } {
+=======
+  private businessScope(actor: AuthUser): { ownerId?: string } {
+>>>>>>> feature-x
     return isAdmin(actor) ? {} : { ownerId: actor.id };
   }
 }

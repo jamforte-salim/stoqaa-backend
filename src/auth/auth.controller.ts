@@ -3,7 +3,11 @@ import {
   Controller,
   Get,
   Param,
+<<<<<<< HEAD
   ParseIntPipe,
+=======
+  ParseUUIDPipe,
+>>>>>>> feature-x
   Patch,
   Post,
 } from '@nestjs/common';
@@ -21,6 +25,10 @@ import {
   RegisterOwnerDto,
   LoginDto,
   StaffLoginDto,
+<<<<<<< HEAD
+=======
+  StaffRoleLoginDto,
+>>>>>>> feature-x
   RefreshTokenDto,
   ChangePasswordDto,
   ForgotPasswordDto,
@@ -77,7 +85,11 @@ export class AuthController {
   @Post('locations/:id/switch')
   @ApiOperation({ summary: 'Switch active location and receive fresh tokens' })
   @ApiOkResponse({ type: SwitchLocationResponseDto })
+<<<<<<< HEAD
   switchLocation(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
+=======
+  switchLocation(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+>>>>>>> feature-x
     return this.auth.switchStore(user.id, id);
   }
 
@@ -85,7 +97,11 @@ export class AuthController {
   @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Post('stores/:id/switch')
   @ApiOkResponse({ type: SwitchLocationResponseDto })
+<<<<<<< HEAD
   switchStore(@CurrentUser() user: AuthUser, @Param('id', ParseIntPipe) id: number) {
+=======
+  switchStore(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+>>>>>>> feature-x
     return this.auth.switchStore(user.id, id);
   }
 
@@ -100,9 +116,15 @@ export class AuthController {
   @Public()
   @Post('login')
   @ApiOperation({
+<<<<<<< HEAD
     summary: 'Admin or store owner login',
     description:
       'Email and password only. Staff (manager, cashier, inventory manager, accountant) must use POST /auth/staff-login with username and 6-digit PIN.',
+=======
+    summary: 'Admin or store owner login (email + password)',
+    description:
+      'For ADMIN and STORE_OWNER roles only. Email and temporary password set at registration or when the account was created. Staff and cashiers must use /auth/staff-login or /auth/cashier-login.',
+>>>>>>> feature-x
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
@@ -111,6 +133,7 @@ export class AuthController {
   }
 
   @Public()
+<<<<<<< HEAD
   @Post('staff-login')
   @ApiOperation({
     summary: 'Staff login with username + 6-digit PIN',
@@ -120,10 +143,37 @@ export class AuthController {
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
   staffLogin(@Body() dto: StaffLoginDto) {
+=======
+  @Post('cashier-login')
+  @ApiOperation({
+    summary: 'Cashier login with store id + cashier id',
+    description:
+      'For CASHIER role only. Provide the store organizationId (e.g. BLELAG4821) and the 4-digit cashier id assigned by the store owner/manager.',
+  })
+  @ApiOkResponse({ type: AuthTokenResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
+  cashierLogin(@Body() dto: StaffLoginDto) {
+>>>>>>> feature-x
     return this.auth.loginStaff(dto);
   }
 
   @Public()
+<<<<<<< HEAD
+=======
+  @Post('staff-login')
+  @ApiOperation({
+    summary: 'Staff login for manager / inventory manager / accountant',
+    description:
+      'For MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles only. Provide store organizationId, staff username, and the temporary password set when the staff member was added.',
+  })
+  @ApiOkResponse({ type: AuthTokenResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
+  staffLogin(@Body() dto: StaffRoleLoginDto) {
+    return this.auth.loginStaffRole(dto);
+  }
+
+  @Public()
+>>>>>>> feature-x
   @Post('forgot-password')
   @ApiOperation({
     summary: 'Request a password reset link',

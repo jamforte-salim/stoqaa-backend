@@ -11,8 +11,13 @@ import { BusinessDetailStoreDto, StoreSummaryDto } from './onboarding-response.d
 import { PaginationMetadataDto } from './common-response.dto';
 
 export class AdminProfileDto {
+<<<<<<< HEAD
   @ApiProperty({ example: 1 })
   id: number;
+=======
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Platform Admin' })
   name: string;
@@ -116,7 +121,11 @@ export class AdminDashboardResponseDto {
 
 export class AdminOwnerListItemDto {
   @ApiProperty({ example: 5 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Ada Okonkwo' })
   name: string;
@@ -156,7 +165,11 @@ export class AdminOwnersListResponseDto {
 
 export class AdminOwnerBusinessDto {
   @ApiProperty({ example: 1 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Blessing Retail Group' })
   name: string;
@@ -189,7 +202,11 @@ export class AdminOwnerDetailResponseDto {
 
 export class AdminBusinessListItemDto {
   @ApiProperty({ example: 1 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Blessing Retail Group' })
   name: string;
@@ -229,7 +246,11 @@ export class AdminBusinessesListResponseDto {
 
 export class AdminBusinessStoreSummaryDto {
   @ApiProperty({ example: 3 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'BLELAG4821' })
   organizationId: string;
@@ -258,7 +279,11 @@ export class AdminBusinessStoreSummaryDto {
 
 export class AdminBusinessOwnerSummaryDto {
   @ApiProperty({ example: 5 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Ada Okonkwo' })
   name: string;
@@ -275,7 +300,11 @@ export class AdminBusinessOwnerSummaryDto {
 
 export class AdminBusinessAllItemDto {
   @ApiProperty({ example: 1 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Blessing Retail Group' })
   name: string;
@@ -327,7 +356,11 @@ export class AdminBusinessesAllResponseDto {
 
 export class AdminBusinessOwnerDto {
   @ApiProperty({ example: 5 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Ada Okonkwo' })
   name: string;
@@ -359,7 +392,11 @@ export class AdminBusinessOwnerDto {
 
 export class AdminBusinessStaffMemberDto {
   @ApiProperty({ example: 10 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'John Ade' })
   name: string;
@@ -406,7 +443,11 @@ export class AdminBusinessStaffMemberDto {
 
 export class AdminBusinessDetailDataDto {
   @ApiProperty({ example: 1 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Blessing Retail Group' })
   name: string;
@@ -452,7 +493,11 @@ export class AdminBusinessDetailResponseDto {
 
 export class AdminStoreListItemDto {
   @ApiProperty({ example: 3 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'BLELAG4821' })
   organizationId: string;
@@ -495,7 +540,11 @@ export class AdminStoresListResponseDto {
 
 export class AdminOrderListItemDto {
   @ApiProperty({ example: 101 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'RCP-0042' })
   receiptNumber: string;
@@ -554,7 +603,11 @@ export class AdminOrderDetailResponseDto {
 
 export class AdminProductListItemDto {
   @ApiProperty({ example: 12 })
+<<<<<<< HEAD
   id: number;
+=======
+  id: string;
+>>>>>>> feature-x
 
   @ApiProperty({ example: 'Whole Milk 1L' })
   name: string;

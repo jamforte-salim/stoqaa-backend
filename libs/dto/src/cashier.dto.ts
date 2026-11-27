@@ -113,12 +113,21 @@ export class CashierCheckoutDto extends CashierCheckoutPreviewDto {
 
   @ApiPropertyOptional({
     description:
+<<<<<<< HEAD
       'Re-enter 6-digit sign-in PIN to authorize checkout (optional if already authenticated)',
   })
   @IsOptional()
   @IsString()
   @Length(6, 6)
   signInPin?: string;
+=======
+      'Re-enter 4-digit checkout PIN to authorize checkout (optional if already authenticated)',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(4, 4)
+  checkoutPin?: string;
+>>>>>>> feature-x
 
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string;
 
