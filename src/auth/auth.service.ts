@@ -26,12 +26,16 @@ import {
   RegisterOwnerDto,
   ResetPasswordDto,
   StaffLoginDto,
+  StaffRoleLoginDto,
 } from '@app/dto';
 import { JwtPayload } from '@app/strategy';
 
-const EMAIL_LOGIN_ROLES: UserRole[] = [
+const ADMIN_LOGIN_ROLES: UserRole[] = [
   UserRole.ADMIN,
   UserRole.STORE_OWNER,
+];
+
+const STAFF_ROLE_LOGIN_ROLES: UserRole[] = [
   UserRole.MANAGER,
   UserRole.INVENTORY_MANAGER,
   UserRole.ACCOUNTANT,
@@ -102,9 +106,9 @@ export class AuthService {
     if (!user || !user.active)
       throw new UnauthorizedException('Invalid credentials');
 
-    if (!EMAIL_LOGIN_ROLES.includes(user.role)) {
+    if (!ADMIN_LOGIN_ROLES.includes(user.role)) {
       throw new ForbiddenException(
-        'Cashiers must sign in with store id, cashier id, and PIN',
+        'Staff and cashiers must use /auth/staff-login or /auth/cashier-login instead.',
       );
     }
 
@@ -172,7 +176,7 @@ export class AuthService {
       where: { email: data.email },
     });
 
-    if (!user || !EMAIL_LOGIN_ROLES.includes(user.role)) {
+    if (!user || !ADMIN_LOGIN_ROLES.includes(user.role)) {
       return serviceResponse({
         message:
           'If an account exists for that email, a reset link can be generated',
@@ -245,6 +249,37 @@ export class AuthService {
       },
     });
     if (!user) throw new UnauthorizedException('Invalid credentials');
+
+    await this.setOnline(user.id, true);
+    return serviceResponse({
+      message: 'Login successful',
+      data: await this.issueTokens(user),
+    });
+  }
+
+  /**
+   * Staff login for MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles.
+   * Requires storeId + username + temporary password set when the staff member was added.
+   */
+  async loginStaffRole(data: StaffRoleLoginDto) {
+    const store = await this.prisma.store.findUnique({
+      where: { organizationId: data.storeId },
+      select: { id: true },
+    });
+    if (!store) throw new UnauthorizedException('Invalid credentials');
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        username: data.username,
+        storeId: store.id,
+        active: true,
+        role: { in: STAFF_ROLE_LOGIN_ROLES },
+      },
+    });
+    if (!user) throw new UnauthorizedException('Invalid credentials');
+
+    const ok = await bcrypt.compare(data.password, user.passwordHash);
+    if (!ok) throw new UnauthorizedException('Invalid credentials');
 
     await this.setOnline(user.id, true);
     return serviceResponse({
@@ -344,7 +379,7 @@ export class AuthService {
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !EMAIL_LOGIN_ROLES.includes(user.role)) {
+    if (!user || !ADMIN_LOGIN_ROLES.includes(user.role)) {
       throw new ForbiddenException(
         'Password change is only for admin and store owner accounts',
       );

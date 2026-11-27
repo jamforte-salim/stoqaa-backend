@@ -39,7 +39,7 @@ export class RegisterOwnerDto {
   password: string;
 }
 
-/** Admin, store owner, or non-cashier staff — email + password. */
+/** Admin and store owner only — email + password. */
 export class LoginDto {
   @ApiProperty({ example: 'owner@example.com' })
   @IsEmail()
@@ -71,6 +71,33 @@ export class StaffLoginDto {
   @Length(4, 4)
   @Matches(/^\d{4}$/)
   cashierId: string;
+}
+
+/** Staff roles (MANAGER, INVENTORY_MANAGER, ACCOUNTANT) — store id + username + temp password. */
+export class StaffRoleLoginDto {
+  @ApiProperty({
+    description: 'Store organization id (e.g. BLELAG4821)',
+    example: 'BLELAG4821',
+  })
+  @IsString()
+  @IsNotEmpty()
+  storeId: string;
+
+  @ApiProperty({
+    description: 'Staff username',
+    example: 'demvi4821',
+  })
+  @IsString()
+  @IsNotEmpty()
+  username: string;
+
+  @ApiProperty({
+    description: 'Temporary password set when the staff member was added',
+    example: 'Pass@123',
+  })
+  @IsString()
+  @IsNotEmpty()
+  password: string;
 }
 
 export class RefreshTokenDto {

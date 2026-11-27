@@ -21,6 +21,7 @@ import {
   RegisterOwnerDto,
   LoginDto,
   StaffLoginDto,
+  StaffRoleLoginDto,
   RefreshTokenDto,
   ChangePasswordDto,
   ForgotPasswordDto,
@@ -100,9 +101,9 @@ export class AuthController {
   @Public()
   @Post('login')
   @ApiOperation({
-    summary: 'Admin, store owner, or staff login (email + password)',
+    summary: 'Admin or store owner login (email + password)',
     description:
-      'Email and password for admin, store owner, manager, inventory manager, and accountant. Staff use the temporary password set when they were added. Cashiers must use POST /auth/staff-login.',
+      'For ADMIN and STORE_OWNER roles only. Email and temporary password set at registration or when the account was created. Staff and cashiers must use /auth/staff-login or /auth/cashier-login.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
@@ -111,16 +112,29 @@ export class AuthController {
   }
 
   @Public()
-  @Post('staff-login')
+  @Post('cashier-login')
   @ApiOperation({
     summary: 'Cashier login with store id + cashier id',
     description:
-      'For cashiers only. Provide the store organizationId (e.g. BLELAG4821) and the 4-digit cashier id assigned by the store owner/manager.',
+      'For CASHIER role only. Provide the store organizationId (e.g. BLELAG4821) and the 4-digit cashier id assigned by the store owner/manager.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
-  staffLogin(@Body() dto: StaffLoginDto) {
+  cashierLogin(@Body() dto: StaffLoginDto) {
     return this.auth.loginStaff(dto);
+  }
+
+  @Public()
+  @Post('staff-login')
+  @ApiOperation({
+    summary: 'Staff login for manager / inventory manager / accountant',
+    description:
+      'For MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles only. Provide store organizationId, staff username, and the temporary password set when the staff member was added.',
+  })
+  @ApiOkResponse({ type: AuthTokenResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
+  staffLogin(@Body() dto: StaffRoleLoginDto) {
+    return this.auth.loginStaffRole(dto);
   }
 
   @Public()

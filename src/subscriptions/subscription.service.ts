@@ -491,7 +491,17 @@ export class SubscriptionService {
     if (!plan) {
       throw new NotFoundException('Plan not found');
     }
-    if (!plan?.planCode && !dto.freeTrial) {
+
+    // Default freeTrial to true when not specified
+    const freeTrial = dto.freeTrial ?? true;
+
+    // If trialDays is 0, free trial is not available for this plan
+    if (freeTrial && plan.trialDays === 0) {
+      throw new ForbiddenException(
+        'Free trial is not available for this plan. Please subscribe to a paid plan.',
+      );
+    }
+    if (!plan?.planCode && !freeTrial) {
       throw new NotFoundException(
         'Plan has no Paystack planCode. Please configure the plan first.',
       );
@@ -503,7 +513,7 @@ export class SubscriptionService {
       include: { plan: true },
     });
 
-    if (dto.freeTrial) {
+    if (freeTrial) {
       // ---------- Free trial path (no Paystack) ----------
       if (existing?.freeTrialUsed) {
         throw new ForbiddenException(
