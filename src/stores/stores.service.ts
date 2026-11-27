@@ -288,12 +288,12 @@ export class StoresService {
       },
     });
 
-    // Start the store's free trial (14-day Pro by default) on activation.
+    // Start the user's free trial (14-day Pro by default) on activation.
     await this.subscriptions
-      .startTrial(store.id)
+      .startTrial(actor.id)
       .catch((error) =>
         this.logger.error(
-          `Failed to start trial for store ${store.id}`,
+          `Failed to start trial for user ${actor.id}`,
           error instanceof Error ? error.stack : error,
         ),
       );
