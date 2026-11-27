@@ -51,6 +51,7 @@ import { StoresService } from '../stores/stores.service';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { AuthService } from '../auth/auth.service';
 import { SalesService } from '../sales/sales.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 @Injectable()
 export class StoreOwnerService {
@@ -61,6 +62,7 @@ export class StoreOwnerService {
     private readonly analytics: StoreAnalyticsService,
     private readonly auth: AuthService,
     private readonly sales: SalesService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
 
   private assertOwner(user: AuthUser) {
@@ -167,6 +169,38 @@ export class StoreOwnerService {
 
   async getSession(user: AuthUser) {
     this.assertOwner(user);
+
+    // Gate: multi_store_dashboard (Enterprise only)
+    const canMultiStore = await this.subscriptions.canUseMultiStoreDashboard(
+      user.id,
+    );
+    if (!canMultiStore) {
+      // Return only the active store when not on Enterprise
+      const activeStoreId = user.storeId;
+      if (!activeStoreId) {
+        throw new ForbiddenException(
+          'Multi-store dashboard is only available on the Enterprise plan.',
+        );
+      }
+      const store = await this.prisma.store.findUnique({
+        where: { id: activeStoreId },
+        select: {
+          id: true,
+          organizationId: true,
+          name: true,
+          location: true,
+          verifiedAt: true,
+          settings: true,
+        },
+      });
+      if (!store) throw new NotFoundException('Active store not found');
+      return {
+        owner: { id: user.id, name: user.email ?? '', email: user.email ?? '', role: user.role },
+        activeStore: store,
+        stores: [store],
+        multiStoreEnabled: false,
+      };
+    }
     const [owner, stores] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: user.id },
@@ -232,6 +266,7 @@ export class StoreOwnerService {
         stores: storeRows,
         storeCount: storeRows.length,
         totalStaff: storeRows.reduce((n, s) => n + s.staffCount, 0),
+        multiStoreEnabled: true,
       },
     });
   }

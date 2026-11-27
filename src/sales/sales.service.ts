@@ -29,6 +29,7 @@ import {
   RefundSaleDto,
   SalesQueryDto,
 } from '@app/dto';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 import { UsersService } from '../users/users.service';
 import { DualWriteService } from '../stores/dual-write.service';
 
@@ -38,6 +39,7 @@ export class SalesService {
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly dual: DualWriteService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -339,15 +341,27 @@ export class SalesService {
   async list(user: AuthUser, q: SalesQueryDto) {
     const storeId = this.storeId(user);
 
+    // Apply sales history retention limit from the store's plan
+    const retentionMonths = await this.subscriptions.getSalesHistoryMonths(
+      storeId,
+    );
+    const retentionFilter: Prisma.DateTimeFilter | undefined =
+      retentionMonths !== null
+        ? {
+            gte: new Date(Date.now() - retentionMonths * 30 * 24 * 60 * 60 * 1000),
+          }
+        : undefined;
+
     const where: Prisma.SaleWhereInput = {
       storeId,
       ...(q.userId ? { userId: q.userId } : {}),
       ...(q.paymentMethod ? { paymentMethod: q.paymentMethod } : {}),
-      ...(q.from || q.to
+      ...(q.from || q.to || retentionFilter
         ? {
             createdAt: {
               ...(q.from ? { gte: new Date(q.from) } : {}),
               ...(q.to ? { lte: new Date(q.to) } : {}),
+              ...(retentionFilter ? { gte: retentionFilter.gte } : {}),
             },
           }
         : {}),

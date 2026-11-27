@@ -3,10 +3,14 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { PrismaService, serviceResponse } from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { UpdateSettingsDto } from '@app/dto';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 @Injectable()
 export class SettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptions: SubscriptionService,
+  ) {}
 
   private storeId(user: AuthUser) {
     if (!user.storeId) throw new ForbiddenException('No store context');
@@ -23,6 +27,24 @@ export class SettingsService {
 
   async update(user: AuthUser, data: UpdateSettingsDto) {
     const storeId = this.storeId(user);
+
+    // Gate: receipt customization level from plan features
+    const sub = await this.subscriptions.getSubscription(storeId);
+    const features = (sub?.plan?.features ?? {}) as Record<string, unknown>;
+    const receiptLevel = (features['receipt_customization'] as string) ?? 'basic';
+
+    if (receiptLevel === 'basic') {
+      // Basic plan: only basic receipt settings allowed
+      const restrictedFields = ['bankName', 'bankAccountNumber', 'bankAccountName'];
+      for (const field of restrictedFields) {
+        if (data[field as keyof UpdateSettingsDto] !== undefined) {
+          throw new ForbiddenException(
+            `${field} requires Pro or Enterprise plan for receipt customization.`,
+          );
+        }
+      }
+    }
+
     const settings = await this.prisma.settings.upsert({
       where: { storeId },
       update: data,

@@ -613,6 +613,16 @@ export class StoresService {
     if (!store) throw new NotFoundException('Store not found');
     await this.assertStoreAccess(actor, store.id, store.business.ownerId);
 
+    // Gate: data_export feature (Pro + Enterprise)
+    if (type === 'all' || type === 'products' || type === 'sales' || type === 'inventory' || type === 'expenses' || type === 'staff') {
+      const canExport = await this.subscriptions.canExportData(store.id);
+      if (!canExport) {
+        throw new ForbiddenException(
+          'Data export is not included in your plan. Upgrade to Pro or Enterprise.',
+        );
+      }
+    }
+
     const parts: string[] = [];
     const addSection = (title: string, csv: string) => {
       parts.push(`\n# ${title}\n${csv}`);

@@ -303,6 +303,89 @@ export class SubscriptionService {
     return features[featureKey] ?? null;
   }
 
+  // ---------- Typed feature enforcement (Starter / Pro / Enterprise) ----------
+
+  /** Sales history retention in months. null = unlimited. */
+  async getSalesHistoryMonths(storeId: string): Promise<number | null> {
+    const val = await this.getLimit(storeId, 'sales_history_months');
+    return val === null ? null : (Number(val) || null);
+  }
+
+  /** Whether the store may export data (CSV/PDF). */
+  async canExportData(storeId: string): Promise<boolean> {
+    const sub = await this.getSubscription(storeId);
+    if (!sub) return false;
+    if (sub.status === SubscriptionStatus.RESTRICTED) return false;
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return features['data_export'] === true;
+  }
+
+  /** Whether the store may use the multi-store dashboard. */
+  async canUseMultiStoreDashboard(storeId: string): Promise<boolean> {
+    const sub = await this.getSubscription(storeId);
+    if (!sub) return false;
+    if (sub.status === SubscriptionStatus.RESTRICTED) return false;
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return features['multi_store_dashboard'] === true;
+  }
+
+  /** Inventory adjustment level: "basic" | "full" | "full+custom". */
+  async getInventoryAdjustmentLevel(storeId: string): Promise<string> {
+    const sub = await this.getSubscription(storeId);
+    if (!sub) return 'basic';
+    if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return (features['inventory_adjustment'] as string) ?? 'basic';
+  }
+
+  /** Reports level: "basic" | "full" | "full+scheduled". */
+  async getReportsLevel(storeId: string): Promise<string> {
+    const sub = await this.getSubscription(storeId);
+    if (!sub) return 'basic';
+    if (sub.status === SubscriptionStatus.RESTRICTED) return 'basic';
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    return (features['reports'] as string) ?? 'basic';
+  }
+
+  /** Roles allowed to add/edit products for this store's plan. */
+  async getAllowedProductRoles(storeId: string): Promise<string[]> {
+    const sub = await this.getSubscription(storeId);
+    if (!sub) return [UserRole.ADMIN, UserRole.MANAGER];
+    const features = (sub.plan.features ?? {}) as Record<string, unknown>;
+    const roles = features['allowed_product_roles'] as string[] | undefined;
+    return roles ?? [UserRole.ADMIN, UserRole.MANAGER];
+  }
+
+  /** Throws if the store cannot export data. */
+  async assertCanExportData(storeId: string): Promise<void> {
+    const ok = await this.canExportData(storeId);
+    if (!ok) {
+      throw new ForbiddenException(
+        'Data export is not included in your plan. Upgrade to Pro or Enterprise.',
+      );
+    }
+  }
+
+  /** Throws if the store cannot use multi-store dashboard. */
+  async assertCanUseMultiStoreDashboard(storeId: string): Promise<void> {
+    const ok = await this.canUseMultiStoreDashboard(storeId);
+    if (!ok) {
+      throw new ForbiddenException(
+        'Multi-store dashboard is only available on the Enterprise plan.',
+      );
+    }
+  }
+
+  /** Throws if the role is not allowed to add/edit products on this plan. */
+  async assertCanManageProducts(storeId: string, role: string): Promise<void> {
+    const allowed = await this.getAllowedProductRoles(storeId);
+    if (!allowed.includes(role)) {
+      throw new ForbiddenException(
+        `${role} cannot add/edit products on the current plan.`,
+      );
+    }
+  }
+
   // ---------- Trial provisioning ----------
 
   /**

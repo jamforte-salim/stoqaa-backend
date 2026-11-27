@@ -7,9 +7,14 @@ import {
 } from '@nestjs/common';
 import { InventoryAdjustmentType, Prisma, UserRole } from '@prisma/client';
 
-import { PrismaService, isAdmin, serviceResponse } from '@app/service';
+import {
+  PrismaService,
+  isAdmin,
+  serviceResponse,
+} from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { AdjustStockDto, LowStockQueryDto } from '@app/dto';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 import { UsersService } from '../users/users.service';
 import { DualWriteService } from '../stores/dual-write.service';
 
@@ -19,6 +24,7 @@ export class InventoryService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly dual: DualWriteService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -49,6 +55,17 @@ export class InventoryService {
 
   async adjust(user: AuthUser, data: AdjustStockDto) {
     const storeId = this.storeId(user);
+
+    // Gate: inventory adjustment level from plan features
+    const level = await this.subscriptions.getInventoryAdjustmentLevel(storeId);
+    if (level === 'basic') {
+      // Basic plan: only simple manual corrections allowed
+      if (data.type === 'SET') {
+        throw new ForbiddenException(
+          'SET adjustments require Pro or Enterprise plan.',
+        );
+      }
+    }
 
     if (user.role === UserRole.INVENTORY_MANAGER && !isAdmin(user)) {
       if (!data.pin) throw new UnauthorizedException('Stock PIN required');

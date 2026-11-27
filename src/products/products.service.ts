@@ -5,6 +5,7 @@ import { PrismaService, S3Service, serviceResponse, paginate } from '@app/servic
 import { AuthUser } from '@app/decorator';
 import { CreateProductDto, ProductQueryDto, UpdateProductDto } from '@app/dto';
 import { DualWriteService } from '../stores/dual-write.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 @Injectable()
 export class ProductsService {
@@ -12,6 +13,7 @@ export class ProductsService {
     private readonly prisma: PrismaService,
     private readonly s3: S3Service,
     private readonly dual: DualWriteService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -67,6 +69,9 @@ export class ProductsService {
   async create(user: AuthUser, data: CreateProductDto, image?: Express.Multer.File) {
     const storeId = this.storeId(user);
 
+    // Gate: allowed_product_roles from plan features
+    await this.subscriptions.assertCanManageProducts(storeId, user.role);
+
     let photoUrl: string | undefined;
     if (image) {
       photoUrl = await this.s3.uploadFile(image, 'product-images');
@@ -116,6 +121,10 @@ export class ProductsService {
 
   async update(user: AuthUser, id: string, data: UpdateProductDto, image?: Express.Multer.File) {
     const storeId = this.storeId(user);
+
+    // Gate: allowed_product_roles from plan features
+    await this.subscriptions.assertCanManageProducts(storeId, user.role);
+
     const product = await this.prisma.product.findFirst({ where: { id, storeId } });
     if (!product) throw new NotFoundException('Product not found');
 
@@ -139,6 +148,10 @@ export class ProductsService {
 
   async remove(user: AuthUser, id: string) {
     const storeId = this.storeId(user);
+
+    // Gate: allowed_product_roles from plan features
+    await this.subscriptions.assertCanManageProducts(storeId, user.role);
+
     const product = await this.prisma.product.findFirst({ where: { id, storeId } });
     if (!product) throw new NotFoundException('Product not found');
     await this.prisma.product.update({ where: { id }, data: { active: false } });

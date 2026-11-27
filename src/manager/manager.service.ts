@@ -38,6 +38,7 @@ import {
   paymentMethodLabel,
   percentChange,
 } from './manager-report.util';
+import { SubscriptionService } from '../subscriptions/subscription.service';
 
 @Injectable()
 export class ManagerService {
@@ -49,6 +50,7 @@ export class ManagerService {
     private readonly analytics: StoreAnalyticsService,
     private readonly users: UsersService,
     private readonly sales: SalesService,
+    private readonly subscriptions: SubscriptionService,
   ) {}
 
   private storeId(user: AuthUser) {
@@ -142,6 +144,22 @@ export class ManagerService {
     query: ManagerReportQueryDto,
   ) {
     const storeId = this.storeId(user);
+
+    // Gate: reports level from plan features
+    const reportsLevel = await this.subscriptions.getReportsLevel(storeId);
+    if (reportsLevel === 'basic') {
+      // Basic plan: only daily/weekly summary, no custom range
+      if (
+        query.period &&
+        query.period !== ManagerReportPeriod.TODAY &&
+        query.period !== ManagerReportPeriod.WEEKLY
+      ) {
+        throw new ForbiddenException(
+          'Custom date range reports require Pro or Enterprise plan.',
+        );
+      }
+    }
+
     const period = query.period ?? ManagerReportPeriod.TODAY;
     const range = this.analytics.resolvePeriod(period);
     const end = new Date();
