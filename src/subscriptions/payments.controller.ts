@@ -146,6 +146,24 @@ export class PaymentsController {
       };
     }
 
+    // PayStack verify + local DB both not yet updated; check PayStack directly
+    // via the subscription API. If PayStack says active, update local DB.
+    if (sub?.paystackSubscriptionId) {
+      const paystackSub = await this.paystack.getSubscription(
+        sub.paystackSubscriptionId,
+      );
+      if (paystackSub && paystackSub.status === 'active') {
+        await this.subscriptions.updateFromPaystackWebhook(
+          sub.paystackSubscriptionId,
+          { status: SubscriptionStatus.ACTIVE },
+        );
+        return {
+          message: 'Payment verified (synced from PayStack)',
+          data: { verified: true, reference: dto.reference, metadata: sub },
+        };
+      }
+    }
+
     return { message: 'Payment not successful', data: { verified: false, status: tx?.status } };
   }
 
