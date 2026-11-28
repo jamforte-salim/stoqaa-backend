@@ -230,6 +230,72 @@ export class PaymentsController {
     };
   }
 
+  @Get('callback')
+  @ApiOperation({ summary: 'PayStack callback after payment' })
+  @ApiOkResponse({
+    description: 'Redirect to frontend with payment result',
+  })
+  async callback(@Query('reference') reference: string, @Query('trxref') trxref: string) {
+    const ref = reference ?? trxref;
+    if (!ref) {
+      return { message: 'No payment reference provided', success: false };
+    }
+
+    // Verify the payment via PayStack
+    let tx: any = null;
+    try {
+      const res = await fetch(
+        `https://api.paystack.co/transaction/verify/${ref}`,
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          },
+        },
+      );
+      const data = (await res.json()) as any;
+      if (res.ok && data.status) {
+        tx = data.data;
+      }
+    } catch (error) {
+      this.logger.error('Callback verify error', error instanceof Error ? error.stack : error);
+    }
+
+    if (tx && tx.status === 'success') {
+      const rawMeta = tx.metadata;
+      const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta ?? '{}') : (rawMeta ?? {});
+      const planId = meta?.planId as string | undefined;
+      const userId = meta?.userId as string | undefined;
+
+      if (planId && userId) {
+        const plan = await this.subscriptions.getPlan(planId);
+        if (plan?.planCode) {
+          await this.subscriptions.activateSubscriptionFromPaystackCharge({
+            userId,
+            planCode: plan.planCode,
+            customerCode: tx.customer?.customer_code,
+            subscriptionCode: tx.subscription?.subscription_code ?? tx.subscription_code,
+            status: SubscriptionStatus.ACTIVE,
+          });
+        }
+      }
+
+      // Redirect to frontend success page
+      return {
+        message: 'Payment successful',
+        success: true,
+        reference: tx.reference,
+        redirectTo: `${process.env.APP_URL ?? 'http://localhost:3000'}/payment-success?reference=${tx.reference}`,
+      };
+    }
+
+    return {
+      message: 'Payment not successful',
+      success: false,
+      reference: ref,
+      redirectTo: `${process.env.APP_URL ?? 'http://localhost:3000'}/payment-failed?reference=${ref}`,
+    };
+  }
+
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Paystack webhook endpoint' })

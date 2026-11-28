@@ -1060,6 +1060,52 @@ export class SubscriptionService {
   }
 
   /**
+   * Send 5-days-before-trial-ends warning email to store owner (best-effort).
+   * Marks trialEndingSoonNoticeSent so we don't spam.
+   */
+  async sendTrialEndingSoonNotice(userId: string, trialEndsAt: Date) {
+    // Check if already sent
+    const sub = await this.prisma.subscription.findUnique({
+      where: { userId },
+      select: { trialEndingSoonNoticeSent: true },
+    });
+    if (sub?.trialEndingSoonNoticeSent) return;
+
+    try {
+      const store = await this.prisma.store.findFirst({
+        where: { ownerId: userId },
+        select: { name: true, ownerId: true },
+      });
+      if (!store?.ownerId) return;
+
+      const owner = await this.prisma.user.findUnique({
+        where: { id: store.ownerId },
+        select: { email: true, name: true },
+      });
+      if (!owner?.email) return;
+
+      await this.mail.sendTrialEndingSoonEmail({
+        to: owner.email,
+        storeName: store.name,
+        trialEndsAt,
+      });
+
+      // Mark as sent
+      await this.prisma.subscription.update({
+        where: { userId },
+        data: { trialEndingSoonNoticeSent: true },
+      });
+
+      this.logger.log(`Trial ending soon email sent to ${owner.email} for user ${userId}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send trial ending soon notice for user ${userId}`,
+        error instanceof Error ? error.stack : error,
+      );
+    }
+  }
+
+  /**
    * Process grace period / restricted mode transitions. Meant to be run on a
    * schedule (e.g. daily cron). Expires grace periods into restricted mode and
    * re-evaluates expired trials.
@@ -1102,6 +1148,40 @@ export class SubscriptionService {
       await this.processGracePeriodTransitions();
     } catch (error) {
       this.logger.error('Grace period cron failed', error instanceof Error ? error.stack : error);
+    }
+  }
+
+  /** Daily cron at 03:00 UTC: send 5-days-before-trial-ends warning emails. */
+  @Cron('0 3 * * *')
+  async sendTrialEndingSoonCron() {
+    try {
+      const now = new Date();
+      const fiveDaysFromNow = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
+      const oneDayWindow = 24 * 60 * 60 * 1000; // ±1 day window for cron timing
+
+      const trialsEndingSoon = await this.prisma.subscription.findMany({
+        where: {
+          status: SubscriptionStatus.TRIALING,
+          trialEndsAt: {
+            gte: new Date(fiveDaysFromNow.getTime() - oneDayWindow),
+            lte: new Date(fiveDaysFromNow.getTime() + oneDayWindow),
+          },
+          trialEndingSoonNoticeSent: false,
+        },
+        select: { userId: true, trialEndsAt: true },
+      });
+
+      for (const sub of trialsEndingSoon) {
+        if (sub.trialEndsAt) {
+          await this.sendTrialEndingSoonNotice(sub.userId, sub.trialEndsAt);
+        }
+      }
+
+      this.logger.log(
+        `Trial ending soon cron: sent ${trialsEndingSoon.length} warning emails`,
+      );
+    } catch (error) {
+      this.logger.error('Trial ending soon cron failed', error instanceof Error ? error.stack : error);
     }
   }
 

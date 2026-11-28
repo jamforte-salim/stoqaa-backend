@@ -466,6 +466,8 @@ model Subscription {
   freeTrialStartedAt       DateTime?
   // Trial expiry notice sent flag (so we don't spam emails)
   trialExpiryNoticeSent    Boolean          @default(false)
+  // 5-days-before-trial-ends warning sent flag
+  trialEndingSoonNoticeSent Boolean          @default(false)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
