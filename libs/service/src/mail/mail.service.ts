@@ -5,6 +5,7 @@ import {
   paymentFailureEmailTemplate,
   storeVerificationTemplate,
   trialExpiryEmailTemplate,
+  trialEndingSoonEmailTemplate,
   inventoryAdjustmentCodeTemplate,
 } from './mail.templates';
 
@@ -38,6 +39,12 @@ export interface SendPaymentFailureEmailParams {
 }
 
 export interface SendTrialExpiryEmailParams {
+  to: string;
+  storeName: string;
+  trialEndsAt: Date;
+}
+
+export interface SendTrialEndingSoonEmailParams {
   to: string;
   storeName: string;
   trialEndsAt: Date;
@@ -146,6 +153,20 @@ export class MailService {
     const sent = await this.send({ to: params.to, subject, html });
     if (sent) {
       this.logger.log(`Trial expiry email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Send the trial ending soon notice email (5 days before expiry). */
+  async sendTrialEndingSoonEmail(params: SendTrialEndingSoonEmailParams): Promise<boolean> {
+    const { subject, html } = trialEndingSoonEmailTemplate({
+      storeName: params.storeName,
+      trialEndsAt: params.trialEndsAt,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Trial ending soon email sent to ${params.to}`);
     }
     return sent;
   }

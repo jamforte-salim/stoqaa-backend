@@ -291,6 +291,48 @@ export function trialExpiryEmailTemplate({
   };
 }
 
+/** Trial ending soon notice email (5 days before expiry). */
+export function trialEndingSoonEmailTemplate({
+  storeName,
+  trialEndsAt,
+  appUrl,
+}: TrialExpiryEmailParams): { subject: string; html: string } {
+  const safeStore = escapeHtml(storeName || 'your store');
+  const trialEnds = trialEndsAt.toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Subscribe Now →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Free Trial Ending Soon — 5 Days Left</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      Your free trial for <strong style="color:${BRAND.text};">${safeStore}</strong> ends on ${escapeHtml(trialEnds)}.
+    </p>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      Subscribe to a paid plan before your trial expires to keep using your store without interruption.
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      If you have questions, please contact support.
+    </p>
+  `;
+
+  return {
+    subject: `Free trial ending soon for ${safeStore} — 5 days left`,
+    html: layout({ title: 'Trial ending soon', preview: `Your free trial for ${safeStore} ends in 5 days. Subscribe to continue.`, bodyHtml }),
+  };
+}
+
 export interface InventoryAdjustmentCodeParams {
   storeName: string;
   code: string;

@@ -1,3 +1,5 @@
+import { CurrentUser, AuthUser } from '@app/decorator';
+
 import {
   Body,
   Controller,
@@ -22,10 +24,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
+
 import { SubscriptionStatus } from '@prisma/client';
+
 import { IsString, IsNotEmpty, IsOptional, IsEnum } from 'class-validator';
 
-import { CurrentUser, AuthUser } from '@app/decorator';
 import { PaystackService } from './paystack.service';
 import { SubscriptionService } from './subscription.service';
 
@@ -102,14 +105,19 @@ export class PaymentsController {
       metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
     });
 
-    if (!result) throw new InternalServerErrorException('Failed to initialize payment');
+    if (!result.success) {
+      const err = result as { success: false; error: string };
+      throw new InternalServerErrorException(`Failed to initialize payment: ${err.error}`);
+    }
+
+    const txData = result as { success: true; data: { authorizationUrl: string; accessCode: string; reference: string } };
 
     return {
       message: 'Payment initialized',
       data: {
-        authorizationUrl: result.authorizationUrl,
-        accessCode: result.accessCode,
-        reference: result.reference,
+        authorizationUrl: txData.data.authorizationUrl,
+        accessCode: txData.data.accessCode,
+        reference: txData.data.reference,
       },
     };
   }
@@ -131,14 +139,59 @@ export class PaymentsController {
     },
   })
   async verify(@CurrentUser() user: AuthUser, @Body() dto: VerifyPaymentDto) {
-    const tx = await this.paystack.verifyTransaction(dto.reference);
+    let tx: any = null;
+    let verifyError: string | null = null;
+
+    // Try PayStack transaction verify API
+    try {
+      const res = await fetch(
+        `https://api.paystack.co/transaction/verify/${dto.reference}`,
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          },
+        },
+      );
+      const data = (await res.json()) as any;
+      this.logger.log(
+        `PayStack verify API: res.ok=${res.ok}, data.status=${data.status}, data.message=${data.message}`,
+      );
+      if (res.ok && data.status) {
+        tx = data.data;
+      } else {
+        verifyError = data.message ?? 'Unknown error';
+      }
+    } catch (error) {
+      verifyError = error instanceof Error ? error.message : String(error);
+      this.logger.error('PayStack verify fetch error', verifyError);
+    }
+
+    this.logger.log(
+      `Verify transaction ${dto.reference}: tx=${!!tx}, status=${tx?.status}, verifyError=${verifyError}`,
+    );
     if (tx && tx.status === 'success') {
+      // Payment succeeded — activate the user's subscription from metadata planId
+      const rawMeta = tx.metadata;
+      const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta ?? '{}') : (rawMeta ?? {});
+      const planId = meta?.planId as string | undefined;
+      if (planId) {
+        const plan = await this.subscriptions.getPlan(planId);
+        if (plan?.planCode) {
+          await this.subscriptions.activateSubscriptionFromPaystackCharge({
+            userId: user.id,
+            planCode: plan.planCode,
+            customerCode: tx.customer?.customer_code,
+            subscriptionCode: tx.subscription?.subscription_code ?? tx.subscription_code,
+            status: SubscriptionStatus.ACTIVE,
+          });
+        }
+      }
       return { message: 'Payment verified', data: { verified: true, reference: tx.reference, metadata: tx.metadata } };
     }
 
-    // PayStack verify may fail due to timing; the charge.success webhook
-    // activates the subscription asynchronously. Check local DB as fallback.
+    // PayStack verify may fail due to timing; check local DB as fallback.
     const sub = await this.subscriptions.getSubscription(user.id);
+    this.logger.log(`Local subscription: ${sub?.id}, status=${sub?.status}, paystackSubId=${sub?.paystackSubscriptionId}`);
     if (sub && sub.status === SubscriptionStatus.ACTIVE) {
       return {
         message: 'Payment verified (activated via webhook)',
@@ -152,6 +205,7 @@ export class PaymentsController {
       const paystackSub = await this.paystack.getSubscription(
         sub.paystackSubscriptionId,
       );
+      this.logger.log(`PayStack subscription: ${sub.paystackSubscriptionId}, status=${paystackSub?.status}`);
       if (paystackSub && paystackSub.status === 'active') {
         await this.subscriptions.updateFromPaystackWebhook(
           sub.paystackSubscriptionId,
@@ -164,7 +218,82 @@ export class PaymentsController {
       }
     }
 
-    return { message: 'Payment not successful', data: { verified: false, status: tx?.status } };
+    return {
+      message: 'Payment not successful',
+      data: {
+        verified: false,
+        status: tx?.status,
+        verifyError,
+        secretKeyConfigured: Boolean(process.env.PAYSTACK_SECRET_KEY),
+        paystackSubStatus: sub?.paystackSubscriptionId ? 'has-id' : 'no-id',
+      },
+    };
+  }
+
+  @Get('callback')
+  @ApiOperation({ summary: 'PayStack callback after payment' })
+  @ApiOkResponse({
+    description: 'Redirect to frontend with payment result',
+  })
+  async callback(@Query('reference') reference: string, @Query('trxref') trxref: string) {
+    const ref = reference ?? trxref;
+    if (!ref) {
+      return { message: 'No payment reference provided', success: false };
+    }
+
+    // Verify the payment via PayStack
+    let tx: any = null;
+    try {
+      const res = await fetch(
+        `https://api.paystack.co/transaction/verify/${ref}`,
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          },
+        },
+      );
+      const data = (await res.json()) as any;
+      if (res.ok && data.status) {
+        tx = data.data;
+      }
+    } catch (error) {
+      this.logger.error('Callback verify error', error instanceof Error ? error.stack : error);
+    }
+
+    if (tx && tx.status === 'success') {
+      const rawMeta = tx.metadata;
+      const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta ?? '{}') : (rawMeta ?? {});
+      const planId = meta?.planId as string | undefined;
+      const userId = meta?.userId as string | undefined;
+
+      if (planId && userId) {
+        const plan = await this.subscriptions.getPlan(planId);
+        if (plan?.planCode) {
+          await this.subscriptions.activateSubscriptionFromPaystackCharge({
+            userId,
+            planCode: plan.planCode,
+            customerCode: tx.customer?.customer_code,
+            subscriptionCode: tx.subscription?.subscription_code ?? tx.subscription_code,
+            status: SubscriptionStatus.ACTIVE,
+          });
+        }
+      }
+
+      // Redirect to frontend success page
+      return {
+        message: 'Payment successful',
+        success: true,
+        reference: tx.reference,
+        redirectTo: `${process.env.APP_URL ?? 'http://localhost:3000'}/payment-success?reference=${tx.reference}`,
+      };
+    }
+
+    return {
+      message: 'Payment not successful',
+      success: false,
+      reference: ref,
+      redirectTo: `${process.env.APP_URL ?? 'http://localhost:3000'}/payment-failed?reference=${ref}`,
+    };
   }
 
   @Post('webhook')
