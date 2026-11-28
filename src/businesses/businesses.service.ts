@@ -4,7 +4,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { SubscriptionStatus, SubscriptionTier, UserRole } from '@prisma/client';
+import { SubscriptionPlan, SubscriptionStatus, SubscriptionTier, UserRole } from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import { CreateBusinessDto, UpdateBusinessDto } from '@app/dto';
@@ -78,6 +78,11 @@ export class BusinessesService {
           email: data.email,
           currency: data.currency,
           ownerId: actor.id,
+          ...(data.tier
+            ? {
+                subscriptionPlan: mapTierToSubscriptionPlan(data.tier),
+              }
+            : {}),
         },
       });
     }, { timeout: 30000 });
@@ -224,5 +229,19 @@ export class BusinessesService {
 
   private businessScope(actor: AuthUser): { ownerId?: string } {
     return isAdmin(actor) ? {} : { ownerId: actor.id };
+  }
+}
+
+/** Map SubscriptionTier to SubscriptionPlan for the Business model. */
+function mapTierToSubscriptionPlan(tier: SubscriptionTier): SubscriptionPlan {
+  switch (tier) {
+    case SubscriptionTier.PRO:
+      return SubscriptionPlan.PRO;
+    case SubscriptionTier.ENTERPRISE:
+      return SubscriptionPlan.ENTERPRISE;
+    case SubscriptionTier.FREE:
+    case SubscriptionTier.STARTER:
+    default:
+      return SubscriptionPlan.BASIC;
   }
 }
