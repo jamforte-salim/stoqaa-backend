@@ -63,7 +63,7 @@ export class NeonProvisioningService {
     try {
       const dbName = this.databaseNameFor(storeId);
       const branchId = this.branchId ?? (await this.resolveDefaultBranch());
-      const resolvedOwnerName = this.ownerName ?? this.sanitizeOwnerName(ownerName);
+      const resolvedOwnerName = this.ownerName ?? this.sanitizeOwnerName(ownerName) ?? 'neondb_owner';
 
       await this.createDatabase(branchId, dbName, resolvedOwnerName);
       const uri = await this.resolveConnectionUri(branchId, dbName);
