@@ -99,10 +99,7 @@ export class InventoryManagerController {
 
   @Get('products/low-stock')
   @ApiOperation({ summary: 'Products at or below low-stock threshold' })
-  listLowStock(
-    @CurrentUser() user: AuthUser,
-    @Query('limit') limit?: string,
-  ) {
+  listLowStock(@CurrentUser() user: AuthUser, @Query('limit') limit?: string) {
     return this.inv.listLowStock(user, limit ? Number(limit) : undefined);
   }
 

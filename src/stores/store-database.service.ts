@@ -28,9 +28,7 @@ export class StoreDatabaseService implements OnModuleDestroy {
   private readonly clients = new Map<string, PrismaClient>();
   private readonly noDb = new Set<string>();
 
-  constructor(
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   private createClient(connectionString: string): PrismaClient {
     const adapter = new PrismaPg({ connectionString });

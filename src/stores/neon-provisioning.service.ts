@@ -28,7 +28,8 @@ export class NeonProvisioningService {
   private readonly apiUrl: string;
 
   constructor(private readonly config: ConfigService) {
-    this.apiKey = this.config.get<string>('NEON_API_KEY') ?? process.env.NEON_API_KEY;
+    this.apiKey =
+      this.config.get<string>('NEON_API_KEY') ?? process.env.NEON_API_KEY;
     this.projectId =
       this.config.get<string>('NEON_PROJECT_ID') ?? process.env.NEON_PROJECT_ID;
     this.branchId =
@@ -69,7 +70,9 @@ export class NeonProvisioningService {
         dbName,
         this.ownerName,
       );
-      this.logger.log(`Provisioned Neon database "${dbName}" for store ${storeId}`);
+      this.logger.log(
+        `Provisioned Neon database "${dbName}" for store ${storeId}`,
+      );
       return uri;
     } catch (error) {
       this.logger.error(
@@ -81,7 +84,10 @@ export class NeonProvisioningService {
   }
 
   private databaseNameFor(storeId: string): string {
-    const slug = storeId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase();
+    const slug = storeId
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 40)
+      .toLowerCase();
     return `store_${slug}`;
   }
 

@@ -49,9 +49,7 @@ export class SalesService {
 
   async create(user: AuthUser, data: CreateSaleDto) {
     if (user.role === UserRole.CASHIER) {
-      throw new ForbiddenException(
-        'Cashiers must use POST /cashier/checkout',
-      );
+      throw new ForbiddenException('Cashiers must use POST /cashier/checkout');
     }
     const pinOk = await this.usersService.verifyStockPin(
       user.id,
@@ -342,13 +340,14 @@ export class SalesService {
     const storeId = this.storeId(user);
 
     // Apply sales history retention limit from the store's plan
-    const retentionMonths = await this.subscriptions.getSalesHistoryMonths(
-      storeId,
-    );
+    const retentionMonths =
+      await this.subscriptions.getSalesHistoryMonths(storeId);
     const retentionFilter: Prisma.DateTimeFilter | undefined =
       retentionMonths !== null
         ? {
-            gte: new Date(Date.now() - retentionMonths * 30 * 24 * 60 * 60 * 1000),
+            gte: new Date(
+              Date.now() - retentionMonths * 30 * 24 * 60 * 60 * 1000,
+            ),
           }
         : undefined;
 
@@ -430,7 +429,12 @@ export class SalesService {
   private async executeRefund(
     userId: string,
     storeId: string,
-    sale: { id: string; receiptNumber: string; status: SaleStatus; items: { productId: string; quantity: number }[] },
+    sale: {
+      id: string;
+      receiptNumber: string;
+      status: SaleStatus;
+      items: { productId: string; quantity: number }[];
+    },
     data: RefundSaleDto,
   ) {
     if (sale.status === SaleStatus.REFUNDED) {

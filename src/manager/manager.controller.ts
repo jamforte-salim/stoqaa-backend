@@ -128,10 +128,7 @@ export class ManagerController {
     @Query('period', new ParseEnumPipe(ManagerReportPeriod, { optional: true }))
     period?: ManagerReportPeriod,
   ) {
-    return this.manager.salesChart(
-      user,
-      period ?? ManagerReportPeriod.WEEKLY,
-    );
+    return this.manager.salesChart(user, period ?? ManagerReportPeriod.WEEKLY);
   }
 
   @Get('reports/top-products')
@@ -149,10 +146,7 @@ export class ManagerController {
 
   @Get('reports/daily')
   @ApiOperation({ summary: 'Daily sales summary (legacy)' })
-  dailyReport(
-    @CurrentUser() user: AuthUser,
-    @Query('date') date?: string,
-  ) {
+  dailyReport(@CurrentUser() user: AuthUser, @Query('date') date?: string) {
     return this.manager.dailyReport(user, date);
   }
 
@@ -236,10 +230,7 @@ export class ManagerController {
       'Search by name/username, filter by role or active status. Includes today sales total per cashier.',
   })
   @ApiOkResponse({ type: ManagerStaffListResponseDto })
-  staff(
-    @CurrentUser() user: AuthUser,
-    @Query() query: ManagerStaffQueryDto,
-  ) {
+  staff(@CurrentUser() user: AuthUser, @Query() query: ManagerStaffQueryDto) {
     return this.manager.listStaffWithSales(user, query);
   }
 
@@ -292,7 +283,8 @@ export class ManagerController {
   @Get('inventory/summary')
   @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
-    description: 'Total products, in stock, low stock, and out of stock counts.',
+    description:
+      'Total products, in stock, low stock, and out of stock counts.',
   })
   @ApiOkResponse({ type: InventorySummaryResponseDto })
   inventorySummary(@CurrentUser() user: AuthUser) {
@@ -303,7 +295,8 @@ export class ManagerController {
   @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Product list for inventory screen',
-    description: 'Optional search by name or barcode. Returns stock status per row.',
+    description:
+      'Optional search by name or barcode. Returns stock status per row.',
   })
   @ApiOkResponse({ type: InventoryProductsResponseDto })
   inventoryProducts(
@@ -345,7 +338,8 @@ export class ManagerController {
   @UseInterceptors(FilesInterceptor('productImage', 1))
   @ApiOperation({
     summary: 'Add product',
-    description: 'Name, barcode, cost/selling price, initial quantity, optional photo.',
+    description:
+      'Name, barcode, cost/selling price, initial quantity, optional photo.',
   })
   @ApiCreatedResponse({ type: InventoryProductDetailResponseDto })
   addProduct(
@@ -407,7 +401,8 @@ export class ManagerController {
     name: 'quantity',
     type: Number,
     example: 10,
-    description: 'For ADD/REMOVE: delta. For SET: the new absolute stock count.',
+    description:
+      'For ADD/REMOVE: delta. For SET: the new absolute stock count.',
   })
   adjustPreview(
     @CurrentUser() user: AuthUser,

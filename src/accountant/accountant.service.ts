@@ -14,7 +14,11 @@ import {
   ManagerReportPeriod,
   UpdateExpenseDto,
 } from '@app/dto';
-import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
+import {
+  PrismaService,
+  paginatedServiceResponse,
+  serviceResponse,
+} from '@app/service';
 import {
   paymentMethodLabelAccountant,
   percentChange,
@@ -128,10 +132,7 @@ export class AccountantService {
         },
         totalItemsSold: {
           value: current.itemsSold,
-          changePercent: percentChange(
-            current.itemsSold,
-            previous.itemsSold,
-          ),
+          changePercent: percentChange(current.itemsSold, previous.itemsSold),
         },
         averageOrderValue: {
           value: current.averageOrderValue,
@@ -180,8 +181,7 @@ export class AccountantService {
       const { periodLabel, products } = res.data;
       const header = 'Product,Units Sold,Revenue';
       const rows = products.map(
-        (p) =>
-          `"${p.name.replace(/"/g, '""')}",${p.unitsSold},${p.revenue}`,
+        (p) => `"${p.name.replace(/"/g, '""')}",${p.unitsSold},${p.revenue}`,
       );
       const csv = [header, ...rows].join('\n');
       const safeLabel = periodLabel.replace(/[^a-zA-Z0-9]/g, '-');

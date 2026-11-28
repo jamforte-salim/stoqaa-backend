@@ -153,7 +153,12 @@ export class SubscriptionService {
     restricted = restricted || sub.status === SubscriptionStatus.RESTRICTED;
 
     const trialDaysRemaining = sub.trialEndsAt
-      ? Math.max(0, Math.ceil((sub.trialEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)))
+      ? Math.max(
+          0,
+          Math.ceil(
+            (sub.trialEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+          ),
+        )
       : null;
 
     return serviceResponse({
@@ -352,7 +357,9 @@ export class SubscriptionService {
     if (sub.status === SubscriptionStatus.RESTRICTED) return null;
     const features = (sub.plan.features ?? {}) as Record<string, unknown>;
     const months = features['sales_history_months'];
-    return months === null || months === undefined ? null : Number(months) || null;
+    return months === null || months === undefined
+      ? null
+      : Number(months) || null;
   }
 
   /** Whether the store may export data (CSV/PDF). */
@@ -777,9 +784,7 @@ export class SubscriptionService {
     });
   }
 
-  mapPaystackStatusToInternal(
-    status: string,
-  ): SubscriptionStatus {
+  mapPaystackStatusToInternal(status: string): SubscriptionStatus {
     switch (status?.toLowerCase()) {
       case 'active':
         return SubscriptionStatus.ACTIVE;
@@ -860,7 +865,10 @@ export class SubscriptionService {
       currentPeriodEnd = this.addBillingPeriod(now, billingCycle);
     } else {
       // Same or lower tier within limits → takes effect at period end
-      status = sub.status === SubscriptionStatus.ACTIVE ? SubscriptionStatus.ACTIVE : sub.status;
+      status =
+        sub.status === SubscriptionStatus.ACTIVE
+          ? SubscriptionStatus.ACTIVE
+          : sub.status;
     }
 
     const updated = await this.prisma.subscription.update({
@@ -895,7 +903,10 @@ export class SubscriptionService {
     if (!sub) throw new NotFoundException('No subscription found for user');
 
     const now = new Date();
-    const freePlan = await this.ensurePlan(SubscriptionTier.FREE, BillingCycle.NONE);
+    const freePlan = await this.ensurePlan(
+      SubscriptionTier.FREE,
+      BillingCycle.NONE,
+    );
 
     if (immediate) {
       await this.prisma.subscription.update({
@@ -912,7 +923,10 @@ export class SubscriptionService {
       });
       return serviceResponse({
         message: 'Subscription cancelled immediately',
-        data: { status: SubscriptionStatus.CANCELED, tier: SubscriptionTier.FREE },
+        data: {
+          status: SubscriptionStatus.CANCELED,
+          tier: SubscriptionTier.FREE,
+        },
       });
     }
 
@@ -931,7 +945,10 @@ export class SubscriptionService {
 
     return serviceResponse({
       message: 'Subscription will cancel at end of current billing period',
-      data: { status: SubscriptionStatus.CANCELED, tier: SubscriptionTier.FREE },
+      data: {
+        status: SubscriptionStatus.CANCELED,
+        tier: SubscriptionTier.FREE,
+      },
     });
   }
 
@@ -940,7 +957,11 @@ export class SubscriptionService {
    * sends email + in-app notice; after that, the store enters restricted mode
    * like a downgrade (3.3), not immediate lockout.
    */
-  async recordPaymentFailure(userId: string, invoiceId: string, reason?: string) {
+  async recordPaymentFailure(
+    userId: string,
+    invoiceId: string,
+    reason?: string,
+  ) {
     const sub = await this.getSubscription(userId);
     if (!sub) throw new NotFoundException('No subscription found for user');
 
@@ -961,7 +982,13 @@ export class SubscriptionService {
     });
 
     // Send email + in-app notice (best-effort, never blocks)
-    await this.sendPaymentFailureNotice(userId, sub, invoiceId, reason, retryEndsAt);
+    await this.sendPaymentFailureNotice(
+      userId,
+      sub,
+      invoiceId,
+      reason,
+      retryEndsAt,
+    );
 
     this.logger.log(
       `Payment failure recorded for user ${userId}: invoice ${invoiceId}, reason ${reason ?? 'unknown'}. Retry window until ${retryEndsAt}`,
@@ -1009,7 +1036,9 @@ export class SubscriptionService {
         storeName: store.name,
         invoiceId,
         reason: reason ?? 'Payment failed',
-        retryEndsAt: retryEndsAt ?? new Date(Date.now() + PAYMENT_RETRY_DAYS * 24 * 60 * 60 * 1000),
+        retryEndsAt:
+          retryEndsAt ??
+          new Date(Date.now() + PAYMENT_RETRY_DAYS * 24 * 60 * 60 * 1000),
       });
 
       // Mark notice as sent (in-app flag)
@@ -1018,7 +1047,9 @@ export class SubscriptionService {
         data: { paymentFailureNoticeSent: true },
       });
 
-      this.logger.log(`Payment failure email sent to ${owner.email} for user ${userId}`);
+      this.logger.log(
+        `Payment failure email sent to ${owner.email} for user ${userId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to send payment failure notice for user ${userId}`,
@@ -1050,7 +1081,9 @@ export class SubscriptionService {
         trialEndsAt,
       });
 
-      this.logger.log(`Trial expiry email sent to ${owner.email} for user ${userId}`);
+      this.logger.log(
+        `Trial expiry email sent to ${owner.email} for user ${userId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to send trial expiry notice for user ${userId}`,
@@ -1096,7 +1129,9 @@ export class SubscriptionService {
         data: { trialEndingSoonNoticeSent: true },
       });
 
-      this.logger.log(`Trial ending soon email sent to ${owner.email} for user ${userId}`);
+      this.logger.log(
+        `Trial ending soon email sent to ${owner.email} for user ${userId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to send trial ending soon notice for user ${userId}`,
@@ -1147,7 +1182,10 @@ export class SubscriptionService {
     try {
       await this.processGracePeriodTransitions();
     } catch (error) {
-      this.logger.error('Grace period cron failed', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Grace period cron failed',
+        error instanceof Error ? error.stack : error,
+      );
     }
   }
 
@@ -1181,7 +1219,10 @@ export class SubscriptionService {
         `Trial ending soon cron: sent ${trialsEndingSoon.length} warning emails`,
       );
     } catch (error) {
-      this.logger.error('Trial ending soon cron failed', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Trial ending soon cron failed',
+        error instanceof Error ? error.stack : error,
+      );
     }
   }
 
@@ -1210,7 +1251,10 @@ export class SubscriptionService {
     return false;
   }
 
-  private isHigherTier(newTier: SubscriptionTier, currentTier: SubscriptionTier): boolean {
+  private isHigherTier(
+    newTier: SubscriptionTier,
+    currentTier: SubscriptionTier,
+  ): boolean {
     const rank: Record<SubscriptionTier, number> = {
       [SubscriptionTier.FREE]: 0,
       [SubscriptionTier.STARTER]: 1,
@@ -1220,10 +1264,7 @@ export class SubscriptionService {
     return rank[newTier] > rank[currentTier];
   }
 
-  private addBillingPeriod(
-    start: Date,
-    cycle: string,
-  ): Date {
+  private addBillingPeriod(start: Date, cycle: string): Date {
     const result = new Date(start);
     switch (cycle) {
       case 'monthly':

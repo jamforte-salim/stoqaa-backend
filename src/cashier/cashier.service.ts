@@ -16,7 +16,11 @@ import {
   CashierSyncSalesDto,
   ProductQueryDto,
 } from '@app/dto';
-import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
+import {
+  PrismaService,
+  paginatedServiceResponse,
+  serviceResponse,
+} from '@app/service';
 import { paymentMethodLabel } from '../manager/manager-report.util';
 import { formatTime } from '../manager/manager-report.util';
 import { ProductsService } from '../products/products.service';
@@ -232,8 +236,11 @@ export class CashierService {
   }
 
   async syncOfflineSales(user: AuthUser, dto: CashierSyncSalesDto) {
-    const results: { clientId?: string; saleId: string; receiptNumber: string }[] =
-      [];
+    const results: {
+      clientId?: string;
+      saleId: string;
+      receiptNumber: string;
+    }[] = [];
     const errors: { clientId?: string; error: string }[] = [];
 
     for (const sale of dto.sales) {
@@ -321,7 +328,9 @@ export class CashierService {
       typeof product.sellingPrice === 'object' &&
       product.sellingPrice !== null &&
       'toNumber' in product.sellingPrice
-        ? Number((product.sellingPrice as { toNumber: () => number }).toNumber())
+        ? Number(
+            (product.sellingPrice as { toNumber: () => number }).toNumber(),
+          )
         : Number(product.sellingPrice);
 
     return {

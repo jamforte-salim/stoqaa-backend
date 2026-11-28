@@ -22,11 +22,7 @@ export type PaymentLabelFn = (method: string) => string;
 export class StoreAnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  saleWhere(
-    storeId: string,
-    from: Date,
-    to: Date,
-  ): Prisma.SaleWhereInput {
+  saleWhere(storeId: string, from: Date, to: Date): Prisma.SaleWhereInput {
     return {
       storeId,
       status: { in: COMPLETED_SALE },
@@ -289,8 +285,7 @@ export class StoreAnalyticsService {
 
     const items = rows
       .filter(
-        (r) =>
-          r.quantity <= 0 || r.quantity <= r.product.lowStockThreshold,
+        (r) => r.quantity <= 0 || r.quantity <= r.product.lowStockThreshold,
       )
       .slice(0, limit)
       .map((r) => ({

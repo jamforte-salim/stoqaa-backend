@@ -49,11 +49,15 @@ export class DualWriteService {
     return this.run(storeId, model, 'update', { where, data });
   }
 
-  upsert(storeId: string, model: string, args: {
-    where: unknown;
-    update: unknown;
-    create: unknown;
-  }) {
+  upsert(
+    storeId: string,
+    model: string,
+    args: {
+      where: unknown;
+      update: unknown;
+      create: unknown;
+    },
+  ) {
     return this.run(storeId, model, 'upsert', args);
   }
 

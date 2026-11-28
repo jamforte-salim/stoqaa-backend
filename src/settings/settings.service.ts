@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { PrismaService, serviceResponse } from '@app/service';
 import { AuthUser } from '@app/decorator';
@@ -31,11 +35,16 @@ export class SettingsService {
     // Gate: receipt customization level from plan features
     const sub = await this.subscriptions.getSubscriptionForStore(storeId);
     const features = (sub?.plan?.features ?? {}) as Record<string, unknown>;
-    const receiptLevel = (features['receipt_customization'] as string) ?? 'basic';
+    const receiptLevel =
+      (features['receipt_customization'] as string) ?? 'basic';
 
     if (receiptLevel === 'basic') {
       // Basic plan: only basic receipt settings allowed
-      const restrictedFields = ['bankName', 'bankAccountNumber', 'bankAccountName'];
+      const restrictedFields = [
+        'bankName',
+        'bankAccountNumber',
+        'bankAccountName',
+      ];
       for (const field of restrictedFields) {
         if (data[field as keyof UpdateSettingsDto] !== undefined) {
           throw new ForbiddenException(

@@ -26,7 +26,11 @@ import {
   UpdateStaffDto,
 } from '@app/dto';
 import { STAFF_ROLE_LABELS } from '@app/enum';
-import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
+import {
+  PrismaService,
+  paginatedServiceResponse,
+  serviceResponse,
+} from '@app/service';
 import { StoresService } from '../stores/stores.service';
 import { ProductsService } from '../products/products.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -139,10 +143,7 @@ export class ManagerService {
     });
   }
 
-  async getFinancialOverview(
-    user: AuthUser,
-    query: ManagerReportQueryDto,
-  ) {
+  async getFinancialOverview(user: AuthUser, query: ManagerReportQueryDto) {
     const storeId = this.storeId(user);
 
     // Gate: reports level from plan features
@@ -164,28 +165,34 @@ export class ManagerService {
     const range = this.analytics.resolvePeriod(period);
     const end = new Date();
 
-    const [current, previous, salesTrend, topProducts, paymentMethods, recentTransactions] =
-      await Promise.all([
-        this.analytics.aggregatePeriod(storeId, range.start, end),
-        this.analytics.aggregatePeriod(
-          storeId,
-          range.previousStart,
-          range.previousEnd,
-        ),
-        this.analytics.buildSalesTrend(storeId, period),
-        this.analytics.fetchTopProducts(
-          storeId,
-          this.analytics.periodDays(period),
-          4,
-        ),
-        this.analytics.paymentBreakdown(
-          storeId,
-          range.start,
-          end,
-          paymentMethodLabel,
-        ),
-        this.analytics.fetchRecentTransactions(storeId, 5),
-      ]);
+    const [
+      current,
+      previous,
+      salesTrend,
+      topProducts,
+      paymentMethods,
+      recentTransactions,
+    ] = await Promise.all([
+      this.analytics.aggregatePeriod(storeId, range.start, end),
+      this.analytics.aggregatePeriod(
+        storeId,
+        range.previousStart,
+        range.previousEnd,
+      ),
+      this.analytics.buildSalesTrend(storeId, period),
+      this.analytics.fetchTopProducts(
+        storeId,
+        this.analytics.periodDays(period),
+        4,
+      ),
+      this.analytics.paymentBreakdown(
+        storeId,
+        range.start,
+        end,
+        paymentMethodLabel,
+      ),
+      this.analytics.fetchRecentTransactions(storeId, 5),
+    ]);
 
     return serviceResponse({
       message: 'Financial overview retrieved',
@@ -207,10 +214,7 @@ export class ManagerService {
         },
         totalItemsSold: {
           value: current.itemsSold,
-          changePercent: percentChange(
-            current.itemsSold,
-            previous.itemsSold,
-          ),
+          changePercent: percentChange(current.itemsSold, previous.itemsSold),
         },
         averageOrderValue: {
           value: current.averageOrderValue,
@@ -228,10 +232,7 @@ export class ManagerService {
     });
   }
 
-  async listStaffWithSales(
-    user: AuthUser,
-    query: ManagerStaffQueryDto,
-  ) {
+  async listStaffWithSales(user: AuthUser, query: ManagerStaffQueryDto) {
     const storeId = this.storeId(user);
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -309,7 +310,11 @@ export class ManagerService {
   }
 
   getAssignableStaffRoles() {
-    const roles = [UserRole.CASHIER, UserRole.INVENTORY_MANAGER, UserRole.ACCOUNTANT]
+    const roles = [
+      UserRole.CASHIER,
+      UserRole.INVENTORY_MANAGER,
+      UserRole.ACCOUNTANT,
+    ]
       .map((value) => ({ value, ...STAFF_ROLE_LABELS[value]! }))
       .filter(Boolean);
 
@@ -452,10 +457,7 @@ export class ManagerService {
     });
   }
 
-  async listInventoryProducts(
-    user: AuthUser,
-    query: ManagerInventoryQueryDto,
-  ) {
+  async listInventoryProducts(user: AuthUser, query: ManagerInventoryQueryDto) {
     const storeId = this.storeId(user);
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
@@ -541,7 +543,9 @@ export class ManagerService {
         }
 
         if (newStock < 0) {
-          throw new BadRequestException('Insufficient stock for this adjustment');
+          throw new BadRequestException(
+            'Insufficient stock for this adjustment',
+          );
         }
         return serviceResponse({
           message: 'Adjustment preview',
@@ -550,7 +554,8 @@ export class ManagerService {
             productName: product.name,
             currentStock,
             type,
-            quantity: type === 'SET' ? Math.abs(quantity - currentStock) : quantity,
+            quantity:
+              type === 'SET' ? Math.abs(quantity - currentStock) : quantity,
             newStock,
           },
         });
@@ -590,12 +595,7 @@ export class ManagerService {
 
     const [agg, byMethod] = await Promise.all([
       this.analytics.aggregatePeriod(storeId, start, end),
-      this.analytics.paymentBreakdown(
-        storeId,
-        start,
-        end,
-        paymentMethodLabel,
-      ),
+      this.analytics.paymentBreakdown(storeId, start, end, paymentMethodLabel),
     ]);
 
     return serviceResponse({
@@ -710,11 +710,7 @@ export class ManagerService {
     const staffWhere: Prisma.UserWhereInput = {
       storeId,
       role: {
-        in: [
-          UserRole.CASHIER,
-          UserRole.INVENTORY_MANAGER,
-          UserRole.ACCOUNTANT,
-        ],
+        in: [UserRole.CASHIER, UserRole.INVENTORY_MANAGER, UserRole.ACCOUNTANT],
       },
     };
 

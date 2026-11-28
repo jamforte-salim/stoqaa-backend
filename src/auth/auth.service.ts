@@ -31,10 +31,7 @@ import {
 import { JwtPayload } from '@app/strategy';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 
-const ADMIN_LOGIN_ROLES: UserRole[] = [
-  UserRole.ADMIN,
-  UserRole.STORE_OWNER,
-];
+const ADMIN_LOGIN_ROLES: UserRole[] = [UserRole.ADMIN, UserRole.STORE_OWNER];
 
 const STAFF_ROLE_LOGIN_ROLES: UserRole[] = [
   UserRole.MANAGER,
@@ -131,16 +128,28 @@ export class AuthService {
     });
 
     // Build stores array for store owners
-    let stores: Array<{ id: string; organizationId: string; name: string; isActivated: boolean }> = [];
+    let stores: Array<{
+      id: string;
+      organizationId: string;
+      name: string;
+      isActivated: boolean;
+    }> = [];
     if (user.role === UserRole.STORE_OWNER) {
       const ownedStores = await this.prisma.store.findMany({
         where: { ownerId: user.id },
-        select: { id: true, organizationId: true, name: true, verifiedAt: true },
+        select: {
+          id: true,
+          organizationId: true,
+          name: true,
+          verifiedAt: true,
+        },
         orderBy: { createdAt: 'asc' },
       });
       const activeStoreId = user.activeStoreId ?? user.storeId;
       stores = ownedStores
-        .sort((a, b) => (a.id === activeStoreId ? -1 : b.id === activeStoreId ? 1 : 0))
+        .sort((a, b) =>
+          a.id === activeStoreId ? -1 : b.id === activeStoreId ? 1 : 0,
+        )
         .map((s) => ({
           id: s.id,
           organizationId: s.organizationId,
@@ -524,10 +533,9 @@ export class AuthService {
   }
 
   private buildPasswordResetLink(token: string) {
-    const base = (this.config.get('APP_URL') ?? 'http://localhost:3000').replace(
-      /\/$/,
-      '',
-    );
+    const base = (
+      this.config.get('APP_URL') ?? 'http://localhost:3000'
+    ).replace(/\/$/, '');
     const path = this.config.get('PASSWORD_RESET_PATH') ?? '/reset-password';
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
     return `${base}${normalizedPath}?token=${token}`;

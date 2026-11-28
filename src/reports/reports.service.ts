@@ -64,7 +64,13 @@ export class ReportsService {
 
     const top = await this.prisma.saleItem.groupBy({
       by: ['productId'],
-      where: { sale: { storeId, createdAt: { gte: from }, status: SaleStatus.COMPLETED } },
+      where: {
+        sale: {
+          storeId,
+          createdAt: { gte: from },
+          status: SaleStatus.COMPLETED,
+        },
+      },
       _sum: { quantity: true, totalPrice: true },
       orderBy: { _sum: { quantity: 'desc' } },
       take: limit,
@@ -100,7 +106,9 @@ export class ReportsService {
       (a, r) => a + r.quantity * Number(r.product.costPrice),
       0,
     );
-    const lowStock = invAgg.filter((r) => r.quantity <= r.product.lowStockThreshold).length;
+    const lowStock = invAgg.filter(
+      (r) => r.quantity <= r.product.lowStockThreshold,
+    ).length;
 
     const data = {
       totalProducts: products,

@@ -21,11 +21,14 @@ export class PaystackService {
 
   constructor(private readonly config: ConfigService) {
     this.secretKey =
-      this.config.get<string>('PAYSTACK_SECRET_KEY') ?? process.env.PAYSTACK_SECRET_KEY;
+      this.config.get<string>('PAYSTACK_SECRET_KEY') ??
+      process.env.PAYSTACK_SECRET_KEY;
     this.publicKey =
-      this.config.get<string>('PAYSTACK_PUBLIC_KEY') ?? process.env.PAYSTACK_PUBLIC_KEY;
+      this.config.get<string>('PAYSTACK_PUBLIC_KEY') ??
+      process.env.PAYSTACK_PUBLIC_KEY;
     this.webhookSecret =
-      this.config.get<string>('PAYSTACK_WEBHOOK_SECRET') ?? process.env.PAYSTACK_WEBHOOK_SECRET;
+      this.config.get<string>('PAYSTACK_WEBHOOK_SECRET') ??
+      process.env.PAYSTACK_WEBHOOK_SECRET;
     this.baseUrl =
       this.config.get<string>('PAYSTACK_BASE_URL') ??
       process.env.PAYSTACK_BASE_URL ??
@@ -50,9 +53,21 @@ export class PaystackService {
     metadata?: Record<string, unknown>;
     plan?: string; // plan code for subscriptions
     channels?: string[];
-  }): Promise<{ success: true; data: { authorizationUrl: string; accessCode: string; reference: string } } | { success: false; error: string }> {
+  }): Promise<
+    | {
+        success: true;
+        data: {
+          authorizationUrl: string;
+          accessCode: string;
+          reference: string;
+        };
+      }
+    | { success: false; error: string }
+  > {
     if (!this.secretKey) {
-      this.logger.warn('Paystack not configured — cannot initialize transaction');
+      this.logger.warn(
+        'Paystack not configured — cannot initialize transaction',
+      );
       return { success: false, error: 'Paystack not configured' };
     }
     const body = {
@@ -63,7 +78,13 @@ export class PaystackService {
       callback_url: params.callbackUrl,
       metadata: params.metadata,
       plan: params.plan,
-      channels: params.channels ?? ['bank', 'ussd', 'qr', 'mobile_money', 'bank_transfer'],
+      channels: params.channels ?? [
+        'bank',
+        'ussd',
+        'qr',
+        'mobile_money',
+        'bank_transfer',
+      ],
     };
     try {
       const res = await fetch(`${this.baseUrl}/transaction/initialize`, {
@@ -76,8 +97,13 @@ export class PaystackService {
       });
       const data = (await res.json()) as any;
       if (!res.ok || !data.status) {
-        this.logger.error(`Paystack init failed: ${data.message ?? JSON.stringify(data)}`);
-        return { success: false, error: data.message ?? 'Paystack initialize failed' };
+        this.logger.error(
+          `Paystack init failed: ${data.message ?? JSON.stringify(data)}`,
+        );
+        return {
+          success: false,
+          error: data.message ?? 'Paystack initialize failed',
+        };
       }
       return {
         success: true,
@@ -88,8 +114,14 @@ export class PaystackService {
         },
       };
     } catch (error) {
-      this.logger.error('Paystack init error', error instanceof Error ? error.stack : error);
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
+      this.logger.error(
+        'Paystack init error',
+        error instanceof Error ? error.stack : error,
+      );
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
   }
 
@@ -97,17 +129,25 @@ export class PaystackService {
   async verifyTransaction(reference: string): Promise<any | null> {
     if (!this.secretKey) return null;
     try {
-      const res = await fetch(`${this.baseUrl}/transaction/verify/${reference}`, {
-        headers: { Authorization: `Bearer ${this.secretKey}` },
-      });
+      const res = await fetch(
+        `${this.baseUrl}/transaction/verify/${reference}`,
+        {
+          headers: { Authorization: `Bearer ${this.secretKey}` },
+        },
+      );
       const data = (await res.json()) as any;
       if (!res.ok || !data.status) {
-        this.logger.warn(`Paystack verify failed for ${reference}: ${data.message}`);
+        this.logger.warn(
+          `Paystack verify failed for ${reference}: ${data.message}`,
+        );
         return null;
       }
       return data.data;
     } catch (error) {
-      this.logger.error(`Paystack verify error for ${reference}`, error instanceof Error ? error.stack : error);
+      this.logger.error(
+        `Paystack verify error for ${reference}`,
+        error instanceof Error ? error.stack : error,
+      );
       return null;
     }
   }
@@ -143,7 +183,10 @@ export class PaystackService {
       }
       return data.data.plan_code;
     } catch (error) {
-      this.logger.error('Paystack create plan error', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Paystack create plan error',
+        error instanceof Error ? error.stack : error,
+      );
       return null;
     }
   }
@@ -182,7 +225,10 @@ export class PaystackService {
       }
       return true;
     } catch (error) {
-      this.logger.error('Paystack update plan error', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Paystack update plan error',
+        error instanceof Error ? error.stack : error,
+      );
       return false;
     }
   }
@@ -195,7 +241,10 @@ export class PaystackService {
       .createHmac('sha512', this.webhookSecret)
       .update(payload)
       .digest('hex');
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    return crypto.timingSafeEqual(
+      Buffer.from(signature),
+      Buffer.from(expected),
+    );
   }
 
   /** Create a customer on Paystack. Returns customer code. */
@@ -227,7 +276,10 @@ export class PaystackService {
       }
       return data.data.customer_code;
     } catch (error) {
-      this.logger.error('Paystack create customer error', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Paystack create customer error',
+        error instanceof Error ? error.stack : error,
+      );
       return null;
     }
   }
@@ -256,12 +308,17 @@ export class PaystackService {
       });
       const data = (await res.json()) as any;
       if (!res.ok || !data.status) {
-        this.logger.error(`Paystack create subscription failed: ${data.message}`);
+        this.logger.error(
+          `Paystack create subscription failed: ${data.message}`,
+        );
         return null;
       }
       return data.data;
     } catch (error) {
-      this.logger.error('Paystack create subscription error', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Paystack create subscription error',
+        error instanceof Error ? error.stack : error,
+      );
       return null;
     }
   }
@@ -286,12 +343,17 @@ export class PaystackService {
       });
       const data = (await res.json()) as any;
       if (!res.ok || !data.status) {
-        this.logger.error(`Paystack disable subscription failed: ${data.message}`);
+        this.logger.error(
+          `Paystack disable subscription failed: ${data.message}`,
+        );
         return null;
       }
       return data.data;
     } catch (error) {
-      this.logger.error('Paystack disable subscription error', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Paystack disable subscription error',
+        error instanceof Error ? error.stack : error,
+      );
       return null;
     }
   }
@@ -300,9 +362,12 @@ export class PaystackService {
   async getSubscription(subscriptionCodeOrId: string): Promise<any | null> {
     if (!this.secretKey) return null;
     try {
-      const res = await fetch(`${this.baseUrl}/subscription/${subscriptionCodeOrId}`, {
-        headers: { Authorization: `Bearer ${this.secretKey}` },
-      });
+      const res = await fetch(
+        `${this.baseUrl}/subscription/${subscriptionCodeOrId}`,
+        {
+          headers: { Authorization: `Bearer ${this.secretKey}` },
+        },
+      );
       const data = (await res.json()) as any;
       if (!res.ok || !data.status) {
         this.logger.warn(`Paystack get subscription failed: ${data.message}`);
@@ -310,7 +375,10 @@ export class PaystackService {
       }
       return data.data;
     } catch (error) {
-      this.logger.error('Paystack get subscription error', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Paystack get subscription error',
+        error instanceof Error ? error.stack : error,
+      );
       return null;
     }
   }

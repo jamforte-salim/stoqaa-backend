@@ -4,11 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  SaleStatus,
-  UserRole,
-} from '@prisma/client';
+import { Prisma, SaleStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 import { AuthUser } from '@app/decorator';
@@ -91,7 +87,9 @@ export class StoreOwnerService {
   ) {
     const stores = await this.ownedStoreIds(user, opts.businessId);
     if (opts.organizationId) {
-      const store = stores.find((s) => s.organizationId === opts.organizationId);
+      const store = stores.find(
+        (s) => s.organizationId === opts.organizationId,
+      );
       if (!store) throw new NotFoundException('Store not found');
       return { stores: [store], storeIds: [store.id] };
     }
@@ -197,7 +195,12 @@ export class StoreOwnerService {
       });
       if (!store) throw new NotFoundException('Active store not found');
       return {
-        owner: { id: user.id, name: user.email ?? '', email: user.email ?? '', role: user.role },
+        owner: {
+          id: user.id,
+          name: user.email ?? '',
+          email: user.email ?? '',
+          role: user.role,
+        },
         activeStore: store,
         stores: [store],
         multiStoreEnabled: false,
@@ -360,10 +363,7 @@ export class StoreOwnerService {
     });
   }
 
-  async updateNotifications(
-    user: AuthUser,
-    dto: UpdateOwnerNotificationsDto,
-  ) {
+  async updateNotifications(user: AuthUser, dto: UpdateOwnerNotificationsDto) {
     this.assertOwner(user);
     const updated = await this.prisma.user.update({
       where: { id: user.id },
@@ -458,7 +458,11 @@ export class StoreOwnerService {
         range.previousEnd,
       ),
       this.analytics.buildSalesTrendForStores(storeIds, period),
-      this.fetchTopProductsMulti(storeIds, this.analytics.periodDays(period), 5),
+      this.fetchTopProductsMulti(
+        storeIds,
+        this.analytics.periodDays(period),
+        5,
+      ),
       this.prisma.sale.findMany({
         where: saleWhere(range.start, end),
         include: {
@@ -525,10 +529,7 @@ export class StoreOwnerService {
         },
         totalItemsSold: {
           value: current.itemsSold,
-          changePercent: percentChange(
-            current.itemsSold,
-            previous.itemsSold,
-          ),
+          changePercent: percentChange(current.itemsSold, previous.itemsSold),
         },
         averageOrderValue: {
           value: current.averageOrderValue,
@@ -624,7 +625,11 @@ export class StoreOwnerService {
         range.previousEnd,
       ),
       this.analytics.buildSalesTrend(store.id, period),
-      this.fetchTopProductsMulti(storeIds, this.analytics.periodDays(period), 10),
+      this.fetchTopProductsMulti(
+        storeIds,
+        this.analytics.periodDays(period),
+        10,
+      ),
       this.prisma.sale.findMany({
         where: {
           storeId: store.id,
@@ -688,10 +693,7 @@ export class StoreOwnerService {
         },
         totalItemsSold: {
           value: current.itemsSold,
-          changePercent: percentChange(
-            current.itemsSold,
-            previous.itemsSold,
-          ),
+          changePercent: percentChange(current.itemsSold, previous.itemsSold),
         },
         averageOrderValue: {
           value: current.averageOrderValue,
@@ -972,10 +974,7 @@ export class StoreOwnerService {
     });
   }
 
-  async exportTopProducts(
-    user: AuthUser,
-    query: StoreOwnerDashboardQueryDto,
-  ) {
+  async exportTopProducts(user: AuthUser, query: StoreOwnerDashboardQueryDto) {
     this.assertOwner(user);
     const { storeIds } = await this.resolveStoreScope(user, {
       businessId: query.businessId,

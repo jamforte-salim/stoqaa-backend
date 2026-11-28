@@ -82,7 +82,9 @@ export class SubscriptionsController {
   })
   async listPlans(@Query('tier') tier?: SubscriptionTier) {
     const plans = await this.subscriptions.listPlans();
-    const filtered = tier ? plans.data.filter((p: any) => p.tier === tier) : plans.data;
+    const filtered = tier
+      ? plans.data.filter((p: any) => p.tier === tier)
+      : plans.data;
     return { message: 'Plans retrieved', data: filtered };
   }
 
@@ -130,7 +132,11 @@ export class SubscriptionsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateSubscriptionDto,
   ) {
-    return this.subscriptions.createSubscription(user.id, user.email ?? '', dto);
+    return this.subscriptions.createSubscription(
+      user.id,
+      user.email ?? '',
+      dto,
+    );
   }
 
   // ---------- Owner-only subscription management ----------

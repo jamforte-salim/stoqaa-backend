@@ -67,8 +67,7 @@ export class PaymentsController {
       example: {
         message: 'Payment initialized',
         data: {
-          authorizationUrl:
-            'https://checkout.paystack.com/3ni8kdavz62431k',
+          authorizationUrl: 'https://checkout.paystack.com/3ni8kdavz62431k',
           accessCode: '3ni8kdavz62431k',
           reference: 'stoq_pay_storeId_1234567890',
         },
@@ -93,7 +92,8 @@ export class PaymentsController {
       plan.billingCycle === 'ANNUAL' && plan.priceAnnual
         ? plan.priceAnnual
         : plan.priceMonthly;
-    if (!amount) throw new NotFoundException('Pricing not configured for this plan');
+    if (!amount)
+      throw new NotFoundException('Pricing not configured for this plan');
 
     const reference = `stoq_pay_${user.id}_${Date.now()}`;
     const result = await this.paystack.initializeTransaction({
@@ -101,16 +101,27 @@ export class PaymentsController {
       amount: Math.round(Number(amount) * 100), // convert to kobo
       currency: plan.currency ?? 'NGN',
       reference,
-      callbackUrl: this.config.get('PAYSTACK_CALLBACK_URL') ?? process.env.PAYSTACK_CALLBACK_URL,
-      metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
+      callbackUrl:
+        this.config.get('PAYSTACK_CALLBACK_URL') ??
+        process.env.PAYSTACK_CALLBACK_URL,
+      metadata: {
+        userId: user.id,
+        planId: plan.id,
+        billingCycle: plan.billingCycle,
+      },
     });
 
     if (!result.success) {
       const err = result as { success: false; error: string };
-      throw new InternalServerErrorException(`Failed to initialize payment: ${err.error}`);
+      throw new InternalServerErrorException(
+        `Failed to initialize payment: ${err.error}`,
+      );
     }
 
-    const txData = result as { success: true; data: { authorizationUrl: string; accessCode: string; reference: string } };
+    const txData = result as {
+      success: true;
+      data: { authorizationUrl: string; accessCode: string; reference: string };
+    };
 
     return {
       message: 'Payment initialized',
@@ -172,7 +183,10 @@ export class PaymentsController {
     if (tx && tx.status === 'success') {
       // Payment succeeded — activate the user's subscription from metadata planId
       const rawMeta = tx.metadata;
-      const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta ?? '{}') : (rawMeta ?? {});
+      const meta =
+        typeof rawMeta === 'string'
+          ? JSON.parse(rawMeta ?? '{}')
+          : (rawMeta ?? {});
       const planId = meta?.planId as string | undefined;
       if (planId) {
         const plan = await this.subscriptions.getPlan(planId);
@@ -181,17 +195,27 @@ export class PaymentsController {
             userId: user.id,
             planCode: plan.planCode,
             customerCode: tx.customer?.customer_code,
-            subscriptionCode: tx.subscription?.subscription_code ?? tx.subscription_code,
+            subscriptionCode:
+              tx.subscription?.subscription_code ?? tx.subscription_code,
             status: SubscriptionStatus.ACTIVE,
           });
         }
       }
-      return { message: 'Payment verified', data: { verified: true, reference: tx.reference, metadata: tx.metadata } };
+      return {
+        message: 'Payment verified',
+        data: {
+          verified: true,
+          reference: tx.reference,
+          metadata: tx.metadata,
+        },
+      };
     }
 
     // PayStack verify may fail due to timing; check local DB as fallback.
     const sub = await this.subscriptions.getSubscription(user.id);
-    this.logger.log(`Local subscription: ${sub?.id}, status=${sub?.status}, paystackSubId=${sub?.paystackSubscriptionId}`);
+    this.logger.log(
+      `Local subscription: ${sub?.id}, status=${sub?.status}, paystackSubId=${sub?.paystackSubscriptionId}`,
+    );
     if (sub && sub.status === SubscriptionStatus.ACTIVE) {
       return {
         message: 'Payment verified (activated via webhook)',
@@ -205,7 +229,9 @@ export class PaymentsController {
       const paystackSub = await this.paystack.getSubscription(
         sub.paystackSubscriptionId,
       );
-      this.logger.log(`PayStack subscription: ${sub.paystackSubscriptionId}, status=${paystackSub?.status}`);
+      this.logger.log(
+        `PayStack subscription: ${sub.paystackSubscriptionId}, status=${paystackSub?.status}`,
+      );
       if (paystackSub && paystackSub.status === 'active') {
         await this.subscriptions.updateFromPaystackWebhook(
           sub.paystackSubscriptionId,
@@ -235,7 +261,10 @@ export class PaymentsController {
   @ApiOkResponse({
     description: 'Redirect to frontend with payment result',
   })
-  async callback(@Query('reference') reference: string, @Query('trxref') trxref: string) {
+  async callback(
+    @Query('reference') reference: string,
+    @Query('trxref') trxref: string,
+  ) {
     const ref = reference ?? trxref;
     if (!ref) {
       return { message: 'No payment reference provided', success: false };
@@ -257,12 +286,18 @@ export class PaymentsController {
         tx = data.data;
       }
     } catch (error) {
-      this.logger.error('Callback verify error', error instanceof Error ? error.stack : error);
+      this.logger.error(
+        'Callback verify error',
+        error instanceof Error ? error.stack : error,
+      );
     }
 
     if (tx && tx.status === 'success') {
       const rawMeta = tx.metadata;
-      const meta = typeof rawMeta === 'string' ? JSON.parse(rawMeta ?? '{}') : (rawMeta ?? {});
+      const meta =
+        typeof rawMeta === 'string'
+          ? JSON.parse(rawMeta ?? '{}')
+          : (rawMeta ?? {});
       const planId = meta?.planId as string | undefined;
       const userId = meta?.userId as string | undefined;
 
@@ -273,7 +308,8 @@ export class PaymentsController {
             userId,
             planCode: plan.planCode,
             customerCode: tx.customer?.customer_code,
-            subscriptionCode: tx.subscription?.subscription_code ?? tx.subscription_code,
+            subscriptionCode:
+              tx.subscription?.subscription_code ?? tx.subscription_code,
             status: SubscriptionStatus.ACTIVE,
           });
         }
@@ -319,14 +355,11 @@ export class PaymentsController {
           `Paystack subscription created: ${subscription_code} for customer ${customer.customer_code}`,
         );
         // Update our subscription record with Paystack data
-        await this.subscriptions.updateFromPaystackWebhook(
-          subscription_code,
-          {
-            status: this.subscriptions.mapPaystackStatusToInternal(status),
-            paystackSubscriptionId: subscription_code,
-            paystackCustomerId: customer.customer_code,
-          },
-        );
+        await this.subscriptions.updateFromPaystackWebhook(subscription_code, {
+          status: this.subscriptions.mapPaystackStatusToInternal(status),
+          paystackSubscriptionId: subscription_code,
+          paystackCustomerId: customer.customer_code,
+        });
         break;
       }
 
@@ -350,8 +383,7 @@ export class PaymentsController {
               planCode,
               customerCode: customer?.customer_code,
               subscriptionCode:
-                data.subscription?.subscription_code ??
-                data.subscription_code,
+                data.subscription?.subscription_code ?? data.subscription_code,
               status: SubscriptionStatus.ACTIVE,
             });
           }
@@ -396,21 +428,16 @@ export class PaymentsController {
 
       case 'subscription.not_renew': {
         const { subscription_code } = data;
-        this.logger.log(
-          `Subscription ${subscription_code} will not renew`,
-        );
+        this.logger.log(`Subscription ${subscription_code} will not renew`);
         break;
       }
 
       case 'subscription.disable': {
         const { subscription_code, status } = data;
-        this.logger.log(
-          `Subscription ${subscription_code} disabled`,
-        );
-        await this.subscriptions.updateFromPaystackWebhook(
-          subscription_code,
-          { status: SubscriptionStatus.CANCELED },
-        );
+        this.logger.log(`Subscription ${subscription_code} disabled`);
+        await this.subscriptions.updateFromPaystackWebhook(subscription_code, {
+          status: SubscriptionStatus.CANCELED,
+        });
         break;
       }
 

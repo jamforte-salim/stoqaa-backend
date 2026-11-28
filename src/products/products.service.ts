@@ -1,7 +1,16 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import { PrismaService, S3Service, serviceResponse, paginate } from '@app/service';
+import {
+  PrismaService,
+  S3Service,
+  serviceResponse,
+  paginate,
+} from '@app/service';
 import { AuthUser } from '@app/decorator';
 import { CreateProductDto, ProductQueryDto, UpdateProductDto } from '@app/dto';
 import { DualWriteService } from '../stores/dual-write.service';
@@ -40,7 +49,12 @@ export class ProductsService {
 
     const { data, metadata } = await paginate({
       findMany: (args) =>
-        this.prisma.product.findMany({ where, include: { inventory: true }, orderBy: { name: 'asc' }, ...args }),
+        this.prisma.product.findMany({
+          where,
+          include: { inventory: true },
+          orderBy: { name: 'asc' },
+          ...args,
+        }),
       count: () => this.prisma.product.count({ where }),
       query: q,
     });
@@ -66,7 +80,11 @@ export class ProductsService {
     return serviceResponse({ message: 'Product retrieved', data: product });
   }
 
-  async create(user: AuthUser, data: CreateProductDto, image?: Express.Multer.File) {
+  async create(
+    user: AuthUser,
+    data: CreateProductDto,
+    image?: Express.Multer.File,
+  ) {
     const storeId = this.storeId(user);
 
     // Gate: allowed_product_roles from plan features
@@ -119,13 +137,20 @@ export class ProductsService {
     return serviceResponse({ message: 'Product created', data: product });
   }
 
-  async update(user: AuthUser, id: string, data: UpdateProductDto, image?: Express.Multer.File) {
+  async update(
+    user: AuthUser,
+    id: string,
+    data: UpdateProductDto,
+    image?: Express.Multer.File,
+  ) {
     const storeId = this.storeId(user);
 
     // Gate: allowed_product_roles from plan features
     await this.subscriptions.assertCanManageProducts(storeId, user.role);
 
-    const product = await this.prisma.product.findFirst({ where: { id, storeId } });
+    const product = await this.prisma.product.findFirst({
+      where: { id, storeId },
+    });
     if (!product) throw new NotFoundException('Product not found');
 
     let photoUrl = product.photoUrl;
@@ -141,7 +166,12 @@ export class ProductsService {
       include: { inventory: true },
     });
 
-    await this.dual.update(storeId, 'product', { id }, { ...updateData, photoUrl });
+    await this.dual.update(
+      storeId,
+      'product',
+      { id },
+      { ...updateData, photoUrl },
+    );
 
     return serviceResponse({ message: 'Product updated', data: updated });
   }
@@ -152,9 +182,14 @@ export class ProductsService {
     // Gate: allowed_product_roles from plan features
     await this.subscriptions.assertCanManageProducts(storeId, user.role);
 
-    const product = await this.prisma.product.findFirst({ where: { id, storeId } });
+    const product = await this.prisma.product.findFirst({
+      where: { id, storeId },
+    });
     if (!product) throw new NotFoundException('Product not found');
-    await this.prisma.product.update({ where: { id }, data: { active: false } });
+    await this.prisma.product.update({
+      where: { id },
+      data: { active: false },
+    });
     await this.dual.update(storeId, 'product', { id }, { active: false });
     return serviceResponse({ message: 'Product archived' });
   }

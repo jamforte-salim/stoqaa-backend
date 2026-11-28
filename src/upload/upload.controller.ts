@@ -18,7 +18,11 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { DeleteImageDto, DeleteImageResponseDto, UploadImageResponseDto } from '@app/dto';
+import {
+  DeleteImageDto,
+  DeleteImageResponseDto,
+  UploadImageResponseDto,
+} from '@app/dto';
 import { UploadService } from './upload.service';
 
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;

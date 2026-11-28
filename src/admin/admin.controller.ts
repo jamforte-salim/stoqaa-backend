@@ -210,7 +210,8 @@ export class AdminController {
   @Patch('businesses/:id')
   @ApiOperation({
     summary: 'Update business',
-    description: 'Edit profile fields or change subscription plan / renewal date.',
+    description:
+      'Edit profile fields or change subscription plan / renewal date.',
   })
   @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
   @ApiOkResponse({ type: AdminMessageDataResponseDto })
@@ -239,7 +240,10 @@ export class AdminController {
     description:
       'Platform admin can add manager, cashier, inventory manager, or accountant to any store by storeId. Cashiers require checkoutPin (4-digit); other staff require email + password.',
   })
-  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  @ApiParam({
+    name: 'storeId',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+  })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   addStoreStaff(
     @CurrentUser() user: AuthUser,
@@ -255,7 +259,10 @@ export class AdminController {
     description:
       'Add multiple staff members in one request. At most one manager per batch.',
   })
-  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  @ApiParam({
+    name: 'storeId',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+  })
   @ApiCreatedResponse({ type: BulkStaffCreatedResponseDto })
   addStoreStaffBulk(
     @CurrentUser() user: AuthUser,

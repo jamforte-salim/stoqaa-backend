@@ -54,16 +54,21 @@ export class UsersService {
       if (!data.checkoutPin) {
         throw new BadRequestException('checkoutPin is required for cashiers');
       }
-      const cashierId = data.cashierId ?? (await this.generateCashierId(store.id));
+      const cashierId =
+        data.cashierId ?? (await this.generateCashierId(store.id));
       username = `${store.organizationId}/${cashierId}`;
       signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
       passwordHash = signInPinHash;
     } else {
       if (!data.password) {
-        throw new BadRequestException('password is required for non-cashier staff');
+        throw new BadRequestException(
+          'password is required for non-cashier staff',
+        );
       }
       if (!data.email) {
-        throw new BadRequestException('email is required for non-cashier staff');
+        throw new BadRequestException(
+          'email is required for non-cashier staff',
+        );
       }
       passwordHash = await bcrypt.hash(data.password, 10);
       const loc = store.location || store.name;
@@ -124,7 +129,12 @@ export class UsersService {
 
     const { data, metadata } = await paginate({
       findMany: (args) =>
-        this.prisma.user.findMany({ where, select: this.publicSelect(), orderBy: { createdAt: 'desc' }, ...args }),
+        this.prisma.user.findMany({
+          where,
+          select: this.publicSelect(),
+          orderBy: { createdAt: 'desc' },
+          ...args,
+        }),
       count: () => this.prisma.user.count({ where }),
       query: q,
     });
@@ -142,7 +152,9 @@ export class UsersService {
   }
 
   async update(actor: AuthUser, id: string, data: UpdateStaffDto) {
-    const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
+    const target = await this.prisma.user.findFirst({
+      where: { id, storeId: actor.storeId },
+    });
     if (!target) throw new NotFoundException('Staff not found');
 
     if (
@@ -150,7 +162,9 @@ export class UsersService {
       !isAdmin(actor) &&
       actor.role !== UserRole.STORE_OWNER
     ) {
-      throw new ForbiddenException('Only the store owner can edit a general manager');
+      throw new ForbiddenException(
+        'Only the store owner can edit a general manager',
+      );
     }
 
     if (data.role === UserRole.MANAGER && data.role !== target.role) {
@@ -168,11 +182,13 @@ export class UsersService {
       payload.signInPinHash = hashed;
       payload.passwordHash = hashed;
     }
-    if (data.password) payload.passwordHash = await bcrypt.hash(data.password, 10);
+    if (data.password)
+      payload.passwordHash = await bcrypt.hash(data.password, 10);
     if ('password' in payload) delete (payload as any).password;
     if ('checkoutPin' in payload) delete (payload as any).checkoutPin;
     if ('cashierId' in payload) delete (payload as any).cashierId;
-    if (data.stockPin) payload.stockPinHash = await bcrypt.hash(data.stockPin, 10);
+    if (data.stockPin)
+      payload.stockPinHash = await bcrypt.hash(data.stockPin, 10);
     if ('stockPin' in payload) delete (payload as any).stockPin;
 
     const updated = await this.prisma.user.update({
@@ -184,7 +200,9 @@ export class UsersService {
   }
 
   async remove(actor: AuthUser, id: string) {
-    const target = await this.prisma.user.findFirst({ where: { id, storeId: actor.storeId } });
+    const target = await this.prisma.user.findFirst({
+      where: { id, storeId: actor.storeId },
+    });
     if (!target) throw new NotFoundException('Staff not found');
     if (target.role === UserRole.STORE_OWNER) {
       throw new ForbiddenException('Cannot deactivate a store owner');
@@ -208,9 +226,7 @@ export class UsersService {
 
   private async hashSignIn(pin: string) {
     if (!isValidUniqueSixDigitPin(pin)) {
-      throw new ForbiddenException(
-        'Sign-in PIN must be 6 unique digits',
-      );
+      throw new ForbiddenException('Sign-in PIN must be 6 unique digits');
     }
     const signInPinHash = await bcrypt.hash(pin, 10);
     const passwordHash = await bcrypt.hash(pin, 10);
@@ -221,7 +237,11 @@ export class UsersService {
     for (let i = 0; i < 9000; i++) {
       const id = String(Math.floor(Math.random() * 9000) + 1000);
       const existing = await this.prisma.user.findFirst({
-        where: { storeId, role: UserRole.CASHIER, username: { endsWith: `/${id}` } },
+        where: {
+          storeId,
+          role: UserRole.CASHIER,
+          username: { endsWith: `/${id}` },
+        },
         select: { id: true },
       });
       if (!existing) return id;

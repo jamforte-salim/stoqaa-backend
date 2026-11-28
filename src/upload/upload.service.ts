@@ -8,7 +8,9 @@ export class UploadService {
 
   async uploadImage(file?: Express.Multer.File) {
     if (!file) {
-      throw new BadRequestException('Image file is required (field name: image)');
+      throw new BadRequestException(
+        'Image file is required (field name: image)',
+      );
     }
 
     const url = await this.s3.uploadFile(file, 'stoqaa');

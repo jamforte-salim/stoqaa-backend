@@ -107,10 +107,7 @@ export class AccountantController {
   @Post('expenses')
   @ApiOperation({ summary: 'Record a store expense (+ Expense button)' })
   @ApiCreatedResponse({ type: ExpenseCreatedResponseDto })
-  createExpense(
-    @CurrentUser() user: AuthUser,
-    @Body() dto: CreateExpenseDto,
-  ) {
+  createExpense(@CurrentUser() user: AuthUser, @Body() dto: CreateExpenseDto) {
     return this.accountant.createExpense(user, dto);
   }
 

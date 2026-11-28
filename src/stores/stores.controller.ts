@@ -66,7 +66,10 @@ export class StoresController {
       'Format: 3 letters of full name + 3 letters of location + 4 random digits (e.g. johvi4821).',
   })
   @ApiOkResponse({ type: UsernamePreviewResponseDto })
-  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  @ApiParam({
+    name: 'storeId',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+  })
   @ApiQuery({ name: 'fullName', required: false, example: 'John Ade' })
   @ApiQuery({ name: 'location', required: false, example: 'VI' })
   previewUsername(
@@ -118,10 +121,7 @@ export class StoresController {
     description: 'Store organization id (BBB+LLL+####)',
     example: 'BLELAG4821',
   })
-  findOne(
-    @CurrentUser() user: AuthUser,
-    @Param('storeId') storeId: string,
-  ) {
+  findOne(@CurrentUser() user: AuthUser, @Param('storeId') storeId: string) {
     return this.stores.findByStoreId(user, storeId);
   }
 
@@ -147,7 +147,14 @@ export class StoresController {
   async exportStoreData(
     @CurrentUser() user: AuthUser,
     @Param('storeId') storeId: string,
-    @Query('type') type: 'products' | 'sales' | 'inventory' | 'expenses' | 'staff' | 'all' = 'all',
+    @Query('type')
+    type:
+      | 'products'
+      | 'sales'
+      | 'inventory'
+      | 'expenses'
+      | 'staff'
+      | 'all' = 'all',
     @Res() res: Response,
   ) {
     const csv = await this.stores.exportStoreData(user, storeId, type);

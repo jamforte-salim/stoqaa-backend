@@ -60,7 +60,9 @@ export class AuthController {
 
   @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Get('locations')
-  @ApiOperation({ summary: 'List all locations owned by the current store owner' })
+  @ApiOperation({
+    summary: 'List all locations owned by the current store owner',
+  })
   @ApiOkResponse({ type: OwnerLocationsResponseDto })
   listMyLocations(@CurrentUser() user: AuthUser) {
     return this.auth.listMyStores(user.id);
@@ -78,7 +80,10 @@ export class AuthController {
   @Post('locations/:id/switch')
   @ApiOperation({ summary: 'Switch active location and receive fresh tokens' })
   @ApiOkResponse({ type: SwitchLocationResponseDto })
-  switchLocation(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+  switchLocation(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.auth.switchStore(user.id, id);
   }
 
@@ -86,13 +91,18 @@ export class AuthController {
   @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Post('stores/:id/switch')
   @ApiOkResponse({ type: SwitchLocationResponseDto })
-  switchStore(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+  switchStore(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.auth.switchStore(user.id, id);
   }
 
   @Public()
   @Post('register')
-  @ApiOperation({ summary: 'Register a new store owner account (email + password)' })
+  @ApiOperation({
+    summary: 'Register a new store owner account (email + password)',
+  })
   @ApiCreatedResponse({ type: AuthTokenResponseDto })
   register(@Body() dto: RegisterOwnerDto) {
     return this.auth.registerOwner(dto);

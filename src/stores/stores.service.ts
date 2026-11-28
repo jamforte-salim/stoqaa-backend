@@ -151,7 +151,8 @@ export class StoresService {
 
     const tokens = await this.auth.issueTokensForStore(user.id, store.id);
     return serviceResponse({
-      message: 'Location created. Verify the code sent by email to activate it.',
+      message:
+        'Location created. Verify the code sent by email to activate it.',
       data: {
         store: this.stripStoreSecrets(store),
         ...tokens,
@@ -183,7 +184,10 @@ export class StoresService {
 
     await this.prisma.store.update({
       where: { id: store.id },
-      data: { verificationCodeHash: codeHash, verificationCodeExpiresAt: expiresAt },
+      data: {
+        verificationCodeHash: codeHash,
+        verificationCodeExpiresAt: expiresAt,
+      },
     });
 
     const sentTo = await this.resolveVerificationRecipient(store);
@@ -256,7 +260,9 @@ export class StoresService {
     const matches = await bcrypt.compare(dto.code, store.verificationCodeHash);
     if (!matches) throw new BadRequestException('Invalid verification code');
 
-    const neonConnectionString = await this.neon.provisionStoreDatabase(store.id);
+    const neonConnectionString = await this.neon.provisionStoreDatabase(
+      store.id,
+    );
     if (!neonConnectionString) {
       throw new BadRequestException(
         'Store verification failed: Neon database provisioning failed',
@@ -292,7 +298,10 @@ export class StoresService {
         verificationCodeHash: null,
         verificationCodeExpiresAt: null,
         neonConnectionString,
-        neonDatabaseName: `store_${store.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase()}`,
+        neonDatabaseName: `store_${store.id
+          .replace(/[^a-zA-Z0-9]/g, '')
+          .slice(0, 40)
+          .toLowerCase()}`,
       },
       include: {
         settings: true,
@@ -356,14 +365,16 @@ export class StoresService {
       isAdmin(actor) ||
       store.ownerId === actor.id ||
       store.business.ownerId === actor.id;
-    if (!isOwner) throw new ForbiddenException('You cannot reprovision this store');
+    if (!isOwner)
+      throw new ForbiddenException('You cannot reprovision this store');
 
     if (!store.verifiedAt) {
       throw new BadRequestException('Store is not verified yet');
     }
 
     const neonConnectionString = await this.neon.provisionStoreDatabase(
-      store.id);
+      store.id,
+    );
 
     let databaseReady = false;
     if (neonConnectionString) {
@@ -384,7 +395,10 @@ export class StoresService {
         ...(neonConnectionString
           ? {
               neonConnectionString,
-              neonDatabaseName: `store_${storeId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase()}`,
+              neonDatabaseName: `store_${storeId
+                .replace(/[^a-zA-Z0-9]/g, '')
+                .slice(0, 40)
+                .toLowerCase()}`,
             }
           : {}),
       },
@@ -407,11 +421,7 @@ export class StoresService {
     return this.createForOwner(user, data);
   }
 
-  async updateForOwner(
-    user: AuthUser,
-    storeId: string,
-    data: UpdateStoreDto,
-  ) {
+  async updateForOwner(user: AuthUser, storeId: string, data: UpdateStoreDto) {
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException('Only store owners can update locations');
     }
@@ -434,7 +444,10 @@ export class StoresService {
       },
     });
 
-    return serviceResponse({ message: 'Store updated', data: this.stripStoreSecrets(store) });
+    return serviceResponse({
+      message: 'Store updated',
+      data: this.stripStoreSecrets(store),
+    });
   }
 
   async findByStoreId(actor: AuthUser, storeId: string) {
@@ -467,7 +480,11 @@ export class StoresService {
     const { users, ...rest } = store;
     return serviceResponse({
       message: 'Store retrieved with staff',
-      data: { ...this.stripStoreSecrets(rest), staff: users, staffCount: users.length },
+      data: {
+        ...this.stripStoreSecrets(rest),
+        staff: users,
+        staffCount: users.length,
+      },
     });
   }
 
@@ -507,16 +524,21 @@ export class StoresService {
       if (!data.checkoutPin) {
         throw new BadRequestException('checkoutPin is required for cashiers');
       }
-      const cashierId = data.cashierId ?? (await this.generateCashierId(store.id));
+      const cashierId =
+        data.cashierId ?? (await this.generateCashierId(store.id));
       username = `${store.organizationId}/${cashierId}`;
       signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
       passwordHash = signInPinHash;
     } else {
       if (!data.password) {
-        throw new BadRequestException('password is required for non-cashier staff');
+        throw new BadRequestException(
+          'password is required for non-cashier staff',
+        );
       }
       if (!data.email) {
-        throw new BadRequestException('email is required for non-cashier staff');
+        throw new BadRequestException(
+          'email is required for non-cashier staff',
+        );
       }
       passwordHash = await bcrypt.hash(data.password, 10);
       const loc = store.location || store.name;
@@ -558,11 +580,7 @@ export class StoresService {
     return serviceResponse({ message: 'Staff member added', data: member });
   }
 
-  async createTeam(
-    user: AuthUser,
-    storeId: string,
-    dto: BulkCreateStaffDto,
-  ) {
+  async createTeam(user: AuthUser, storeId: string, dto: BulkCreateStaffDto) {
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
       throw new ForbiddenException(
         'Only store owners or admins can bulk-add staff',
@@ -588,11 +606,7 @@ export class StoresService {
     return serviceResponse({ message: 'Staff members added', data: created });
   }
 
-  async getMembers(
-    user: AuthUser,
-    storeId: string,
-    q: PaginationDto,
-  ) {
+  async getMembers(user: AuthUser, storeId: string, q: PaginationDto) {
     const store = await this.requireStoreForStaff(user, storeId);
 
     const where = {
@@ -694,7 +708,13 @@ export class StoresService {
   async exportStoreData(
     actor: AuthUser,
     organizationId: string,
-    type: 'products' | 'sales' | 'inventory' | 'expenses' | 'staff' | 'all' = 'all',
+    type:
+      | 'products'
+      | 'sales'
+      | 'inventory'
+      | 'expenses'
+      | 'staff'
+      | 'all' = 'all',
   ): Promise<string> {
     const store = await this.prisma.store.findUnique({
       where: { organizationId },
@@ -704,7 +724,14 @@ export class StoresService {
     await this.assertStoreAccess(actor, store.id, store.business.ownerId);
 
     // Gate: data_export feature (Pro + Enterprise)
-    if (type === 'all' || type === 'products' || type === 'sales' || type === 'inventory' || type === 'expenses' || type === 'staff') {
+    if (
+      type === 'all' ||
+      type === 'products' ||
+      type === 'sales' ||
+      type === 'inventory' ||
+      type === 'expenses' ||
+      type === 'staff'
+    ) {
       const canExport = await this.subscriptions.canExportData(store.id);
       if (!canExport) {
         throw new ForbiddenException(
@@ -870,7 +897,11 @@ export class StoresService {
     for (let i = 0; i < 9000; i++) {
       const id = String(Math.floor(Math.random() * 9000) + 1000);
       const existing = await this.prisma.user.findFirst({
-        where: { storeId, role: UserRole.CASHIER, username: { endsWith: `/${id}` } },
+        where: {
+          storeId,
+          role: UserRole.CASHIER,
+          username: { endsWith: `/${id}` },
+        },
         select: { id: true },
       });
       if (!existing) return id;

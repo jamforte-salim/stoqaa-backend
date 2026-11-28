@@ -4,11 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  InventoryAdjustmentType,
-  Prisma,
-  UserRole,
-} from '@prisma/client';
+import { InventoryAdjustmentType, Prisma, UserRole } from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import {
@@ -216,9 +212,11 @@ export class InventoryManagerService {
   }
 
   deactivateProduct(user: AuthUser, productId: string) {
-    return this.products.remove(user, productId).then((res) =>
-      serviceResponse({ message: 'Product deactivated', data: res.data }),
-    );
+    return this.products
+      .remove(user, productId)
+      .then((res) =>
+        serviceResponse({ message: 'Product deactivated', data: res.data }),
+      );
   }
 
   async listLowStock(user: AuthUser, limit?: number) {

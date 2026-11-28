@@ -4,7 +4,12 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { SubscriptionPlan, SubscriptionStatus, SubscriptionTier, UserRole } from '@prisma/client';
+import {
+  SubscriptionPlan,
+  SubscriptionStatus,
+  SubscriptionTier,
+  UserRole,
+} from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import { CreateBusinessDto, UpdateBusinessDto } from '@app/dto';
@@ -47,7 +52,9 @@ export class BusinessesService {
 
       if (!hasActiveSubscription) {
         if (!data.paymentReference) {
-          throw new NotFoundException('Payment reference is required for paid tiers');
+          throw new NotFoundException(
+            'Payment reference is required for paid tiers',
+          );
         }
         const tx = await this.paystack.verifyTransaction(data.paymentReference);
         if (!tx || tx.status !== 'success') {
@@ -60,32 +67,35 @@ export class BusinessesService {
       }
     }
 
-    const business = await this.prisma.$transaction(async (tx) => {
-      if (data.ownerName) {
-        await tx.user.update({
-          where: { id: actor.id },
-          data: { name: data.ownerName },
+    const business = await this.prisma.$transaction(
+      async (tx) => {
+        if (data.ownerName) {
+          await tx.user.update({
+            where: { id: actor.id },
+            data: { name: data.ownerName },
+          });
+        }
+        return tx.business.create({
+          data: {
+            name: data.businessName,
+            category: data.category,
+            country: data.country,
+            stateCity: data.stateCity,
+            address: data.address,
+            phone: data.phone,
+            email: data.email,
+            currency: data.currency,
+            ownerId: actor.id,
+            ...(data.tier
+              ? {
+                  subscriptionPlan: mapTierToSubscriptionPlan(data.tier),
+                }
+              : {}),
+          },
         });
-      }
-      return tx.business.create({
-        data: {
-          name: data.businessName,
-          category: data.category,
-          country: data.country,
-          stateCity: data.stateCity,
-          address: data.address,
-          phone: data.phone,
-          email: data.email,
-          currency: data.currency,
-          ownerId: actor.id,
-          ...(data.tier
-            ? {
-                subscriptionPlan: mapTierToSubscriptionPlan(data.tier),
-              }
-            : {}),
-        },
-      });
-    }, { timeout: 30000 });
+      },
+      { timeout: 30000 },
+    );
 
     // If a tier was provided, pre-provision it so the first store
     // gets the right trial/subscription when verified.

@@ -1,10 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import {
-  Prisma,
-  SaleStatus,
-  SubscriptionPlan,
-  UserRole,
-} from '@prisma/client';
+import { Prisma, SaleStatus, SubscriptionPlan, UserRole } from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import {
@@ -23,7 +18,11 @@ import {
   UpdatePlanDto,
   UpdateStoreOwnerDto,
 } from '@app/dto';
-import { PrismaService, paginatedServiceResponse, serviceResponse } from '@app/service';
+import {
+  PrismaService,
+  paginatedServiceResponse,
+  serviceResponse,
+} from '@app/service';
 import {
   formatTime,
   paymentMethodLabel,
@@ -394,9 +393,7 @@ export class AdminService {
       ...(query.subscriptionPlan
         ? { subscriptionPlan: query.subscriptionPlan }
         : {}),
-      ...(search
-        ? { name: { contains: search, mode: 'insensitive' } }
-        : {}),
+      ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -444,9 +441,7 @@ export class AdminService {
       ...(query.subscriptionPlan
         ? { subscriptionPlan: query.subscriptionPlan }
         : {}),
-      ...(search
-        ? { name: { contains: search, mode: 'insensitive' } }
-        : {}),
+      ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -519,11 +514,7 @@ export class AdminService {
     });
   }
 
-  async addStoreStaff(
-    actor: AuthUser,
-    storeId: string,
-    dto: CreateStaffDto,
-  ) {
+  async addStoreStaff(actor: AuthUser, storeId: string, dto: CreateStaffDto) {
     return this.stores.addMember(actor, storeId, dto);
   }
 
@@ -612,11 +603,7 @@ export class AdminService {
 
     const staff = stores.flatMap((store) => store.staff);
 
-    const {
-      stores: _stores,
-      owner,
-      ...businessFields
-    } = business;
+    const { stores: _stores, owner, ...businessFields } = business;
 
     return serviceResponse({
       message: 'Business retrieved with owner and staff',
@@ -838,8 +825,7 @@ export class AdminService {
 
       const filtered = inventories
         .filter(
-          (r) =>
-            r.quantity <= 0 || r.quantity <= r.product.lowStockThreshold,
+          (r) => r.quantity <= 0 || r.quantity <= r.product.lowStockThreshold,
         )
         .filter((r) => {
           if (!search) return true;
@@ -907,21 +893,23 @@ export class AdminService {
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
 
-  private mapProductRow(
-    p: {
-      id: string;
-      name: string;
-      barcode: string | null;
-      sellingPrice: Prisma.Decimal;
-      active: boolean;
-      lowStockThreshold: number;
-      inventory: { quantity: number } | null;
-      store: { name: string; organizationId: string };
-    },
-  ) {
+  private mapProductRow(p: {
+    id: string;
+    name: string;
+    barcode: string | null;
+    sellingPrice: Prisma.Decimal;
+    active: boolean;
+    lowStockThreshold: number;
+    inventory: { quantity: number } | null;
+    store: { name: string; organizationId: string };
+  }) {
     const stock = p.inventory?.quantity ?? 0;
     const stockStatus =
-      stock <= 0 ? 'Out of Stock' : stock <= p.lowStockThreshold ? 'Low Stock' : 'In Stock';
+      stock <= 0
+        ? 'Out of Stock'
+        : stock <= p.lowStockThreshold
+          ? 'Low Stock'
+          : 'In Stock';
     return {
       id: p.id,
       name: p.name,

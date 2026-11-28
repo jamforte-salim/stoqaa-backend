@@ -183,7 +183,10 @@ export class StoreOwnerController {
   @Get('stores/:storeId/dashboard')
   @ApiOperation({ summary: 'Single-store dashboard stats' })
   @ApiOkResponse({ type: StoreOwnerDashboardResponseDto })
-  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  @ApiParam({
+    name: 'storeId',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+  })
   storeDashboard(
     @CurrentUser() user: AuthUser,
     @Param('storeId') storeId: string,
@@ -208,7 +211,11 @@ export class StoreOwnerController {
 
   @Get('orders/:id')
   @ApiOperation({ summary: 'Order detail with line items' })
-  @ApiParam({ name: 'id', type: String, example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
   getOrder(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -247,7 +254,8 @@ export class StoreOwnerController {
   @Get('expenses')
   @ApiOperation({
     summary: 'Paginated expenses across owned stores',
-    description: 'Read-only for owner; accountants record expenses at the store.',
+    description:
+      'Read-only for owner; accountants record expenses at the store.',
   })
   @ApiOkResponse({ type: StoreOwnerExpensesListResponseDto })
   listExpenses(
@@ -296,10 +304,7 @@ export class StoreOwnerController {
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
   ) {
-    return this.owner.listStores(
-      user,
-      businessId,
-    );
+    return this.owner.listStores(user, businessId);
   }
 
   @Get('stores/preview-id')
@@ -321,10 +326,7 @@ export class StoreOwnerController {
       'Step 3 after business. Staff are added separately via the staff endpoints.',
   })
   @ApiCreatedResponse({ type: StoreCreatedWithTeamResponseDto })
-  createStore(
-    @CurrentUser() user: AuthUser,
-    @Body() dto: CreateStoreDto,
-  ) {
+  createStore(@CurrentUser() user: AuthUser, @Body() dto: CreateStoreDto) {
     return this.owner.createStore(user, dto);
   }
 
@@ -334,21 +336,18 @@ export class StoreOwnerController {
     description:
       'Enter the 6-digit code emailed after store creation. On success the store is activated and its isolated Neon database is provisioned (when Neon is configured).',
   })
-  verifyStore(
-    @CurrentUser() user: AuthUser,
-    @Body() dto: VerifyStoreDto,
-  ) {
+  verifyStore(@CurrentUser() user: AuthUser, @Body() dto: VerifyStoreDto) {
     return this.owner.verifyStore(user, dto);
   }
 
   @Get('stores/:storeId')
   @ApiOperation({ summary: 'Store detail with staff list' })
   @ApiOkResponse({ type: StoreDetailResponseDto })
-  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
-  getStore(
-    @CurrentUser() user: AuthUser,
-    @Param('storeId') storeId: string,
-  ) {
+  @ApiParam({
+    name: 'storeId',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+  })
+  getStore(@CurrentUser() user: AuthUser, @Param('storeId') storeId: string) {
     return this.owner.getStore(user, storeId);
   }
 
@@ -402,10 +401,7 @@ export class StoreOwnerController {
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
   ) {
-    return this.owner.listAllStaff(
-      user,
-      businessId,
-    );
+    return this.owner.listAllStaff(user, businessId);
   }
 
   @Get('stores/:storeId/staff/preview')
@@ -506,7 +502,8 @@ export class StoreOwnerController {
   @Get('staff/:id')
   @ApiOperation({
     summary: 'Staff detail',
-    description: 'Includes username and whether a checkout PIN is configured (PIN value is never returned).',
+    description:
+      'Includes username and whether a checkout PIN is configured (PIN value is never returned).',
   })
   getStaff(
     @CurrentUser() user: AuthUser,
@@ -516,7 +513,9 @@ export class StoreOwnerController {
   }
 
   @Patch('staff/:id')
-  @ApiOperation({ summary: 'Update staff member (pass checkoutPin to reset cashier PIN)' })
+  @ApiOperation({
+    summary: 'Update staff member (pass checkoutPin to reset cashier PIN)',
+  })
   updateStaff(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,

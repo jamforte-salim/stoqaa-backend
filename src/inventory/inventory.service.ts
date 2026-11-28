@@ -54,15 +54,14 @@ export class InventoryService {
       include: { product: true },
     });
     const data = rows.filter((r) =>
-      q.threshold != null ? r.quantity <= q.threshold : r.quantity <= r.product.lowStockThreshold,
+      q.threshold != null
+        ? r.quantity <= q.threshold
+        : r.quantity <= r.product.lowStockThreshold,
     );
     return serviceResponse({ message: 'Low stock items retrieved', data });
   }
 
-  async requestAdjustmentCode(
-    actor: AuthUser,
-    dto: RequestAdjustmentCodeDto,
-  ) {
+  async requestAdjustmentCode(actor: AuthUser, dto: RequestAdjustmentCodeDto) {
     const storeId = this.storeId(actor);
 
     // Gate: inventory adjustment level from plan features
@@ -151,16 +150,17 @@ export class InventoryService {
     productId: string,
     code: string,
   ): Promise<boolean> {
-    const record = await this.prisma.inventoryAdjustmentVerificationCode.findFirst({
-      where: {
-        storeId,
-        userId,
-        productId,
-        usedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const record =
+      await this.prisma.inventoryAdjustmentVerificationCode.findFirst({
+        where: {
+          storeId,
+          userId,
+          productId,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
     if (!record) return false;
 
     const bcrypt = await import('bcrypt');
@@ -309,7 +309,10 @@ export class InventoryService {
     };
     const data = await this.prisma.inventoryAdjustment.findMany({
       where,
-      include: { product: true, user: { select: { id: true, name: true, role: true } } },
+      include: {
+        product: true,
+        user: { select: { id: true, name: true, role: true } },
+      },
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
