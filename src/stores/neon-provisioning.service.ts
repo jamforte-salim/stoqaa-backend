@@ -63,7 +63,7 @@ export class NeonProvisioningService {
     try {
       const dbName = this.databaseNameFor(storeId);
       const branchId = this.branchId ?? (await this.resolveDefaultBranch());
-      const resolvedOwnerName = this.ownerName ?? this.sanitizeOwnerName(ownerName) ?? 'neondb_owner';
+      const resolvedOwnerName = this.ownerName ?? 'neondb_owner';
 
       await this.createDatabase(branchId, dbName, resolvedOwnerName);
       const uri = await this.resolveConnectionUri(branchId, dbName);
@@ -81,15 +81,6 @@ export class NeonProvisioningService {
   private databaseNameFor(storeId: string): string {
     const slug = storeId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase();
     return `store_${slug}`;
-  }
-
-  private sanitizeOwnerName(name: string): string {
-    return name
-      .split(/\s+/)
-      .map((w) => w.replace(/[^a-z0-9]/gi, ''))
-      .filter(Boolean)
-      .shift()
-      ?.toLowerCase() ?? 'neondb_owner';
   }
 
   private async resolveDefaultBranch(): Promise<string> {
