@@ -50,14 +50,10 @@ export class PaystackService {
     metadata?: Record<string, unknown>;
     plan?: string; // plan code for subscriptions
     channels?: string[];
-  }): Promise<{
-    authorizationUrl: string;
-    accessCode: string;
-    reference: string;
-  } | null> {
+  }): Promise<{ success: true; data: { authorizationUrl: string; accessCode: string; reference: string } } | { success: false; error: string }> {
     if (!this.secretKey) {
       this.logger.warn('Paystack not configured — cannot initialize transaction');
-      return null;
+      return { success: false, error: 'Paystack not configured' };
     }
     const body = {
       email: params.email,
@@ -81,16 +77,19 @@ export class PaystackService {
       const data = (await res.json()) as any;
       if (!res.ok || !data.status) {
         this.logger.error(`Paystack init failed: ${data.message ?? JSON.stringify(data)}`);
-        return null;
+        return { success: false, error: data.message ?? 'Paystack initialize failed' };
       }
       return {
-        authorizationUrl: data.data.authorization_url,
-        accessCode: data.data.access_code,
-        reference: data.data.reference,
+        success: true,
+        data: {
+          authorizationUrl: data.data.authorization_url,
+          accessCode: data.data.access_code,
+          reference: data.data.reference,
+        },
       };
     } catch (error) {
       this.logger.error('Paystack init error', error instanceof Error ? error.stack : error);
-      return null;
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
 

@@ -103,14 +103,19 @@ export class PaymentsController {
       metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
     });
 
-    if (!result) throw new InternalServerErrorException('Failed to initialize payment');
+    if (!result.success) {
+      const err = result as { success: false; error: string };
+      throw new InternalServerErrorException(`Failed to initialize payment: ${err.error}`);
+    }
+
+    const txData = result as { success: true; data: { authorizationUrl: string; accessCode: string; reference: string } };
 
     return {
       message: 'Payment initialized',
       data: {
-        authorizationUrl: result.authorizationUrl,
-        accessCode: result.accessCode,
-        reference: result.reference,
+        authorizationUrl: txData.data.authorizationUrl,
+        accessCode: txData.data.accessCode,
+        reference: txData.data.reference,
       },
     };
   }
