@@ -4,7 +4,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { SubscriptionTier, UserRole } from '@prisma/client';
+import { SubscriptionStatus, SubscriptionTier, UserRole } from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import { CreateBusinessDto, UpdateBusinessDto } from '@app/dto';
@@ -38,16 +38,25 @@ export class BusinessesService {
     // If a paid plan tier is selected, require and verify payment
     const isPaidTier = data.planId && data.planId !== SubscriptionTier.FREE;
     if (isPaidTier) {
-      if (!data.paymentReference) {
-        throw new NotFoundException('Payment reference is required for paid plans');
-      }
-      const tx = await this.paystack.verifyTransaction(data.paymentReference);
-      if (!tx || tx.status !== 'success') {
-        throw new NotFoundException('Payment not verified or failed');
-      }
-      // Optionally verify the metadata matches
-      if (tx.metadata?.planTier !== data.planId) {
-        throw new NotFoundException('Payment plan mismatch');
+      // Check if user already has an active subscription or trial — skip payment if so
+      const existingSub = await this.subscriptions.getSubscription(actor.id);
+      const hasActiveSubscription =
+        existingSub &&
+        (existingSub.status === SubscriptionStatus.ACTIVE ||
+          existingSub.status === SubscriptionStatus.TRIALING);
+
+      if (!hasActiveSubscription) {
+        if (!data.paymentReference) {
+          throw new NotFoundException('Payment reference is required for paid plans');
+        }
+        const tx = await this.paystack.verifyTransaction(data.paymentReference);
+        if (!tx || tx.status !== 'success') {
+          throw new NotFoundException('Payment not verified or failed');
+        }
+        // Optionally verify the metadata matches
+        if (tx.metadata?.planTier !== data.planId) {
+          throw new NotFoundException('Payment plan mismatch');
+        }
       }
     }
 
