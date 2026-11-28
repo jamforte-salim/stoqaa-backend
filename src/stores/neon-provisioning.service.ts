@@ -122,7 +122,6 @@ export class NeonProvisioningService {
     const params = new URLSearchParams({
       database,
       branch_id: branchId,
-      ...(this.ownerName ? { role_name: this.ownerName } : {}),
     });
     const res = await this.neonFetch(
       `/projects/${this.projectId}/connection_uri?${params.toString()}`,
