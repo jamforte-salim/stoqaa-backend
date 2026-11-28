@@ -49,6 +49,7 @@ export class PaystackService {
     callbackUrl?: string;
     metadata?: Record<string, unknown>;
     plan?: string; // plan code for subscriptions
+    channels?: string[];
   }): Promise<{
     authorizationUrl: string;
     accessCode: string;
@@ -66,7 +67,7 @@ export class PaystackService {
       callback_url: params.callbackUrl,
       metadata: params.metadata,
       plan: params.plan,
-      channels: ['card', 'bank', 'ussd', 'qr', 'mobile_money', 'bank_transfer'],
+      channels: params.channels ?? ['card', 'bank', 'ussd', 'qr', 'mobile_money', 'bank_transfer'],
     };
     try {
       const res = await fetch(`${this.baseUrl}/transaction/initialize`, {

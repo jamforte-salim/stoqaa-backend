@@ -99,6 +99,7 @@ export class PaymentsController {
       currency: plan.currency ?? 'NGN',
       reference,
       callbackUrl: this.config.get('PAYSTACK_CALLBACK_URL') ?? process.env.PAYSTACK_CALLBACK_URL,
+      channels: ['card'],
       metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
     });
 
