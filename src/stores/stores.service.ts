@@ -252,7 +252,10 @@ export class StoresService {
     const matches = await bcrypt.compare(dto.code, store.verificationCodeHash);
     if (!matches) throw new BadRequestException('Invalid verification code');
 
-    const neonConnectionString = await this.neon.provisionStoreDatabase(store.id);
+    const neonConnectionString = await this.neon.provisionStoreDatabase(
+      store.id,
+      store.name,
+    );
 
     // Create the schema in the store's database and drop cross-DB foreign keys
     // so store-scoped data can be mirrored into it.
@@ -335,7 +338,10 @@ export class StoresService {
       throw new BadRequestException('Store is not verified yet');
     }
 
-    const neonConnectionString = await this.neon.provisionStoreDatabase(store.id);
+    const neonConnectionString = await this.neon.provisionStoreDatabase(
+      store.id,
+      store.name,
+    );
 
     let databaseReady = false;
     if (neonConnectionString) {

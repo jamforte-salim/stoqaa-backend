@@ -49,7 +49,10 @@ export class NeonProvisioningService {
    * Create (or reuse) the per-store database and return its connection string.
    * Returns `null` when Neon is not configured or provisioning fails.
    */
-  async provisionStoreDatabase(storeId: string): Promise<string | null> {
+  async provisionStoreDatabase(
+    storeId: string,
+    ownerName?: string,
+  ): Promise<string | null> {
     if (!this.apiKey || !this.projectId) {
       this.logger.warn(
         'Neon provisioning skipped (NEON_API_KEY / NEON_PROJECT_ID not set).',
@@ -60,8 +63,9 @@ export class NeonProvisioningService {
     try {
       const dbName = this.databaseNameFor(storeId);
       const branchId = this.branchId ?? (await this.resolveDefaultBranch());
+      const resolvedOwnerName = this.ownerName ?? this.sanitizeOwnerName(ownerName);
 
-      await this.createDatabase(branchId, dbName);
+      await this.createDatabase(branchId, dbName, resolvedOwnerName);
       const uri = await this.resolveConnectionUri(branchId, dbName);
       this.logger.log(`Provisioned Neon database "${dbName}" for store ${storeId}`);
       return uri;
@@ -79,6 +83,15 @@ export class NeonProvisioningService {
     return `store_${slug}`;
   }
 
+  private sanitizeOwnerName(name: string): string {
+    return name
+      .split(/\s+/)
+      .map((w) => w.replace(/[^a-z0-9]/gi, ''))
+      .filter(Boolean)
+      .shift()
+      ?.toLowerCase() ?? 'neondb_owner';
+  }
+
   private async resolveDefaultBranch(): Promise<string> {
     const res = await this.neonFetch(`/projects/${this.projectId}/branches`);
     const branches = (await res.json()) as { branches?: { id: string }[] };
@@ -87,7 +100,11 @@ export class NeonProvisioningService {
     return branch.id;
   }
 
-  private async createDatabase(branchId: string, name: string): Promise<void> {
+  private async createDatabase(
+    branchId: string,
+    name: string,
+    ownerName?: string,
+  ): Promise<void> {
     const res = await this.neonFetch(
       `/projects/${this.projectId}/branches/${branchId}/databases`,
       {
@@ -95,7 +112,7 @@ export class NeonProvisioningService {
         body: JSON.stringify({
           database: {
             name,
-            ...(this.ownerName ? { owner_name: this.ownerName } : {}),
+            ...(ownerName ? { owner_name: ownerName } : {}),
           },
         }),
       },
