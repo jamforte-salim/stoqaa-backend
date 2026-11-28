@@ -156,4 +156,26 @@ export class StoresController {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return res.send(csv);
   }
+
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @Post(':storeId/reprovision')
+  @ApiOperation({
+    summary: 'Re-provision store Neon database',
+    description:
+      'Re-provisions the store’s isolated Neon database. Use this if provisioning was skipped during initial store verification (e.g. Neon env vars not yet configured).',
+  })
+  @ApiOkResponse({
+    description: 'Reprovisioning result',
+  })
+  @ApiParam({
+    name: 'storeId',
+    description: 'Store organization id (BBB+LLL+####)',
+    example: 'BLELAG4821',
+  })
+  async reprovision(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+  ) {
+    return this.stores.reprovisionStoreDatabase(user, storeId);
+  }
 }

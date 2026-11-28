@@ -313,6 +313,68 @@ export class StoresService {
     });
   }
 
+  /**
+   * Re-provision the store's isolated Neon database.
+   * Used when Neon provisioning was skipped (e.g. env vars not yet configured).
+   * Requires the store to already be verified.
+   */
+  async reprovisionStoreDatabase(actor: AuthUser, storeId: string) {
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      include: { business: { select: { ownerId: true } } },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const isOwner =
+      isAdmin(actor) ||
+      store.ownerId === actor.id ||
+      store.business.ownerId === actor.id;
+    if (!isOwner) throw new ForbiddenException('You cannot reprovision this store');
+
+    if (!store.verifiedAt) {
+      throw new BadRequestException('Store is not verified yet');
+    }
+
+    const neonConnectionString = await this.neon.provisionStoreDatabase(store.id);
+
+    let databaseReady = false;
+    if (neonConnectionString) {
+      try {
+        await this.storeDb.provision(store.id, neonConnectionString);
+        databaseReady = true;
+      } catch (error) {
+        this.logger.error(
+          `Failed to reprovision store database for ${store.id}`,
+          error instanceof Error ? error.stack : error,
+        );
+      }
+    }
+
+    const updated = await this.prisma.store.update({
+      where: { id: storeId },
+      data: {
+        ...(neonConnectionString
+          ? {
+              neonConnectionString,
+              neonDatabaseName: `store_${storeId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase()}`,
+            }
+          : {}),
+      },
+    });
+
+    return serviceResponse({
+      message: databaseReady
+        ? 'Store database reprovisioned successfully.'
+        : neonConnectionString
+          ? 'Database reprovisioning failed; contact support.'
+          : 'Database provisioning is not configured.',
+      data: {
+        store: this.stripStoreSecrets(updated),
+        neonProvisioned: databaseReady,
+      },
+    });
+  }
+
   async createWithTeam(user: AuthUser, data: CreateStoreDto) {
     return this.createForOwner(user, data);
   }
