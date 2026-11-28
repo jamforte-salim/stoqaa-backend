@@ -1,10 +1,13 @@
+import { PrismaService } from '@app/service';
+
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 
-import { PrismaService } from '@app/service';
+import { execFile } from 'child_process';
+
+import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
@@ -52,7 +55,7 @@ export class StoreDatabaseService implements OnModuleDestroy {
     try {
       await execFileAsync(
         'npx',
-        ['prisma', 'db', 'push', '--skip-generate', '--accept-data-loss'],
+        ['prisma', 'db', 'push', '--accept-data-loss'],
         {
           cwd: process.cwd(),
           env: { ...process.env, DATABASE_URL: connectionString },

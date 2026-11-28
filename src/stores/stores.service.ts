@@ -1,14 +1,3 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
-import { UserRole } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
-
 import { STAFF_ROLE_LABELS } from '@app/enum';
 import { AuthUser } from '@app/decorator';
 import {
@@ -30,12 +19,27 @@ import {
   serviceResponse,
   StaffPolicy,
 } from '@app/service';
+
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { UserRole } from '@prisma/client';
+
+import * as bcrypt from 'bcrypt';
+
 import { AuthService } from '../auth/auth.service';
 import { BusinessesService } from '../businesses/businesses.service';
+import { SubscriptionService } from '../subscriptions/subscription.service';
+
+import { DualWriteService } from './dual-write.service';
 import { NeonProvisioningService } from './neon-provisioning.service';
 import { StoreDatabaseService } from './store-database.service';
-import { DualWriteService } from './dual-write.service';
-import { SubscriptionService } from '../subscriptions/subscription.service';
 
 const STORE_VERIFICATION_TTL_HOURS = Number(
   process.env.STORE_VERIFY_CODE_TTL_HOURS ?? 3,
@@ -252,10 +256,7 @@ export class StoresService {
     const matches = await bcrypt.compare(dto.code, store.verificationCodeHash);
     if (!matches) throw new BadRequestException('Invalid verification code');
 
-    const neonConnectionString = await this.neon.provisionStoreDatabase(
-      store.id,
-      store.name,
-    );
+    const neonConnectionString = await this.neon.provisionStoreDatabase(store.id);
 
     // Create the schema in the store's database and drop cross-DB foreign keys
     // so store-scoped data can be mirrored into it.
@@ -339,9 +340,7 @@ export class StoresService {
     }
 
     const neonConnectionString = await this.neon.provisionStoreDatabase(
-      store.id,
-      store.name,
-    );
+      store.id);
 
     let databaseReady = false;
     if (neonConnectionString) {
