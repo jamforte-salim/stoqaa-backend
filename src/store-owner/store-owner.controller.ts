@@ -14,7 +14,6 @@ import {
   SetActiveStoreDto,
   UpdateOwnerProfileDto,
   UpdateOwnerNotificationsDto,
-  UpdateBusinessSubscriptionDto,
   UpdateSettingsDto,
   RefundSaleDto,
   OnboardingStatusResponseDto,
@@ -181,16 +180,16 @@ export class StoreOwnerController {
     return this.owner.getDashboard(user, query);
   }
 
-  @Get('stores/:organizationId/dashboard')
+  @Get('stores/:storeId/dashboard')
   @ApiOperation({ summary: 'Single-store dashboard stats' })
   @ApiOkResponse({ type: StoreOwnerDashboardResponseDto })
-  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
   storeDashboard(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Query() query: StoreOwnerDashboardQueryDto,
   ) {
-    return this.owner.getDashboardForStore(user, organizationId, query);
+    return this.owner.getDashboardForStore(user, storeId, query);
   }
 
   @Get('orders')
@@ -288,25 +287,6 @@ export class StoreOwnerController {
     return this.owner.updateBusiness(user, id, dto);
   }
 
-  @Get('businesses/:id/subscription')
-  @ApiOperation({ summary: 'Subscription plan for a business' })
-  getSubscription(
-    @CurrentUser() user: AuthUser,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    return this.owner.getSubscription(user, id);
-  }
-
-  @Patch('businesses/:id/subscription')
-  @ApiOperation({ summary: 'Change subscription plan (stub until billing integration)' })
-  updateSubscription(
-    @CurrentUser() user: AuthUser,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateBusinessSubscriptionDto,
-  ) {
-    return this.owner.updateSubscription(user, id, dto);
-  }
-
   // ─── Stores ──────────────────────────────────────────────────────────────
 
   @Get('stores')
@@ -361,18 +341,18 @@ export class StoreOwnerController {
     return this.owner.verifyStore(user, dto);
   }
 
-  @Get('stores/:organizationId')
+  @Get('stores/:storeId')
   @ApiOperation({ summary: 'Store detail with staff list' })
   @ApiOkResponse({ type: StoreDetailResponseDto })
-  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
   getStore(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
   ) {
-    return this.owner.getStore(user, organizationId);
+    return this.owner.getStore(user, storeId);
   }
 
-  @Patch('stores/:organizationId')
+  @Patch('stores/:storeId')
   @ApiOperation({
     summary: 'Edit any store location',
     description: 'Update name, address, phone, location label, active status.',
@@ -380,29 +360,29 @@ export class StoreOwnerController {
   @ApiOkResponse({ type: StoreDetailResponseDto })
   updateStore(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Body() dto: UpdateStoreDto,
   ) {
-    return this.owner.updateStore(user, organizationId, dto);
+    return this.owner.updateStore(user, storeId, dto);
   }
 
-  @Get('stores/:organizationId/settings')
+  @Get('stores/:storeId/settings')
   @ApiOperation({ summary: 'Store POS settings (tax, receipt, bank details)' })
   getStoreSettings(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
   ) {
-    return this.owner.getStoreSettings(user, organizationId);
+    return this.owner.getStoreSettings(user, storeId);
   }
 
-  @Patch('stores/:organizationId/settings')
+  @Patch('stores/:storeId/settings')
   @ApiOperation({ summary: 'Update store POS settings' })
   updateStoreSettings(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Body() dto: UpdateSettingsDto,
   ) {
-    return this.owner.updateStoreSettings(user, organizationId, dto);
+    return this.owner.updateStoreSettings(user, storeId, dto);
   }
 
   // ─── Staff ─────────────────────────────────────────────────────────────────

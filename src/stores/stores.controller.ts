@@ -122,7 +122,7 @@ export class StoresController {
     @CurrentUser() user: AuthUser,
     @Param('storeId') storeId: string,
   ) {
-    return this.stores.findByOrganizationId(user, storeId);
+    return this.stores.findByStoreId(user, storeId);
   }
 
   @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STORE_OWNER)

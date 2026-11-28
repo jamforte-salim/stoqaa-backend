@@ -7,7 +7,6 @@ import {
 import {
   Prisma,
   SaleStatus,
-  SubscriptionPlan,
   UserRole,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -26,7 +25,6 @@ import {
   StoreOwnerOrdersQueryDto,
   SetActiveStoreDto,
   UpdateBusinessDto,
-  UpdateBusinessSubscriptionDto,
   UpdateOwnerNotificationsDto,
   UpdateOwnerProfileDto,
   UpdateSettingsDto,
@@ -383,11 +381,11 @@ export class StoreOwnerService {
     });
   }
 
-  async getStoreSettings(user: AuthUser, organizationId: string) {
+  async getStoreSettings(user: AuthUser, storeId: string) {
     this.assertOwner(user);
-    await this.assertOwnsStore(user, organizationId);
+    await this.assertOwnsStore(user, storeId);
     const store = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { id: storeId },
       select: { id: true },
     });
     const settings = await this.prisma.settings.findUnique({
@@ -401,13 +399,13 @@ export class StoreOwnerService {
 
   async updateStoreSettings(
     user: AuthUser,
-    organizationId: string,
+    storeId: string,
     dto: UpdateSettingsDto,
   ) {
     this.assertOwner(user);
-    await this.assertOwnsStore(user, organizationId);
+    await this.assertOwnsStore(user, storeId);
     const store = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { id: storeId },
       select: { id: true },
     });
     const settings = await this.prisma.settings.upsert({
@@ -416,60 +414,6 @@ export class StoreOwnerService {
       create: { storeId: store!.id, ...dto },
     });
     return serviceResponse({ message: 'Settings updated', data: settings });
-  }
-
-  async getSubscription(user: AuthUser, businessId: string) {
-    this.assertOwner(user);
-    const business = await this.prisma.business.findFirst({
-      where: { id: businessId, ...this.ownerScope(user) },
-      select: {
-        id: true,
-        name: true,
-        subscriptionPlan: true,
-        subscriptionRenewsAt: true,
-      },
-    });
-    if (!business) throw new NotFoundException('Business not found');
-    return serviceResponse({
-      message: 'Subscription retrieved',
-      data: business,
-    });
-  }
-
-  async updateSubscription(
-    user: AuthUser,
-    businessId: string,
-    dto: UpdateBusinessSubscriptionDto,
-  ) {
-    this.assertOwner(user);
-    const plan = dto.subscriptionPlan as SubscriptionPlan | undefined;
-    if (plan && !Object.values(SubscriptionPlan).includes(plan)) {
-      throw new BadRequestException('Invalid subscription plan');
-    }
-    const existing = await this.prisma.business.findFirst({
-      where: { id: businessId, ...this.ownerScope(user) },
-    });
-    if (!existing) throw new NotFoundException('Business not found');
-
-    const business = await this.prisma.business.update({
-      where: { id: businessId },
-      data: {
-        ...(plan ? { subscriptionPlan: plan } : {}),
-        subscriptionRenewsAt: plan
-          ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-          : undefined,
-      },
-      select: {
-        id: true,
-        name: true,
-        subscriptionPlan: true,
-        subscriptionRenewsAt: true,
-      },
-    });
-    return serviceResponse({
-      message: 'Subscription updated',
-      data: business,
-    });
   }
 
   async getDashboard(user: AuthUser, query: StoreOwnerDashboardQueryDto) {
@@ -1091,9 +1035,9 @@ export class StoreOwnerService {
     });
   }
 
-  private async assertOwnsStore(user: AuthUser, organizationId: string) {
+  private async assertOwnsStore(user: AuthUser, storeId: string) {
     const store = await this.prisma.store.findFirst({
-      where: { organizationId, ...this.ownerScope(user) },
+      where: { id: storeId, ...this.ownerScope(user) },
     });
     if (!store) throw new NotFoundException('Store not found');
     return store;
@@ -1191,14 +1135,14 @@ export class StoreOwnerService {
     return this.stores.verifyStore(user, dto);
   }
 
-  getStore(user: AuthUser, organizationId: string) {
+  getStore(user: AuthUser, storeId: string) {
     this.assertOwner(user);
-    return this.stores.findByOrganizationId(user, organizationId);
+    return this.stores.findByStoreId(user, storeId);
   }
 
-  updateStore(user: AuthUser, organizationId: string, dto: UpdateStoreDto) {
+  updateStore(user: AuthUser, storeId: string, dto: UpdateStoreDto) {
     this.assertOwner(user);
-    return this.stores.updateForOwner(user, organizationId, dto);
+    return this.stores.updateForOwner(user, storeId, dto);
   }
 
   listStoreStaff(user: AuthUser, storeId: string, q: PaginationDto) {

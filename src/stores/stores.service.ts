@@ -409,7 +409,7 @@ export class StoresService {
 
   async updateForOwner(
     user: AuthUser,
-    organizationId: string,
+    storeId: string,
     data: UpdateStoreDto,
   ) {
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
@@ -417,7 +417,7 @@ export class StoresService {
     }
 
     const existing = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { id: storeId },
       include: { business: { select: { ownerId: true } } },
     });
     if (!existing) throw new NotFoundException('Store not found');
@@ -437,9 +437,9 @@ export class StoresService {
     return serviceResponse({ message: 'Store updated', data: this.stripStoreSecrets(store) });
   }
 
-  async findByOrganizationId(actor: AuthUser, organizationId: string) {
+  async findByStoreId(actor: AuthUser, storeId: string) {
     const store = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { id: storeId },
       include: {
         settings: true,
         business: {
