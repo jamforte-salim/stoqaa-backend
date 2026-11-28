@@ -210,7 +210,16 @@ export class PaymentsController {
       }
     }
 
-    return { message: 'Payment not successful', data: { verified: false, status: tx?.status, paystackSubStatus: sub?.paystackSubscriptionId ? 'has-id' : 'no-id' } };
+    return {
+      message: 'Payment not successful',
+      data: {
+        verified: false,
+        status: tx?.status,
+        verifyError,
+        secretKeyConfigured: Boolean(process.env.PAYSTACK_SECRET_KEY),
+        paystackSubStatus: sub?.paystackSubscriptionId ? 'has-id' : 'no-id',
+      },
+    };
   }
 
   @Post('webhook')
