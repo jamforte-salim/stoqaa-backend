@@ -239,8 +239,9 @@ function mapTierToSubscriptionPlan(tier: SubscriptionTier): SubscriptionPlan {
       return SubscriptionPlan.PRO;
     case SubscriptionTier.ENTERPRISE:
       return SubscriptionPlan.ENTERPRISE;
-    case SubscriptionTier.FREE:
     case SubscriptionTier.STARTER:
+      return SubscriptionPlan.STARTER;
+    case SubscriptionTier.FREE:
     default:
       return SubscriptionPlan.BASIC;
   }

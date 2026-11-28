@@ -63,6 +63,7 @@ enum SyncSource {
 
 enum SubscriptionPlan {
   BASIC
+  STARTER
   PRO
   ENTERPRISE
 }
