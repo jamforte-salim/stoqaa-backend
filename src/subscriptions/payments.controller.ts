@@ -1,3 +1,5 @@
+import { CurrentUser, AuthUser } from '@app/decorator';
+
 import {
   Body,
   Controller,
@@ -22,10 +24,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
+
 import { SubscriptionStatus } from '@prisma/client';
+
 import { IsString, IsNotEmpty, IsOptional, IsEnum } from 'class-validator';
 
-import { CurrentUser, AuthUser } from '@app/decorator';
 import { PaystackService } from './paystack.service';
 import { SubscriptionService } from './subscription.service';
 
@@ -99,7 +102,6 @@ export class PaymentsController {
       currency: plan.currency ?? 'NGN',
       reference,
       callbackUrl: this.config.get('PAYSTACK_CALLBACK_URL') ?? process.env.PAYSTACK_CALLBACK_URL,
-      channels: ['card'],
       metadata: { userId: user.id, planId: plan.id, billingCycle: plan.billingCycle },
     });
 
