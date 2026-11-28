@@ -257,20 +257,32 @@ export class StoresService {
     if (!matches) throw new BadRequestException('Invalid verification code');
 
     const neonConnectionString = await this.neon.provisionStoreDatabase(store.id);
+    if (!neonConnectionString) {
+      throw new BadRequestException(
+        'Store verification failed: Neon database provisioning failed',
+      );
+    }
 
     // Create the schema in the store's database and drop cross-DB foreign keys
     // so store-scoped data can be mirrored into it.
     let databaseReady = false;
-    if (neonConnectionString) {
-      try {
-        await this.storeDb.provision(store.id, neonConnectionString);
-        databaseReady = true;
-      } catch (error) {
-        this.logger.error(
-          `Failed to prepare store database for ${store.id}`,
-          error instanceof Error ? error.stack : error,
-        );
-      }
+    try {
+      await this.storeDb.provision(store.id, neonConnectionString);
+      databaseReady = true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to prepare store database for ${store.id}`,
+        error instanceof Error ? error.stack : error,
+      );
+      throw new BadRequestException(
+        'Store verification failed: store database schema sync failed',
+      );
+    }
+
+    if (!databaseReady) {
+      throw new BadRequestException(
+        'Store verification failed: store database not ready',
+      );
     }
 
     const updated = await this.prisma.store.update({
@@ -279,12 +291,8 @@ export class StoresService {
         verifiedAt: new Date(),
         verificationCodeHash: null,
         verificationCodeExpiresAt: null,
-        ...(neonConnectionString
-          ? {
-              neonConnectionString,
-              neonDatabaseName: `store_${store.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase()}`,
-            }
-          : {}),
+        neonConnectionString,
+        neonDatabaseName: `store_${store.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 40).toLowerCase()}`,
       },
       include: {
         settings: true,
