@@ -1201,9 +1201,9 @@ export class StoreOwnerService {
     return this.stores.updateForOwner(user, organizationId, dto);
   }
 
-  listStoreStaff(user: AuthUser, organizationId: string, q: PaginationDto) {
+  listStoreStaff(user: AuthUser, storeId: string, q: PaginationDto) {
     this.assertOwner(user);
-    return this.stores.getMembers(user, organizationId, q);
+    return this.stores.getMembers(user, storeId, q);
   }
 
   addStaff(user: AuthUser, storeId: string, dto: CreateStaffDto) {

@@ -94,19 +94,19 @@ export class StoresService {
   }
 
   async previewStaffUsername(
-    organizationId: string,
+    storeId: string,
     fullName: string,
     location: string,
   ) {
     const store = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { id: storeId },
     });
     if (!store) throw new NotFoundException('Store not found');
     const loc = location || store.location || store.name;
     const username = generateStaffUsername(fullName, loc);
     return serviceResponse({
       message: 'Username preview',
-      data: { username, storeId: organizationId },
+      data: { username, storeId: store.id },
     });
   }
 
@@ -313,10 +313,10 @@ export class StoresService {
     const tokens = await this.auth.issueTokensForStore(actor.id, store.id);
     return serviceResponse({
       message: databaseReady
-        ? 'Store verified. Its database has been provisioned.'
+        ? 'Store activated successfully.'
         : neonConnectionString
-          ? 'Store verified. Database provisioning failed; contact support.'
-          : 'Store verified. Database provisioning is not configured.',
+          ? 'Store verified. store activation failed; contact support.'
+          : 'Store verified. store activation is not configured.',
       data: {
         store: this.stripStoreSecrets(updated),
         ...tokens,
@@ -575,10 +575,10 @@ export class StoresService {
 
   async getMembers(
     user: AuthUser,
-    organizationId: string,
+    storeId: string,
     q: PaginationDto,
   ) {
-    const store = await this.requireStoreForStaff(user, organizationId);
+    const store = await this.requireStoreForStaff(user, storeId);
 
     const where = {
       storeId: store.id,
@@ -615,7 +615,7 @@ export class StoresService {
       total,
       page,
       limit,
-      metadata: { storeId: organizationId },
+      metadata: { storeId },
     });
   }
 

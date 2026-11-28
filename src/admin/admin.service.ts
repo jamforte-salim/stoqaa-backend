@@ -521,18 +521,18 @@ export class AdminService {
 
   async addStoreStaff(
     actor: AuthUser,
-    organizationId: string,
+    storeId: string,
     dto: CreateStaffDto,
   ) {
-    return this.stores.addMember(actor, organizationId, dto);
+    return this.stores.addMember(actor, storeId, dto);
   }
 
   async addStoreStaffBulk(
     actor: AuthUser,
-    organizationId: string,
+    storeId: string,
     dto: BulkCreateStaffDto,
   ) {
-    return this.stores.createTeam(actor, organizationId, dto);
+    return this.stores.createTeam(actor, storeId, dto);
   }
 
   async getBusiness(actor: AuthUser, id: string) {

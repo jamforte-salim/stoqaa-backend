@@ -1,26 +1,3 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiBody,
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
-
 import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   CreateBusinessDto,
@@ -57,6 +34,31 @@ import {
   AssignableRolesResponseDto,
   StoreOwnerStaffListResponseDto,
 } from '@app/dto';
+
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { UserRole } from '@prisma/client';
+
 import { StoreOwnerService } from './store-owner.service';
 
 @ApiBearerAuth('access-token')
@@ -334,7 +336,7 @@ export class StoreOwnerController {
 
   @Post('stores')
   @ApiOperation({
-    summary: 'Create a store location',
+    summary: 'Create your store ',
     description:
       'Step 3 after business. Staff are added separately via the staff endpoints.',
   })
@@ -348,7 +350,7 @@ export class StoreOwnerController {
 
   @Post('stores/verify')
   @ApiOperation({
-    summary: 'Verify a store with its emailed code and provision its database',
+    summary: 'Activate a store with its emailed code to get database',
     description:
       'Enter the 6-digit code emailed after store creation. On success the store is activated and its isolated Neon database is provisioned (when Neon is configured).',
   })
@@ -426,26 +428,26 @@ export class StoreOwnerController {
     );
   }
 
-  @Get('stores/:organizationId/staff/preview')
+  @Get('stores/:storeId/staff/preview')
   @ApiOperation({ summary: 'Preview staff username' })
   @ApiOkResponse({ type: UsernamePreviewResponseDto })
   previewStaff(
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Query('fullName') fullName: string,
     @Query('location') location?: string,
   ) {
-    return this.owner.previewStaffUsername(organizationId, fullName, location);
+    return this.owner.previewStaffUsername(storeId, fullName, location);
   }
 
-  @Get('stores/:organizationId/staff')
+  @Get('stores/:storeId/staff')
   @ApiOperation({ summary: 'Staff at one store' })
   @ApiOkResponse({ type: StaffListResponseDto })
   storeStaff(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Query() q: PaginationDto,
   ) {
-    return this.owner.listStoreStaff(user, organizationId, q);
+    return this.owner.listStoreStaff(user, storeId, q);
   }
 
   @Post('stores/:storeId/staff')

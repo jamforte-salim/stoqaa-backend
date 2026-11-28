@@ -407,7 +407,7 @@ Remotes:
 - `origin` → https://github.com/stoqaa/Backend.git
 - `jamforte-salim` → https://github.com/jamforte-salim/stoqaa-backend.git
 
-Push to all: `git push jamforte feature-x && git push origin feature-x && git push jamforte-salim feature-x`
+Push to all: `git push jamforte featgit push origin feature-x && git push jamforte-salim feature-x`ure-x && 
 
 ## License
 

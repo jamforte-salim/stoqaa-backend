@@ -233,36 +233,36 @@ export class AdminController {
     return this.admin.listStores(query);
   }
 
-  @Post('stores/:organizationId/staff')
+  @Post('stores/:storeId/staff')
   @ApiOperation({
     summary: 'Add staff member to a store',
     description:
-      'Platform admin can add manager, cashier, inventory manager, or accountant to any store by organizationId. Cashiers require checkoutPin (4-digit); other staff require email + password.',
+      'Platform admin can add manager, cashier, inventory manager, or accountant to any store by storeId. Cashiers require checkoutPin (4-digit); other staff require email + password.',
   })
-  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   addStoreStaff(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Body() dto: CreateStaffDto,
   ) {
-    return this.admin.addStoreStaff(user, organizationId, dto);
+    return this.admin.addStoreStaff(user, storeId, dto);
   }
 
-  @Post('stores/:organizationId/team')
+  @Post('stores/:storeId/team')
   @ApiOperation({
     summary: 'Bulk-add staff to a store',
     description:
       'Add multiple staff members in one request. At most one manager per batch.',
   })
-  @ApiParam({ name: 'organizationId', example: 'BLELAG4821' })
+  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
   @ApiCreatedResponse({ type: BulkStaffCreatedResponseDto })
   addStoreStaffBulk(
     @CurrentUser() user: AuthUser,
-    @Param('organizationId') organizationId: string,
+    @Param('storeId') storeId: string,
     @Body() dto: BulkCreateStaffDto,
   ) {
-    return this.admin.addStoreStaffBulk(user, organizationId, dto);
+    return this.admin.addStoreStaffBulk(user, storeId, dto);
   }
 
   // ─── Orders ────────────────────────────────────────────────────────────────
