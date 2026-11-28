@@ -433,10 +433,10 @@ export class StoreOwnerController {
   @ApiOkResponse({ type: UsernamePreviewResponseDto })
   previewStaff(
     @Param('storeId') storeId: string,
-    @Query('fullName') fullName: string,
+    @Query('fullName') fullName?: string,
     @Query('location') location?: string,
   ) {
-    return this.owner.previewStaffUsername(storeId, fullName, location);
+    return this.owner.previewStaffUsername(storeId, fullName ?? '', location);
   }
 
   @Get('stores/:storeId/staff')

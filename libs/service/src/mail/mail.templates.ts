@@ -148,6 +148,10 @@ export function storeVerificationTemplate({
     timeStyle: 'short',
   });
 
+  const ttlHours = Math.round(
+    (expiresAt.getTime() - Date.now()) / (1000 * 60 * 60),
+  );
+
   const button = appUrl
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
         <tr>
@@ -159,17 +163,17 @@ export function storeVerificationTemplate({
     : '';
 
   const bodyHtml = `
-    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Verify your store</h1>
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Your store is ready to activate</h1>
     <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
-      Use the verification code below to activate <strong style="color:${BRAND.text};">${safeStore}</strong>.
-      Your secure store database will be provisioned as soon as you confirm.
+      You successfully created <strong style="color:${BRAND.text};">${safeStore}</strong>.
+      Use the verification code below to activate your store and start adding staff, products, and sales.
     </p>
     <div style="text-align:center;background-color:${BRAND.surface};border:1px dashed ${BRAND.border};border-radius:14px;padding:24px 16px;margin:8px 0 4px;">
-      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.muted};margin-bottom:10px;">Verification code</div>
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:${BRAND.muted};margin-bottom:10px;">Activation code</div>
       <div style="font-size:40px;font-weight:800;letter-spacing:8px;color:${BRAND.accent};font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;">${escapeHtml(code)}</div>
     </div>
     <p style="margin:16px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;text-align:center;">
-      This code expires on <strong style="color:${BRAND.text};">${escapeHtml(expires)}</strong>.
+      This code expires <strong style="color:${BRAND.text};">in ${ttlHours} hours</strong> (on ${escapeHtml(expires)}).
     </p>
     ${button}
     <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
@@ -178,8 +182,72 @@ export function storeVerificationTemplate({
   `;
 
   return {
-    subject: `Verify your ${safeStore} store — ${code}`,
-    html: layout({ title: 'Verify your store', preview: `Your ${safeStore} verification code is ${code}`, bodyHtml }),
+    subject: `Activate your ${safeStore} store — code ${code}`,
+    html: layout({ title: 'Activate your store', preview: `Your ${safeStore} activation code is ${code}`, bodyHtml }),
+  };
+}
+
+export interface StoreActivatedTemplateParams {
+  storeName: string;
+  ownerName: string;
+  storeId: string;
+  appUrl?: string;
+}
+
+/** Store activated confirmation email (sent after successful verification). */
+export function storeActivatedTemplate({
+  storeName,
+  ownerName,
+  storeId,
+  appUrl,
+}: StoreActivatedTemplateParams): { subject: string; html: string } {
+  const safeStore = escapeHtml(storeName || 'your store');
+  const safeOwner = escapeHtml(ownerName || 'Store Owner');
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Open Store Dashboard →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Store activated successfully</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      Hi ${safeOwner}, great news — your store <strong style="color:${BRAND.text};">${safeStore}</strong> has been successfully activated.
+    </p>
+    <p style="margin:0 0 24px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      You can now add staff, manage products, process sales, and explore everything ${BRAND.name} has to offer.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+      <tr>
+        <td align="center" style="padding:8px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="background:${BRAND.accent};border-radius:10px;padding:14px 28px;">
+                <a href="${escapeHtml(appUrl ?? '#')}" target="_blank" style="display:inline-block;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Go to Dashboard →</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height=1.6;">
+      Store ID: <strong style="color:${BRAND.text};">${escapeHtml(storeId)}</strong><br />
+      Need help? Contact support or reply to this email.
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      Welcome to ${BRAND.name}. Let’s grow your business together.
+    </p>
+  `;
+
+  return {
+    subject: `${safeStore} is now active — add staff and start selling`,
+    html: layout({ title: 'Store activated', preview: `Your ${safeStore} store has been activated. Add staff and start selling.`, bodyHtml }),
   };
 }
 

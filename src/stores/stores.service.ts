@@ -300,6 +300,21 @@ export class StoresService {
       },
     });
 
+    // Send store activation email (best-effort, never blocks verification)
+    await this.mail
+      .sendStoreActivated({
+        to: actor.email,
+        storeName: store.name,
+        ownerName: actor.email?.split('@')[0] ?? 'Store Owner',
+        storeId: store.id,
+      })
+      .catch((error) =>
+        this.logger.error(
+          `Failed to send store activation email to ${actor.email}`,
+          error instanceof Error ? error.stack : error,
+        ),
+      );
+
     // Start the user's free trial (14-day Pro by default) on activation.
     await this.subscriptions
       .startTrial(actor.id)

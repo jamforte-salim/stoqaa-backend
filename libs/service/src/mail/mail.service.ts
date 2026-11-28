@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   loginWelcomeTemplate,
   paymentFailureEmailTemplate,
+  storeActivatedTemplate,
   storeVerificationTemplate,
   trialExpiryEmailTemplate,
   trialEndingSoonEmailTemplate,
@@ -36,6 +37,13 @@ export interface SendPaymentFailureEmailParams {
   invoiceId: string;
   reason: string;
   retryEndsAt: Date;
+}
+
+export interface SendStoreActivatedParams {
+  to: string;
+  storeName: string;
+  ownerName: string;
+  storeId: string;
 }
 
 export interface SendTrialExpiryEmailParams {
@@ -107,6 +115,21 @@ export class MailService {
     const sent = await this.send({ to: params.to, subject, html });
     if (sent) {
       this.logger.log(`Store verification email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Send the store activated confirmation email (after successful verification). */
+  async sendStoreActivated(params: SendStoreActivatedParams): Promise<boolean> {
+    const { subject, html } = storeActivatedTemplate({
+      storeName: params.storeName,
+      ownerName: params.ownerName,
+      storeId: params.storeId,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Store activation email sent to ${params.to}`);
     }
     return sent;
   }

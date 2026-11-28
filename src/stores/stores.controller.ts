@@ -66,8 +66,8 @@ export class StoresController {
       'Format: 3 letters of full name + 3 letters of location + 4 random digits (e.g. johvi4821).',
   })
   @ApiOkResponse({ type: UsernamePreviewResponseDto })
-  @ApiParam({ name: 'storeId', example: 'BLELAG4821' })
-  @ApiQuery({ name: 'fullName', example: 'John Ade' })
+  @ApiParam({ name: 'storeId', example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  @ApiQuery({ name: 'fullName', required: false, example: 'John Ade' })
   @ApiQuery({ name: 'location', required: false, example: 'VI' })
   previewUsername(
     @Param('storeId') storeId: string,
