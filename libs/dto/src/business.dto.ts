@@ -31,11 +31,11 @@ export class CreateBusinessDto {
 
   @ApiPropertyOptional({
     enum: SubscriptionTier,
-    description: 'Subscription plan tier to start the business with. If omitted, a 14-day Pro trial is started.',
+    description: 'Subscription tier to start the business with. If omitted, a 14-day Pro trial is started.',
   })
   @IsOptional()
   @IsEnum(SubscriptionTier)
-  planId?: SubscriptionTier;
+  tier?: SubscriptionTier;
 
   @ApiPropertyOptional({
     description: 'Paystack payment reference from a successful transaction. Required for paid tiers (STARTER, PRO, ENTERPRISE).',

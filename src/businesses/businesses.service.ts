@@ -36,7 +36,7 @@ export class BusinessesService {
     this.assertStoreOwner(actor);
 
     // If a paid plan tier is selected, require and verify payment
-    const isPaidTier = data.planId && data.planId !== SubscriptionTier.FREE;
+    const isPaidTier = data.tier && data.tier !== SubscriptionTier.FREE;
     if (isPaidTier) {
       // Check if user already has an active subscription or trial — skip payment if so
       const existingSub = await this.subscriptions.getSubscription(actor.id);
@@ -47,14 +47,14 @@ export class BusinessesService {
 
       if (!hasActiveSubscription) {
         if (!data.paymentReference) {
-          throw new NotFoundException('Payment reference is required for paid plans');
+          throw new NotFoundException('Payment reference is required for paid tiers');
         }
         const tx = await this.paystack.verifyTransaction(data.paymentReference);
         if (!tx || tx.status !== 'success') {
           throw new NotFoundException('Payment not verified or failed');
         }
         // Optionally verify the metadata matches
-        if (tx.metadata?.planTier !== data.planId) {
+        if (tx.metadata?.planTier !== data.tier) {
           throw new NotFoundException('Payment plan mismatch');
         }
       }
@@ -82,10 +82,10 @@ export class BusinessesService {
       });
     }, { timeout: 30000 });
 
-    // If a planId (tier) was provided, pre-provision it so the first store
+    // If a tier was provided, pre-provision it so the first store
     // gets the right trial/subscription when verified.
-    if (data.planId) {
-      await this.subscriptions.ensurePlan(data.planId).catch(() => undefined);
+    if (data.tier) {
+      await this.subscriptions.ensurePlan(data.tier).catch(() => undefined);
     }
 
     return serviceResponse({
