@@ -248,7 +248,7 @@ export class AuthService {
 
   async loginStaff(data: StaffLoginDto) {
     const store = await this.prisma.store.findUnique({
-      where: { organizationId: data.storeId },
+      where: { id: data.storeId },
       select: { id: true },
     });
     if (!store) throw new UnauthorizedException('Invalid credentials');

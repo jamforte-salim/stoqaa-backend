@@ -56,7 +56,7 @@ export class UsersService {
       }
       const cashierId =
         data.cashierId ?? (await this.generateCashierId(store.id));
-      username = `${store.organizationId}/${cashierId}`;
+      username = `${store.id}/${cashierId}`;
       signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
       passwordHash = signInPinHash;
     } else {

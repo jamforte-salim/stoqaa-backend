@@ -55,8 +55,8 @@ export class LoginDto {
 /** Cashier only — store organization id + 4-digit cashier id. */
 export class StaffLoginDto {
   @ApiProperty({
-    description: 'Store organization id (e.g. BLELAG4821)',
-    example: 'BLELAG4821',
+    description: 'Store id (UUID)',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
   })
   @IsString()
   @IsNotEmpty()

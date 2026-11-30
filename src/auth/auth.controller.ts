@@ -126,7 +126,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Cashier login with store id + cashier id',
     description:
-      'For CASHIER role only. Provide the store organizationId (e.g. BLELAG4821) and the 4-digit cashier id assigned by the store owner/manager.',
+      'For CASHIER role only. Provide the store id (UUID) and the 4-digit cashier id assigned by the store owner/manager.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
