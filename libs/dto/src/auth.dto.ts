@@ -141,3 +141,10 @@ export class ResetPasswordDto {
   })
   password: string;
 }
+
+export class DeleteAccountDto {
+  @ApiProperty({ description: 'Current password to confirm account deletion' })
+  @IsString()
+  @IsNotEmpty()
+  password: string;
+}

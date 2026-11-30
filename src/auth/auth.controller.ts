@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -30,6 +31,7 @@ import {
   OwnerLocationsResponseDto,
   SwitchLocationResponseDto,
   MessageOnlyResponseDto,
+  DeleteAccountDto,
 } from '@app/dto';
 import { Roles } from '@app/decorator';
 import { UserRole } from '@prisma/client';
@@ -139,7 +141,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Staff login for manager / inventory manager / accountant',
     description:
-      'For MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles only. Provide store organizationId, staff username, and the temporary password set when the staff member was added.',
+      'For MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles only. Provide store id (UUID), staff username, and the temporary password set when the staff member was added.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
@@ -192,5 +194,17 @@ export class AuthController {
   @ApiOkResponse({ type: MessageOnlyResponseDto })
   logout(@Body() dto: RefreshTokenDto) {
     return this.auth.logout(dto.refreshToken);
+  }
+
+  @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
+  @Delete('delete-account')
+  @ApiOperation({
+    summary: 'Soft-delete store owner account',
+    description:
+      'Soft-deletes the account, cancels subscription, and deactivates all owned businesses and stores. Account can be re-created later with the same email.',
+  })
+  @ApiOkResponse({ type: MessageOnlyResponseDto })
+  deleteAccount(@CurrentUser() user: AuthUser, @Body() dto: DeleteAccountDto) {
+    return this.auth.deleteAccount(user.id, dto.password);
   }
 }

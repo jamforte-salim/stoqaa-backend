@@ -1197,12 +1197,38 @@ export class StoreOwnerService {
         },
         orderBy: [{ store: { name: 'asc' } }, { name: 'asc' }],
       })
-      .then((rows) =>
-        serviceResponse({
-          message: 'Staff retrieved',
-          data: {
-            total: rows.length,
-            items: rows.map((r) => ({
+      .then(async (rows) => {
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+
+        const total = rows.length;
+        const activeCount = rows.filter((r) => r.active).length;
+        const cashiers = rows.filter(
+          (r) => r.role === UserRole.CASHIER && r.active,
+        ).length;
+        const inventoryManagers = rows.filter(
+          (r) => r.role === UserRole.INVENTORY_MANAGER && r.active,
+        ).length;
+        const accountants = rows.filter(
+          (r) => r.role === UserRole.ACCOUNTANT && r.active,
+        ).length;
+
+        const members = await Promise.all(
+          rows.map(async (r) => {
+            let salesTotalToday = 0;
+            if (r.role === UserRole.CASHIER) {
+              const agg = await this.prisma.sale.aggregate({
+                where: {
+                  storeId: r.store!.id,
+                  userId: r.id,
+                  createdAt: { gte: start },
+                  status: SaleStatus.COMPLETED,
+                },
+                _sum: { totalAmount: true },
+              });
+              salesTotalToday = Number(agg._sum.totalAmount ?? 0);
+            }
+            return {
               id: r.id,
               name: r.name,
               username: r.username,
@@ -1212,12 +1238,115 @@ export class StoreOwnerService {
               active: r.active,
               isOnline: r.isOnline,
               storeId: r.store!.id,
-              organizationId: r.store!.organizationId,
               storeName: r.store!.name,
-            })),
+              salesTotalToday,
+            };
+          }),
+        );
+
+        return serviceResponse({
+          message: 'Staff retrieved',
+          data: {
+            overview: {
+              total,
+              active: activeCount,
+              inactive: total - activeCount,
+              cashiers,
+              inventoryManagers,
+              accountants,
+            },
+            members,
+          },
+        });
+      });
+  }
+
+  async storeStaffOverview(user: AuthUser, storeId: string, active?: boolean) {
+    this.assertOwner(user);
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: { id: true, name: true },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const staffWhere: Prisma.UserWhereInput = {
+      storeId,
+      role: {
+        in: [UserRole.CASHIER, UserRole.INVENTORY_MANAGER, UserRole.ACCOUNTANT],
+      },
+      ...(active !== undefined ? { active } : {}),
+    };
+
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+
+    const [total, activeCount, cashiers, inventoryManagers, accountants] =
+      await Promise.all([
+        this.prisma.user.count({ where: staffWhere }),
+        this.prisma.user.count({ where: { ...staffWhere, active: true } }),
+        this.prisma.user.count({
+          where: { storeId, role: UserRole.CASHIER, active: true },
+        }),
+        this.prisma.user.count({
+          where: {
+            storeId,
+            role: UserRole.INVENTORY_MANAGER,
+            active: true,
           },
         }),
-      );
+        this.prisma.user.count({
+          where: { storeId, role: UserRole.ACCOUNTANT, active: true },
+        }),
+      ]);
+
+    const staff = await this.prisma.user.findMany({
+      where: staffWhere,
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        role: true,
+        active: true,
+        isOnline: true,
+        email: true,
+        phone: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    const members = await Promise.all(
+      staff.map(async (s) => {
+        let salesTotalToday = 0;
+        if (s.role === UserRole.CASHIER) {
+          const agg = await this.prisma.sale.aggregate({
+            where: {
+              storeId,
+              userId: s.id,
+              createdAt: { gte: start },
+              status: SaleStatus.COMPLETED,
+            },
+            _sum: { totalAmount: true },
+          });
+          salesTotalToday = Number(agg._sum.totalAmount ?? 0);
+        }
+        return { ...s, salesTotalToday };
+      }),
+    );
+
+    return serviceResponse({
+      message: 'Staff retrieved',
+      data: {
+        overview: {
+          total,
+          active: activeCount,
+          inactive: total - activeCount,
+          cashiers,
+          inventoryManagers,
+          accountants,
+        },
+        members,
+      },
+    });
   }
 
   async updateStaff(user: AuthUser, id: string, dto: UpdateStaffDto) {

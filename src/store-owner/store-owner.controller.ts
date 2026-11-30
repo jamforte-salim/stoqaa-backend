@@ -31,7 +31,7 @@ import {
   StaffListResponseDto,
   UsernamePreviewResponseDto,
   AssignableRolesResponseDto,
-  StoreOwnerStaffListResponseDto,
+  ManagerStaffListResponseDto,
 } from '@app/dto';
 
 import {
@@ -395,9 +395,14 @@ export class StoreOwnerController {
 
   @Get('staff')
   @ApiOperation({ summary: 'All staff across all stores (directory)' })
-  @ApiOkResponse({ type: StoreOwnerStaffListResponseDto })
+  @ApiOkResponse({ type: ManagerStaffListResponseDto })
   @ApiQuery({ name: 'businessId', required: false, type: String })
-  @ApiQuery({ name: 'active', required: false, type: Boolean, description: 'Filter by active status' })
+  @ApiQuery({
+    name: 'active',
+    required: false,
+    type: Boolean,
+    description: 'Filter by active status',
+  })
   allStaff(
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
@@ -420,13 +425,39 @@ export class StoreOwnerController {
   @Get('stores/:storeId/staff')
   @ApiOperation({ summary: 'Staff at one store' })
   @ApiOkResponse({ type: StaffListResponseDto })
-  @ApiQuery({ name: 'active', required: false, type: Boolean, description: 'Filter by active status' })
+  @ApiQuery({
+    name: 'active',
+    required: false,
+    type: Boolean,
+    description: 'Filter by active status',
+  })
   storeStaff(
     @CurrentUser() user: AuthUser,
     @Param('storeId') storeId: string,
     @Query() q: PaginationDto,
   ) {
     return this.owner.listStoreStaff(user, storeId, q);
+  }
+
+  @Get('stores/:storeId/staff/overview')
+  @ApiOperation({
+    summary: 'Staff overview for a store with counts per role',
+    description:
+      'Returns overview counts (total, active, inactive, cashiers, inventoryManagers, accountants) and members list with today sales total per cashier.',
+  })
+  @ApiOkResponse({ type: ManagerStaffListResponseDto })
+  @ApiQuery({
+    name: 'active',
+    required: false,
+    type: Boolean,
+    description: 'Filter by active status',
+  })
+  storeStaffOverview(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Query('active') active?: boolean,
+  ) {
+    return this.owner.storeStaffOverview(user, storeId, active);
   }
 
   @Post('stores/:storeId/staff')

@@ -106,6 +106,8 @@ model Business {
   subscriptionPlan     SubscriptionPlan @default(BASIC)
   subscriptionRenewsAt DateTime?
   ownerId              String
+  active               Boolean          @default(true)
+  deletedAt            DateTime?
   createdAt            DateTime         @default(now())
   updatedAt            DateTime         @updatedAt
 
@@ -113,6 +115,7 @@ model Business {
   stores Store[]
 
   @@index([ownerId])
+  @@index([deletedAt])
   @@map("businesses")
 }
 
@@ -141,6 +144,7 @@ model Store {
   neonConnectionString String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+  deletedAt        DateTime?
 
   business    Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
   owner       User?                 @relation("StoreOwner", fields: [ownerId], references: [id])
@@ -185,6 +189,7 @@ model User {
   lastLoginAt    DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
 
   store         Store?                @relation("StoreMembers", fields: [storeId], references: [id])
   activeStore   Store?                @relation("OwnerActiveStore", fields: [activeStoreId], references: [id], onDelete: SetNull)
@@ -200,6 +205,7 @@ model User {
 
   @@index([storeId])
   @@index([role])
+  @@index([deletedAt])
   @@map("users")
 }
 
@@ -471,10 +477,12 @@ model Subscription {
   trialEndingSoonNoticeSent Boolean          @default(false)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime?
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan  Plan  @relation(fields: [planId], references: [id])
 
   @@index([userId])
+  @@index([deletedAt])
   @@map("subscriptions")
 }

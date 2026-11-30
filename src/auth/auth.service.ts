@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { User, UserRole } from '@prisma/client';
+import { User, UserRole, SubscriptionStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 
@@ -21,6 +21,7 @@ import {
 } from '@app/service';
 import {
   ChangePasswordDto,
+  DeleteAccountDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterOwnerDto,
@@ -409,6 +410,72 @@ export class AuthService {
     });
 
     return serviceResponse({ message: 'Password updated', data: {} });
+  }
+
+  async deleteAccount(userId: string, password: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.role !== UserRole.STORE_OWNER) {
+      throw new ForbiddenException(
+        'Account deletion is only available for store owner accounts',
+      );
+    }
+
+    const ok = await bcrypt.compare(password, user.passwordHash);
+    if (!ok) throw new UnauthorizedException('Current password is incorrect');
+
+    const now = new Date();
+
+    // Cancel subscription
+    const sub = await this.prisma.subscription.findUnique({
+      where: { userId },
+    });
+    if (sub) {
+      await this.prisma.subscription.update({
+        where: { userId },
+        data: {
+          status: SubscriptionStatus.CANCELED,
+          deletedAt: now,
+          currentPeriodEnd: now,
+          gracePeriodEndsAt: null,
+        },
+      });
+    }
+
+    // Soft-delete all owned businesses
+    await this.prisma.business.updateMany({
+      where: { ownerId: userId },
+      data: { active: false, deletedAt: now },
+    });
+
+    // Soft-delete all owned stores
+    await this.prisma.store.updateMany({
+      where: { ownerId: userId },
+      data: { active: false, deletedAt: now },
+    });
+
+    // Revoke all refresh tokens
+    await this.prisma.refreshToken.updateMany({
+      where: { userId },
+      data: { revokedAt: now },
+    });
+
+    // Soft-delete user: null unique fields so they can re-register later
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        active: false,
+        deletedAt: now,
+        email: null,
+        phone: null,
+        username: null,
+      },
+    });
+
+    return serviceResponse({
+      message:
+        'Account deleted. Your businesses, stores, and subscription have been deactivated. You can create a new account later with the same email.',
+      data: {},
+    });
   }
 
   async listMyStores(userId: string) {
