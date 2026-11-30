@@ -452,12 +452,19 @@ export class StoreOwnerController {
     type: Boolean,
     description: 'Filter by active status',
   })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by name or username',
+  })
   storeStaffOverview(
     @CurrentUser() user: AuthUser,
     @Param('storeId') storeId: string,
     @Query('active') active?: boolean,
+    @Query('search') search?: string,
   ) {
-    return this.owner.storeStaffOverview(user, storeId, active);
+    return this.owner.storeStaffOverview(user, storeId, active, search);
   }
 
   @Post('stores/:storeId/staff')

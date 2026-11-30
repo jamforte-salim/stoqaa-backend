@@ -1261,7 +1261,12 @@ export class StoreOwnerService {
       });
   }
 
-  async storeStaffOverview(user: AuthUser, storeId: string, active?: boolean) {
+  async storeStaffOverview(
+    user: AuthUser,
+    storeId: string,
+    active?: boolean,
+    search?: string,
+  ) {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
@@ -1272,9 +1277,24 @@ export class StoreOwnerService {
     const staffWhere: Prisma.UserWhereInput = {
       storeId,
       role: {
-        in: [UserRole.CASHIER, UserRole.INVENTORY_MANAGER, UserRole.ACCOUNTANT],
+        in: [
+          UserRole.CASHIER,
+          UserRole.INVENTORY_MANAGER,
+          UserRole.ACCOUNTANT,
+          UserRole.MANAGER,
+        ],
       },
       ...(active !== undefined ? { active } : {}),
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              {
+                username: { contains: search, mode: 'insensitive' as const },
+              },
+            ],
+          }
+        : {}),
     };
 
     const start = new Date();
