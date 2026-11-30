@@ -279,7 +279,7 @@ export class StoreOwnerService {
   async setActiveStore(user: AuthUser, dto: SetActiveStoreDto) {
     this.assertOwner(user);
 
-    if (!dto.organizationId) {
+    if (!dto.storeId) {
       await this.prisma.user.update({
         where: { id: user.id },
         data: { activeStoreId: null },
@@ -293,7 +293,7 @@ export class StoreOwnerService {
 
     const store = await this.prisma.store.findFirst({
       where: {
-        organizationId: dto.organizationId,
+        id: dto.storeId,
         ...this.ownerScope(user),
       },
       select: {
@@ -1159,7 +1159,7 @@ export class StoreOwnerService {
     return this.stores.createTeam(user, storeId, { members });
   }
 
-  listAllStaff(user: AuthUser, businessId?: string) {
+  listAllStaff(user: AuthUser, businessId?: string, active?: boolean) {
     this.assertOwner(user);
     return this.prisma.user
       .findMany({
@@ -1176,6 +1176,7 @@ export class StoreOwnerService {
               UserRole.ACCOUNTANT,
             ],
           },
+          ...(active !== undefined ? { active } : {}),
         },
         select: {
           id: true,

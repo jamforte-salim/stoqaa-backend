@@ -397,11 +397,13 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'All staff across all stores (directory)' })
   @ApiOkResponse({ type: StoreOwnerStaffListResponseDto })
   @ApiQuery({ name: 'businessId', required: false, type: String })
+  @ApiQuery({ name: 'active', required: false, type: Boolean, description: 'Filter by active status' })
   allStaff(
     @CurrentUser() user: AuthUser,
     @Query('businessId') businessId?: string,
+    @Query('active') active?: boolean,
   ) {
-    return this.owner.listAllStaff(user, businessId);
+    return this.owner.listAllStaff(user, businessId, active);
   }
 
   @Get('stores/:storeId/staff/preview')
@@ -418,6 +420,7 @@ export class StoreOwnerController {
   @Get('stores/:storeId/staff')
   @ApiOperation({ summary: 'Staff at one store' })
   @ApiOkResponse({ type: StaffListResponseDto })
+  @ApiQuery({ name: 'active', required: false, type: Boolean, description: 'Filter by active status' })
   storeStaff(
     @CurrentUser() user: AuthUser,
     @Param('storeId') storeId: string,

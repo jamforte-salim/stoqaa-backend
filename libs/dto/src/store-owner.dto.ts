@@ -128,12 +128,12 @@ export class StoreOwnerExpensesQueryDto {
 
 export class SetActiveStoreDto {
   @ApiPropertyOptional({
-    example: 'BLELAG4821',
-    description: 'Omit or null to view all locations',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+    description: 'Store id (UUID). Omit or null to view all locations.',
   })
   @IsOptional()
   @IsString()
-  organizationId?: string | null;
+  storeId?: string | null;
 }
 
 export class UpdateOwnerProfileDto {

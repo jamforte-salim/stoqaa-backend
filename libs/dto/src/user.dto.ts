@@ -13,7 +13,8 @@ import {
 
 export class CreateStaffDto {
   @ApiPropertyOptional({
-    description: 'Required for non-cashier staff. Auto-generated if omitted.',
+    description:
+      'Required for non-cashier staff (manager, inventory manager, accountant). Auto-generated if omitted. Not used for cashiers.',
     example: 'johvi4821',
   })
   @IsOptional()

@@ -549,7 +549,9 @@ export class StoresService {
       where: { username },
     });
     if (existingUsername) {
-      throw new ConflictException('Username already taken');
+      throw new ConflictException(
+        'A staff member with this username already exists. Please choose a different username.',
+      );
     }
 
     const member = await this.prisma.user.create({
@@ -631,6 +633,7 @@ export class StoresService {
     const where = {
       storeId: store.id,
       role: { notIn: [UserRole.STORE_OWNER, UserRole.ADMIN] as UserRole[] },
+      ...(q.active !== undefined ? { active: q.active } : {}),
       ...(q.search
         ? {
             OR: [
