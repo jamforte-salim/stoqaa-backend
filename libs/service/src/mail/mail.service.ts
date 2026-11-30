@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   loginWelcomeTemplate,
   paymentFailureEmailTemplate,
+  staffCredentialsTemplate,
   storeActivatedTemplate,
   storeVerificationTemplate,
   trialExpiryEmailTemplate,
@@ -44,6 +45,15 @@ export interface SendStoreActivatedParams {
   storeName: string;
   ownerName: string;
   storeId: string;
+}
+
+export interface SendStaffCredentialsParams {
+  to: string;
+  storeName: string;
+  ownerName: string;
+  staffName: string;
+  username: string;
+  password: string;
 }
 
 export interface SendTrialExpiryEmailParams {
@@ -130,6 +140,23 @@ export class MailService {
     const sent = await this.send({ to: params.to, subject, html });
     if (sent) {
       this.logger.log(`Store activation email sent to ${params.to}`);
+    }
+    return sent;
+  }
+
+  /** Send staff credentials email (non-cashier staff added with temp password). */
+  async sendStaffCredentials(params: SendStaffCredentialsParams): Promise<boolean> {
+    const { subject, html } = staffCredentialsTemplate({
+      storeName: params.storeName,
+      ownerName: params.ownerName,
+      staffName: params.staffName,
+      username: params.username,
+      password: params.password,
+      appUrl: this.appUrl,
+    });
+    const sent = await this.send({ to: params.to, subject, html });
+    if (sent) {
+      this.logger.log(`Staff credentials email sent to ${params.to}`);
     }
     return sent;
   }

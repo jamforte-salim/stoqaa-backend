@@ -577,6 +577,25 @@ export class StoresService {
       storeId: store.id,
     });
 
+    // Send temp password email to non-cashier staff (best-effort, never blocks)
+    if (data.email && data.password) {
+      await this.mail
+        .sendStaffCredentials({
+          to: data.email,
+          storeName: store.name,
+          ownerName: actor.email?.split('@')[0] ?? 'Store Owner',
+          staffName: username,
+          username,
+          password: data.password,
+        })
+        .catch((error) =>
+          this.logger.error(
+            `Failed to send staff credentials email to ${data.email}`,
+            error instanceof Error ? error.stack : error,
+          ),
+        );
+    }
+
     return serviceResponse({ message: 'Staff member added', data: member });
   }
 

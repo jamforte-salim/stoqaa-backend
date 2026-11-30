@@ -193,8 +193,6 @@ export interface StoreActivatedTemplateParams {
   storeId: string;
   appUrl?: string;
 }
-
-/** Store activated confirmation email (sent after successful verification). */
 export function storeActivatedTemplate({
   storeName,
   ownerName,
@@ -248,6 +246,73 @@ export function storeActivatedTemplate({
   return {
     subject: `${safeStore} is now active — add staff and start selling`,
     html: layout({ title: 'Store activated', preview: `Your ${safeStore} store has been activated. Add staff and start selling.`, bodyHtml }),
+  };
+}
+
+export interface StaffCredentialsTemplateParams {
+  storeName: string;
+  ownerName: string;
+  staffName: string;
+  username: string;
+  password: string;
+  appUrl?: string;
+}
+
+/** Staff credentials email (sent when a non-cashier staff member is added). */
+export function staffCredentialsTemplate({
+  storeName,
+  ownerName,
+  staffName,
+  username,
+  password,
+  appUrl,
+}: StaffCredentialsTemplateParams): { subject: string; html: string } {
+  const safeStore = escapeHtml(storeName || 'your store');
+  const safeOwner = escapeHtml(ownerName || 'Store Owner');
+  const safeStaff = escapeHtml(staffName || 'Staff Member');
+
+  const button = appUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
+        <tr>
+          <td style="border-radius:10px;background:${BRAND.accent};">
+            <a href="${escapeHtml(appUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Open ${BRAND.name} →</a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:${BRAND.text};">Staff Account Created</h1>
+    <p style="margin:0 0 20px;color:${BRAND.muted};font-size:15px;line-height:1.6;">
+      Hi ${safeStaff}, you have been added to <strong style="color:${BRAND.text};">${safeStore}</strong>
+      by ${safeOwner}.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background-color:${BRAND.surface};border:1px dashed ${BRAND.border};border-radius:14px;padding:24px 16px;">
+      <tr>
+        <td style="padding:8px 0;color:${BRAND.muted};font-size:13px;">Username</td>
+      </tr>
+      <tr>
+        <td style="padding:0 0 12px 0;color:${BRAND.text};font-size:16px;font-weight:600;">${escapeHtml(username)}</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 0;color:${BRAND.muted};font-size:13px;">Temporary password</td>
+      </tr>
+      <tr>
+        <td style="padding:0 0 8px 0;color:${BRAND.text};font-size:16px;font-weight:600;">${escapeHtml(password)}</td>
+      </tr>
+    </table>
+    <p style="margin:0 0 8px;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      Please sign in and change your password immediately.
+    </p>
+    ${button}
+    <p style="margin:24px 0 0;color:${BRAND.muted};font-size:13px;line-height:1.6;">
+      If you didn’t expect this invitation, please contact ${safeOwner} or support.
+    </p>
+  `;
+
+  return {
+    subject: `Your ${safeStore} staff account — username ${username}`,
+    html: layout({ title: 'Staff Account Created', preview: `You've been added to ${safeStore}. Your temporary password is ${password}.`, bodyHtml }),
   };
 }
 
