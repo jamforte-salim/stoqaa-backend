@@ -44,6 +44,11 @@ export class PaginationDto {
   @IsOptional()
   @IsString()
   productId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by business ID' })
+  @IsOptional()
+  @IsString()
+  businessId?: string;
 }
 
 /** Standard pagination metadata returned at the top-level `metadata` field. */

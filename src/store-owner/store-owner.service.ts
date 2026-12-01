@@ -1058,9 +1058,9 @@ export class StoreOwnerService {
     });
   }
 
-  listBusinesses(user: AuthUser) {
+  listBusinesses(user: AuthUser, query: PaginationDto) {
     this.assertOwner(user);
-    return this.businesses.listMine(user);
+    return this.businesses.listMine(user, query);
   }
 
   getBusiness(user: AuthUser, id: string) {
@@ -1073,14 +1073,17 @@ export class StoreOwnerService {
     return this.businesses.update(user, id, dto);
   }
 
-  listStores(user: AuthUser, businessId?: string) {
+  async listStores(user: AuthUser, query: PaginationDto) {
     this.assertOwner(user);
-    return this.prisma.store
-      .findMany({
-        where: {
-          ...this.ownerScope(user),
-          ...(businessId ? { businessId } : {}),
-        },
+    const where: Prisma.StoreWhereInput = {
+      ...this.ownerScope(user),
+      ...(query.businessId ? { businessId: query.businessId } : {}),
+    };
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const [stores, total] = await Promise.all([
+      this.prisma.store.findMany({
+        where,
         include: {
           business: { select: { id: true, name: true } },
           _count: {
@@ -1096,11 +1099,14 @@ export class StoreOwnerService {
           },
         },
         orderBy: { createdAt: 'asc' },
-      })
-      .then((stores) =>
-        serviceResponse({
-          message: 'Stores retrieved',
-          data: stores.map((s) => ({
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.store.count({ where }),
+    ]);
+    return paginatedServiceResponse({
+      message: 'Stores retrieved',
+      data: stores.map((s) => ({
             id: s.id,
             storeId: s.storeId,
             name: s.name,
@@ -1112,9 +1118,11 @@ export class StoreOwnerService {
             active: s.active,
             business: s.business,
             staffCount: s._count.users,
-          })),
-        }),
-      );
+      })),
+      total,
+      page,
+      limit,
+    });
   }
 
   previewStoreId(businessId: string, location: string) {
@@ -1156,15 +1164,13 @@ export class StoreOwnerService {
     return this.stores.createTeam(user, storeId, { members });
   }
 
-  listAllStaff(user: AuthUser, businessId?: string, active?: boolean) {
+  async listAllStaff(user: AuthUser, query: PaginationDto) {
     this.assertOwner(user);
-    return this.prisma.user
-      .findMany({
-        where: {
-          store: {
-            ...this.ownerScope(user),
-            ...(businessId ? { businessId } : {}),
-          },
+    const where: Prisma.UserWhereInput = {
+      store: {
+        ...this.ownerScope(user),
+        ...(query.businessId ? { businessId: query.businessId } : {}),
+      },
           role: {
             in: [
               UserRole.MANAGER,
@@ -1173,8 +1179,14 @@ export class StoreOwnerService {
               UserRole.ACCOUNTANT,
             ],
           },
-          ...(active !== undefined ? { active } : {}),
-        },
+          ...(query.active !== undefined ? { active: query.active } : {}),
+    };
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const [rows, total, activeCount, cashiers, inventoryManagers, accountants] =
+      await Promise.all([
+        this.prisma.user.findMany({
+          where,
         select: {
           id: true,
           name: true,
@@ -1193,22 +1205,27 @@ export class StoreOwnerService {
           },
         },
         orderBy: [{ store: { name: 'asc' } }, { name: 'asc' }],
-      })
-      .then(async (rows) => {
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.user.count({ where }),
+        this.prisma.user.count({ where: { ...where, active: true } }),
+        this.prisma.user.count({
+          where: { ...where, role: UserRole.CASHIER, active: true },
+        }),
+        this.prisma.user.count({
+          where: {
+            ...where,
+            role: UserRole.INVENTORY_MANAGER,
+            active: true,
+          },
+        }),
+        this.prisma.user.count({
+          where: { ...where, role: UserRole.ACCOUNTANT, active: true },
+        }),
+      ]);
         const start = new Date();
         start.setHours(0, 0, 0, 0);
-
-        const total = rows.length;
-        const activeCount = rows.filter((r) => r.active).length;
-        const cashiers = rows.filter(
-          (r) => r.role === UserRole.CASHIER && r.active,
-        ).length;
-        const inventoryManagers = rows.filter(
-          (r) => r.role === UserRole.INVENTORY_MANAGER && r.active,
-        ).length;
-        const accountants = rows.filter(
-          (r) => r.role === UserRole.ACCOUNTANT && r.active,
-        ).length;
 
         const members = await Promise.all(
           rows.map(async (r) => {
@@ -1254,8 +1271,13 @@ export class StoreOwnerService {
             },
             members,
           },
+          metadata: {
+            currentPage: page,
+            totalPage: total === 0 ? 0 : Math.ceil(total / limit),
+            limit,
+            total,
+          },
         });
-      });
   }
 
   async storeStaffOverview(

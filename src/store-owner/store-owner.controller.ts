@@ -270,8 +270,11 @@ export class StoreOwnerController {
   @Get('businesses')
   @ApiOperation({ summary: 'List my businesses and their stores' })
   @ApiOkResponse({ type: BusinessListResponseDto })
-  listBusinesses(@CurrentUser() user: AuthUser) {
-    return this.owner.listBusinesses(user, new PaginationDto());
+  listBusinesses(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationDto,
+  ) {
+    return this.owner.listBusinesses(user, query);
   }
 
   @Get('businesses/:id')

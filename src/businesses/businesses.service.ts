@@ -12,8 +12,13 @@ import {
 } from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
-import { CreateBusinessDto, UpdateBusinessDto } from '@app/dto';
-import { PrismaService, serviceResponse, isAdmin } from '@app/service';
+import { CreateBusinessDto, PaginationDto, UpdateBusinessDto } from '@app/dto';
+import {
+  PrismaService,
+  paginatedServiceResponse,
+  serviceResponse,
+  isAdmin,
+} from '@app/service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { PaystackService } from '../subscriptions/paystack.service';
 
@@ -113,27 +118,38 @@ export class BusinessesService {
     });
   }
 
-  async listMine(actor: AuthUser) {
+  async listMine(actor: AuthUser, query: PaginationDto = {}) {
     this.assertStoreOwner(actor);
-    const businesses = await this.prisma.business.findMany({
-      where: this.businessScope(actor),
-      include: {
-        stores: {
-          select: {
-            id: true,
-            storeId: true,
-            name: true,
-            location: true,
-            address: true,
+    const where = this.businessScope(actor);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const [businesses, total] = await Promise.all([
+      this.prisma.business.findMany({
+        where,
+        include: {
+          stores: {
+            select: {
+              id: true,
+              storeId: true,
+              name: true,
+              location: true,
+              address: true,
+            },
+            orderBy: { createdAt: 'asc' },
           },
-          orderBy: { createdAt: 'asc' },
         },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-    return serviceResponse({
+        orderBy: { createdAt: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.business.count({ where }),
+    ]);
+    return paginatedServiceResponse({
       message: 'Businesses retrieved',
       data: businesses,
+      total,
+      page,
+      limit,
     });
   }
 

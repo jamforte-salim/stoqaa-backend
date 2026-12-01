@@ -310,12 +310,15 @@ export class ManagerService {
       }),
     );
 
-    return paginatedServiceResponse({
+    return serviceResponse({
       message: 'Staff list',
       data: { overview, members },
-      total,
-      page,
-      limit,
+      metadata: {
+        currentPage: page,
+        totalPage: total === 0 ? 0 : Math.ceil(total / limit),
+        limit,
+        total,
+      },
     });
   }
 
