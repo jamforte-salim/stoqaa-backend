@@ -250,7 +250,7 @@ export class StoreOwnerService {
 
     const storeRows = stores.map((s) => ({
       id: s.id,
-      organizationId: s.organizationId,
+      storeId: s.id,
       name: s.name,
       location: s.location,
       address: s.address,
@@ -467,7 +467,7 @@ export class StoreOwnerService {
         where: saleWhere(range.start, end),
         include: {
           user: { select: { name: true } },
-          store: { select: { name: true, organizationId: true } },
+          store: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 8,
@@ -491,7 +491,7 @@ export class StoreOwnerService {
         },
         include: {
           user: { select: { name: true } },
-          store: { select: { name: true, organizationId: true } },
+          store: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 5,
@@ -557,7 +557,7 @@ export class StoreOwnerService {
           category: e.category,
           description: e.description,
           storeName: e.store.name,
-          organizationId: e.store.organizationId,
+          storeId: e.store.id,
           recordedBy: e.user.name,
           createdAt: e.createdAt,
         })),
@@ -569,7 +569,7 @@ export class StoreOwnerService {
           totalAmount: Number(s.totalAmount),
           cashierName: s.user.name,
           storeName: s.store.name,
-          organizationId: s.store.organizationId,
+          storeId: s.store.id,
           time: formatTime(s.createdAt),
         })),
         storeBreakdown: storeAggs.map((a) => {
@@ -588,12 +588,12 @@ export class StoreOwnerService {
 
   async getDashboardForStore(
     user: AuthUser,
-    organizationId: string,
+    storeId: string,
     query: StoreOwnerDashboardQueryDto,
   ) {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { id: storeId },
       select: { id: true, ownerId: true },
     });
     if (!store || (!isAdmin(user) && store.ownerId !== user.id)) {
@@ -671,7 +671,7 @@ export class StoreOwnerService {
 
     const st = await this.prisma.store.findUnique({
       where: { id: store.id },
-      select: { name: true, organizationId: true },
+      select: { id: true, name: true },
     });
 
     return serviceResponse({
@@ -679,7 +679,7 @@ export class StoreOwnerService {
       data: {
         period,
         periodLabel: range.label,
-        organizationId,
+        storeId: store.id,
         totalRevenue: {
           value: current.revenue,
           changePercent: percentChange(current.revenue, previous.revenue),
@@ -721,7 +721,7 @@ export class StoreOwnerService {
           category: e.category,
           description: e.description,
           storeName: st!.name,
-          organizationId: st!.organizationId,
+          storeId: st!.id,
           recordedBy: e.user.name,
           createdAt: e.createdAt,
         })),
@@ -733,7 +733,7 @@ export class StoreOwnerService {
           totalAmount: Number(s.totalAmount),
           cashierName: s.user.name,
           storeName: st!.name,
-          organizationId: st!.organizationId,
+          storeId: st!.id,
           time: formatTime(s.createdAt),
         })),
       },
@@ -828,7 +828,7 @@ export class StoreOwnerService {
         where,
         include: {
           user: { select: { name: true } },
-          store: { select: { name: true, organizationId: true } },
+          store: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -844,7 +844,7 @@ export class StoreOwnerService {
       category: e.category,
       description: e.description,
       storeName: e.store.name,
-      organizationId: e.store.organizationId,
+      storeId: e.store.id,
       recordedBy: e.user.name,
       createdAt: e.createdAt,
     }));
@@ -1105,7 +1105,7 @@ export class StoreOwnerService {
           message: 'Stores retrieved',
           data: stores.map((s) => ({
             id: s.id,
-            organizationId: s.organizationId,
+            storeId: s.id,
             name: s.name,
             location: s.location,
             address: s.address,

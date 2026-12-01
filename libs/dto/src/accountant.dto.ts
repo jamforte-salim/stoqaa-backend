@@ -30,7 +30,8 @@ export class AccountantTopProductsQueryDto extends AccountantReportQueryDto {
   limit?: number = 20;
 
   @ApiPropertyOptional({
-    description: 'Custom range start (ISO date). Overrides period when both set.',
+    description:
+      'Custom range start (ISO date). Overrides period when both set.',
   })
   @IsOptional()
   @IsDateString()

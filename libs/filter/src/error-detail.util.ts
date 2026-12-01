@@ -9,7 +9,13 @@ const CONNECTION_CODES = new Set([
   'EAI_AGAIN',
 ]);
 
-const PRISMA_CONNECTION_CODES = new Set(['P1000', 'P1001', 'P1002', 'P1008', 'P1017']);
+const PRISMA_CONNECTION_CODES = new Set([
+  'P1000',
+  'P1001',
+  'P1002',
+  'P1008',
+  'P1017',
+]);
 
 export interface ResolvedErrorDetail {
   status: number;
@@ -56,7 +62,10 @@ export function extractErrorCode(error: unknown): string | undefined {
 
 export function isConnectionError(error: unknown): boolean {
   const code = extractErrorCode(error);
-  if (code && (CONNECTION_CODES.has(code) || PRISMA_CONNECTION_CODES.has(code))) {
+  if (
+    code &&
+    (CONNECTION_CODES.has(code) || PRISMA_CONNECTION_CODES.has(code))
+  ) {
     return true;
   }
 

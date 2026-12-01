@@ -7,8 +7,8 @@ export class ManagerStoreHeaderDto {
   @ApiProperty({ example: 'Fresh Mart' })
   name: string;
 
-  @ApiProperty({ example: 'BLELAG4821' })
-  organizationId: string;
+  @ApiProperty({ example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  storeId: string;
 
   @ApiPropertyOptional({ example: 'VI' })
   location?: string | null;
@@ -134,7 +134,10 @@ export class FinancialKpiDto {
   @ApiProperty({ example: 22000000 })
   value: number;
 
-  @ApiProperty({ example: 48.2, description: 'Percent change vs previous period' })
+  @ApiProperty({
+    example: 48.2,
+    description: 'Percent change vs previous period',
+  })
   changePercent: number;
 }
 
@@ -442,7 +445,10 @@ export class TopProductsListResponseDto {
     type: 'object',
     properties: {
       periodLabel: { type: 'string', example: 'Mar 12 - Mar 18' },
-      products: { type: 'array', items: { $ref: '#/components/schemas/TopProductRowDto' } },
+      products: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/TopProductRowDto' },
+      },
     },
   })
   data: { periodLabel: string; products: TopProductRowDto[] };

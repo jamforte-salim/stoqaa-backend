@@ -6,8 +6,15 @@ import {
   UserRole,
 } from '@prisma/client';
 
-import { ChartPointDto, FinancialKpiDto, RecentTransactionDto } from './manager-response.dto';
-import { BusinessDetailStoreDto, StoreSummaryDto } from './onboarding-response.dto';
+import {
+  ChartPointDto,
+  FinancialKpiDto,
+  RecentTransactionDto,
+} from './manager-response.dto';
+import {
+  BusinessDetailStoreDto,
+  StoreSummaryDto,
+} from './onboarding-response.dto';
 import { PaginationMetadataDto } from './common-response.dto';
 
 export class AdminProfileDto {
@@ -39,16 +46,25 @@ export class AdminOverviewCountsDto {
   @ApiProperty({ example: 42, description: 'Registered store owners' })
   owners: number;
 
-  @ApiProperty({ example: 38, description: 'Business profiles on the platform' })
+  @ApiProperty({
+    example: 38,
+    description: 'Business profiles on the platform',
+  })
   businesses: number;
 
   @ApiProperty({ example: 56, description: 'Physical store locations' })
   locations: number;
 
-  @ApiProperty({ example: 312, description: 'Staff accounts (manager, cashier, etc.)' })
+  @ApiProperty({
+    example: 312,
+    description: 'Staff accounts (manager, cashier, etc.)',
+  })
   staff: number;
 
-  @ApiProperty({ example: 1240, description: 'Active products across all stores' })
+  @ApiProperty({
+    example: 1240,
+    description: 'Active products across all stores',
+  })
   products: number;
 
   @ApiProperty({

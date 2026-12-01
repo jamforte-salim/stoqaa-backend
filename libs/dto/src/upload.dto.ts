@@ -11,7 +11,8 @@ export class DeleteImageDto {
   publicId?: string;
 
   @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/demo/image/upload/v123/stoqaa/abc123.jpg',
+    example:
+      'https://res.cloudinary.com/demo/image/upload/v123/stoqaa/abc123.jpg',
     description: 'Full Cloudinary URL (public_id is extracted automatically)',
   })
   @IsOptional()
@@ -20,7 +21,9 @@ export class DeleteImageDto {
 }
 
 export class UploadedImageDataDto {
-  @ApiProperty({ example: 'https://res.cloudinary.com/demo/image/upload/v123/stoqaa/abc.jpg' })
+  @ApiProperty({
+    example: 'https://res.cloudinary.com/demo/image/upload/v123/stoqaa/abc.jpg',
+  })
   url: string;
 
   @ApiProperty({ example: 'stoqaa/abc123' })

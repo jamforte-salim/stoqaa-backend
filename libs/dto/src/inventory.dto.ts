@@ -1,7 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { InventoryAdjustmentReason, InventoryAdjustmentType } from '@prisma/client';
+import {
+  InventoryAdjustmentReason,
+  InventoryAdjustmentType,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Min, ValidateIf, Length, Matches } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateIf,
+  Length,
+  Matches,
+} from 'class-validator';
 
 export class AdjustStockDto {
   @ApiProperty({ description: 'Product UUID' }) @IsString() productId: string;
@@ -61,7 +73,9 @@ export class AdjustStockDto {
 }
 
 export class LowStockQueryDto {
-  @ApiPropertyOptional({ description: 'Override threshold (default: product.lowStockThreshold)' })
+  @ApiPropertyOptional({
+    description: 'Override threshold (default: product.lowStockThreshold)',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

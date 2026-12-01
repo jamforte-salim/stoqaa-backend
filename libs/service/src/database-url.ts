@@ -19,7 +19,9 @@ function trimEnvValue(value?: string): string | undefined {
   return v || undefined;
 }
 
-export function getDatabaseEnvironment(env: DatabaseUrlEnv = process.env): DatabaseEnvironment {
+export function getDatabaseEnvironment(
+  env: DatabaseUrlEnv = process.env,
+): DatabaseEnvironment {
   const nodeEnv = (env.NODE_ENV ?? 'development').toLowerCase();
   if (nodeEnv === 'production') return 'production';
   if (nodeEnv === 'test') return 'test';

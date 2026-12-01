@@ -9,8 +9,8 @@ export class InventoryManagerStoreDto {
   @ApiProperty({ example: 'Fresh Mart' })
   name: string;
 
-  @ApiProperty({ example: 'BLELAG4821' })
-  organizationId: string;
+  @ApiProperty({ example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  storeId: string;
 
   @ApiPropertyOptional({ example: 'Lagos, Nigeria' })
   address?: string | null;

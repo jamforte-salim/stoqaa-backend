@@ -78,13 +78,13 @@ export class StoresService {
       where: { id: businessId },
     });
     if (!business) throw new NotFoundException('Business not found');
-    let organizationId = generateOrganizationId(business.name, location);
+    let organizationId = generateOrganizationId(business.name);
     let attempts = 0;
     while (
       (await this.prisma.store.findUnique({ where: { organizationId } })) &&
       attempts < 20
     ) {
-      organizationId = generateOrganizationId(business.name, location);
+      organizationId = generateOrganizationId(business.name);
       attempts++;
     }
     return serviceResponse({
@@ -120,13 +120,14 @@ export class StoresService {
       data.businessId,
     );
 
-    let organizationId = generateOrganizationId(business.name);
+    const storeName = data.name;
+    let organizationId = generateOrganizationId(storeName);
     let attempts = 0;
     while (
       (await this.prisma.store.findUnique({ where: { organizationId } })) &&
       attempts < 30
     ) {
-      organizationId = generateOrganizationId(business.name);
+      organizationId = generateOrganizationId(storeName);
       attempts++;
     }
 

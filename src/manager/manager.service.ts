@@ -115,8 +115,9 @@ export class ManagerService {
       data: {
         businessName: store.business.name,
         store: {
+          id: store.id,
           name: store.name,
-          organizationId: store.organizationId,
+          storeId: store.id,
           location: store.location,
           address: store.address,
         },

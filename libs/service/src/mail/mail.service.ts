@@ -97,7 +97,8 @@ export class MailService {
   private readonly appUrl?: string;
 
   constructor(private readonly config: ConfigService) {
-    this.apiKey = this.config.get<string>('RESEND_API_KEY') ?? process.env.RESEND_API_KEY;
+    this.apiKey =
+      this.config.get<string>('RESEND_API_KEY') ?? process.env.RESEND_API_KEY;
     this.fromEmail =
       this.config.get<string>('FROM_EMAIL') ??
       process.env.FROM_EMAIL ??
@@ -105,7 +106,9 @@ export class MailService {
     this.appUrl = this.config.get<string>('APP_URL') ?? process.env.APP_URL;
 
     if (!this.apiKey) {
-      this.logger.warn('RESEND_API_KEY is not set — outbound email is disabled.');
+      this.logger.warn(
+        'RESEND_API_KEY is not set — outbound email is disabled.',
+      );
     }
   }
 
@@ -115,7 +118,9 @@ export class MailService {
   }
 
   /** Send the store activation verification code email. */
-  async sendStoreVerification(params: SendStoreVerificationParams): Promise<boolean> {
+  async sendStoreVerification(
+    params: SendStoreVerificationParams,
+  ): Promise<boolean> {
     const { subject, html } = storeVerificationTemplate({
       storeName: params.storeName,
       code: params.code,
@@ -145,7 +150,9 @@ export class MailService {
   }
 
   /** Send staff credentials email (non-cashier staff added with temp password). */
-  async sendStaffCredentials(params: SendStaffCredentialsParams): Promise<boolean> {
+  async sendStaffCredentials(
+    params: SendStaffCredentialsParams,
+  ): Promise<boolean> {
     const { subject, html } = staffCredentialsTemplate({
       storeName: params.storeName,
       ownerName: params.ownerName,
@@ -178,7 +185,9 @@ export class MailService {
   }
 
   /** Send the payment failure notice email (3-day retry window). */
-  async sendPaymentFailureEmail(params: SendPaymentFailureEmailParams): Promise<boolean> {
+  async sendPaymentFailureEmail(
+    params: SendPaymentFailureEmailParams,
+  ): Promise<boolean> {
     const { subject, html } = paymentFailureEmailTemplate({
       storeName: params.storeName,
       invoiceId: params.invoiceId,
@@ -194,7 +203,9 @@ export class MailService {
   }
 
   /** Send the trial expiry notice email (ask store owner to subscribe). */
-  async sendTrialExpiryEmail(params: SendTrialExpiryEmailParams): Promise<boolean> {
+  async sendTrialExpiryEmail(
+    params: SendTrialExpiryEmailParams,
+  ): Promise<boolean> {
     const { subject, html } = trialExpiryEmailTemplate({
       storeName: params.storeName,
       trialEndsAt: params.trialEndsAt,
@@ -208,7 +219,9 @@ export class MailService {
   }
 
   /** Send the trial ending soon notice email (5 days before expiry). */
-  async sendTrialEndingSoonEmail(params: SendTrialEndingSoonEmailParams): Promise<boolean> {
+  async sendTrialEndingSoonEmail(
+    params: SendTrialEndingSoonEmailParams,
+  ): Promise<boolean> {
     const { subject, html } = trialEndingSoonEmailTemplate({
       storeName: params.storeName,
       trialEndsAt: params.trialEndsAt,
@@ -222,7 +235,9 @@ export class MailService {
   }
 
   /** Send inventory adjustment verification code email. */
-  async sendInventoryAdjustmentCode(params: SendInventoryAdjustmentCodeParams): Promise<boolean> {
+  async sendInventoryAdjustmentCode(
+    params: SendInventoryAdjustmentCodeParams,
+  ): Promise<boolean> {
     const { subject, html } = inventoryAdjustmentCodeTemplate({
       storeName: params.storeName,
       code: params.code,

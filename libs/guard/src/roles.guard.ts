@@ -1,4 +1,9 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
 import { ROLES_KEY } from '@app/decorator';
@@ -21,7 +26,9 @@ export class RolesGuard implements CanActivate {
     if (user.role === UserRole.ADMIN) return true;
 
     if (!required.includes(user.role)) {
-      throw new ForbiddenException(`Requires one of roles: ${required.join(', ')}`);
+      throw new ForbiddenException(
+        `Requires one of roles: ${required.join(', ')}`,
+      );
     }
     return true;
   }

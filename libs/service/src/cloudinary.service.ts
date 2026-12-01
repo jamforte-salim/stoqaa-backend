@@ -46,16 +46,21 @@ export class CloudinaryService implements OnModuleInit {
 
   async onModuleInit() {
     const explicitlyDisabled =
-      trimEnvValue(this.config.get<string>('CLOUDINARY_ENABLED'))?.toLowerCase() ===
-      'false';
+      trimEnvValue(
+        this.config.get<string>('CLOUDINARY_ENABLED'),
+      )?.toLowerCase() === 'false';
     if (explicitlyDisabled) {
       this.logger.log('Cloudinary disabled (CLOUDINARY_ENABLED=false)');
       return;
     }
 
-    const cloudName = trimEnvValue(this.config.get<string>('CLOUDINARY_CLOUD_NAME'));
+    const cloudName = trimEnvValue(
+      this.config.get<string>('CLOUDINARY_CLOUD_NAME'),
+    );
     const apiKey = trimEnvValue(this.config.get<string>('CLOUDINARY_API_KEY'));
-    const apiSecret = trimEnvValue(this.config.get<string>('CLOUDINARY_API_SECRET'));
+    const apiSecret = trimEnvValue(
+      this.config.get<string>('CLOUDINARY_API_SECRET'),
+    );
 
     if (!cloudName || !apiKey || !apiSecret) {
       this.logger.warn(

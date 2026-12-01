@@ -79,7 +79,7 @@ export class InventoryManagerService {
     const [store, profile, summary] = await Promise.all([
       this.prisma.store.findUnique({
         where: { id: storeId },
-        select: { name: true, organizationId: true, address: true },
+        select: { id: true, name: true, address: true },
       }),
       this.prisma.user.findUnique({
         where: { id: user.id },
@@ -92,7 +92,11 @@ export class InventoryManagerService {
     return serviceResponse({
       message: 'Inventory dashboard',
       data: {
-        store,
+        store: {
+          name: store!.name,
+          storeId: store!.id,
+          address: store!.address,
+        },
         inventoryManager: profile,
         ...summary,
       },

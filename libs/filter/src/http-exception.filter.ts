@@ -166,10 +166,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
   }
 
-  private inferStatusFromMessage(
-    message: string,
-    code?: string,
-  ): number {
+  private inferStatusFromMessage(message: string, code?: string): number {
     if (code && ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(code)) {
       return HttpStatus.SERVICE_UNAVAILABLE;
     }

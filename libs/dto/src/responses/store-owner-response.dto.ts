@@ -52,8 +52,8 @@ export class StoreOwnerStoreListItemDto {
   @ApiProperty({ example: 3 })
   id: string;
 
-  @ApiProperty({ example: 'BLELAG4821' })
-  organizationId: string;
+  @ApiProperty({ example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  storeId: string;
 
   @ApiProperty({ example: 'VI Branch' })
   name: string;
@@ -106,8 +106,8 @@ export class StoreOwnerDashboardDataDto {
   @ApiPropertyOptional({ example: 1 })
   businessId?: number;
 
-  @ApiPropertyOptional({ example: 'BLELAG4821' })
-  organizationId?: string;
+  @ApiPropertyOptional({ example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a' })
+  storeId?: string;
 
   @ApiProperty({ type: FinancialKpiDto })
   totalRevenue: FinancialKpiDto;
@@ -239,7 +239,10 @@ export class StoreOwnerStaffListResponseDto {
     type: 'object',
     properties: {
       total: { type: 'number' },
-      items: { type: 'array', items: { $ref: '#/components/schemas/StaffMemberDto' } },
+      items: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/StaffMemberDto' },
+      },
     },
   })
   data: {

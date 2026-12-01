@@ -47,8 +47,8 @@ export class CashierService {
       this.prisma.store.findUnique({
         where: { id: storeId },
         select: {
+          id: true,
           name: true,
-          organizationId: true,
           address: true,
           currency: true,
         },
@@ -72,7 +72,7 @@ export class CashierService {
       data: {
         store: {
           name: store.name,
-          organizationId: store.organizationId,
+          storeId: store.id,
           address: store.address,
           currency: settings?.currency ?? store.currency,
         },

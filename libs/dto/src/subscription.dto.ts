@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BillingCycle, SubscriptionStatus, SubscriptionTier } from '@prisma/client';
+import {
+  BillingCycle,
+  SubscriptionStatus,
+  SubscriptionTier,
+} from '@prisma/client';
 import {
   IsArray,
   IsBoolean,
@@ -67,8 +71,7 @@ export class CreatePlanDto {
   features: Record<string, unknown>;
 
   @ApiProperty({
-    description:
-      'Human-readable sentences describing what the plan includes.',
+    description: 'Human-readable sentences describing what the plan includes.',
     example: [
       'Includes 1 store.',
       'Includes 2 POS terminals.',
@@ -80,7 +83,8 @@ export class CreatePlanDto {
   featuresSentence: string[];
 
   @ApiPropertyOptional({
-    description: 'Free trial length in days granted to new stores on this plan.',
+    description:
+      'Free trial length in days granted to new stores on this plan.',
     example: 14,
   })
   @IsOptional()
@@ -345,7 +349,9 @@ export class SubscriptionResponseDto {
   @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
   gracePeriodEndsAt?: Date;
 
-  @ApiPropertyOptional({ description: 'Whether the store is in restricted mode' })
+  @ApiPropertyOptional({
+    description: 'Whether the store is in restricted mode',
+  })
   restricted: boolean;
 
   @ApiPropertyOptional({ description: 'Days remaining in grace period' })

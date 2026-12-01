@@ -18,7 +18,12 @@ export interface PaginatedResult<T> {
   metadata: PaginationMetadata;
 }
 
-export function serviceResponse({ message, data, status, metadata }: ObjectReturnType) {
+export function serviceResponse({
+  message,
+  data,
+  status,
+  metadata,
+}: ObjectReturnType) {
   return { message, data, status, metadata };
 }
 

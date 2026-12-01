@@ -124,7 +124,11 @@ export function loginWelcomeTemplate({
 
   return {
     subject: `Welcome back to ${BRAND.name}`,
-    html: layout({ title: 'Welcome back', preview: `Hello ${safeName}, you just signed in to your ${BRAND.name} account as ${safeRole}.`, bodyHtml }),
+    html: layout({
+      title: 'Welcome back',
+      preview: `Hello ${safeName}, you just signed in to your ${BRAND.name} account as ${safeRole}.`,
+      bodyHtml,
+    }),
   };
 }
 
@@ -183,7 +187,11 @@ export function storeVerificationTemplate({
 
   return {
     subject: `Activate your ${safeStore} store — code ${code}`,
-    html: layout({ title: 'Activate your store', preview: `Your ${safeStore} activation code is ${code}`, bodyHtml }),
+    html: layout({
+      title: 'Activate your store',
+      preview: `Your ${safeStore} activation code is ${code}`,
+      bodyHtml,
+    }),
   };
 }
 
@@ -245,7 +253,11 @@ export function storeActivatedTemplate({
 
   return {
     subject: `${safeStore} is now active — add staff and start selling`,
-    html: layout({ title: 'Store activated', preview: `Your ${safeStore} store has been activated. Add staff and start selling.`, bodyHtml }),
+    html: layout({
+      title: 'Store activated',
+      preview: `Your ${safeStore} store has been activated. Add staff and start selling.`,
+      bodyHtml,
+    }),
   };
 }
 
@@ -312,7 +324,11 @@ export function staffCredentialsTemplate({
 
   return {
     subject: `Your ${safeStore} staff account — username ${username}`,
-    html: layout({ title: 'Staff Account Created', preview: `You've been added to ${safeStore}. Your temporary password is ${password}.`, bodyHtml }),
+    html: layout({
+      title: 'Staff Account Created',
+      preview: `You've been added to ${safeStore}. Your temporary password is ${password}.`,
+      bodyHtml,
+    }),
   };
 }
 
@@ -371,7 +387,11 @@ export function paymentFailureEmailTemplate({
 
   return {
     subject: `Payment failed for ${safeStore} — update your payment method`,
-    html: layout({ title: 'Payment failed', preview: `Your payment for ${safeStore} failed. You have 3 days to update your payment method before restricted mode.`, bodyHtml }),
+    html: layout({
+      title: 'Payment failed',
+      preview: `Your payment for ${safeStore} failed. You have 3 days to update your payment method before restricted mode.`,
+      bodyHtml,
+    }),
   };
 }
 
@@ -420,7 +440,11 @@ export function trialExpiryEmailTemplate({
 
   return {
     subject: `Free trial expired for ${safeStore} — subscribe to continue`,
-    html: layout({ title: 'Trial expired', preview: `Your free trial for ${safeStore} has expired. Subscribe to a paid plan to continue.`, bodyHtml }),
+    html: layout({
+      title: 'Trial expired',
+      preview: `Your free trial for ${safeStore} has expired. Subscribe to a paid plan to continue.`,
+      bodyHtml,
+    }),
   };
 }
 
@@ -462,7 +486,11 @@ export function trialEndingSoonEmailTemplate({
 
   return {
     subject: `Free trial ending soon for ${safeStore} — 5 days left`,
-    html: layout({ title: 'Trial ending soon', preview: `Your free trial for ${safeStore} ends in 5 days. Subscribe to continue.`, bodyHtml }),
+    html: layout({
+      title: 'Trial ending soon',
+      preview: `Your free trial for ${safeStore} ends in 5 days. Subscribe to continue.`,
+      bodyHtml,
+    }),
   };
 }
 
@@ -495,9 +523,10 @@ export function inventoryAdjustmentCodeTemplate({
     timeStyle: 'short',
   });
 
-  const detailLine = adjustmentType === 'SET'
-    ? `New stock count: <strong style="color:${BRAND.accent};">${newQuantity}</strong>`
-    : `Quantity change: <strong style="color:${BRAND.accent};">${quantity}</strong> units`;
+  const detailLine =
+    adjustmentType === 'SET'
+      ? `New stock count: <strong style="color:${BRAND.accent};">${newQuantity}</strong>`
+      : `Quantity change: <strong style="color:${BRAND.accent};">${quantity}</strong> units`;
 
   const button = appUrl
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;">
@@ -533,6 +562,10 @@ export function inventoryAdjustmentCodeTemplate({
 
   return {
     subject: `Inventory adjustment code for ${safeProduct}`,
-    html: layout({ title: 'Inventory adjustment code', preview: `Your verification code for inventory adjustment is ${code}`, bodyHtml }),
+    html: layout({
+      title: 'Inventory adjustment code',
+      preview: `Your verification code for inventory adjustment is ${code}`,
+      bodyHtml,
+    }),
   };
 }
