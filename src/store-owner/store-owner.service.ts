@@ -1272,7 +1272,7 @@ export class StoreOwnerService {
     if (!store) throw new NotFoundException('Store not found');
 
     const staffWhere: Prisma.UserWhereInput = {
-      storeId,
+      storeId: store.id,
       role: {
         in: [
           UserRole.CASHIER,
@@ -1302,17 +1302,21 @@ export class StoreOwnerService {
         this.prisma.user.count({ where: staffWhere }),
         this.prisma.user.count({ where: { ...staffWhere, active: true } }),
         this.prisma.user.count({
-          where: { storeId, role: UserRole.CASHIER, active: true },
+          where: { storeId: store.id, role: UserRole.CASHIER, active: true },
         }),
         this.prisma.user.count({
           where: {
-            storeId,
+            storeId: store.id,
             role: UserRole.INVENTORY_MANAGER,
             active: true,
           },
         }),
         this.prisma.user.count({
-          where: { storeId, role: UserRole.ACCOUNTANT, active: true },
+          where: {
+            storeId: store.id,
+            role: UserRole.ACCOUNTANT,
+            active: true,
+          },
         }),
       ]);
 
@@ -1337,7 +1341,7 @@ export class StoreOwnerService {
         if (s.role === UserRole.CASHIER) {
           const agg = await this.prisma.sale.aggregate({
             where: {
-              storeId,
+              storeId: store.id,
               userId: s.id,
               createdAt: { gte: start },
               status: SaleStatus.COMPLETED,

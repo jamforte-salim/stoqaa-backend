@@ -22,6 +22,7 @@ import {
   PlanResponseDto,
   UpdatePlanDto,
 } from '@app/dto';
+import { STAFF_ROLE_LABELS } from '@app/enum';
 import { PrismaService, MailService, serviceResponse } from '@app/service';
 import { PaystackService } from './paystack.service';
 
@@ -299,35 +300,54 @@ export class SubscriptionService {
   async getSubscriptionForStore(storeId: string) {
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
-      select: { ownerId: true },
+      select: {
+        ownerId: true,
+        business: { select: { ownerId: true } },
+      },
     });
-    if (!store?.ownerId) return null;
-    return this.getSubscription(store.ownerId);
+    const ownerId = store?.business.ownerId ?? store?.ownerId;
+    if (!ownerId) return null;
+    return this.getSubscription(ownerId);
   }
 
   /** Whether another active seat of `role` may be added to the store. */
   async canAddSeat(storeId: string, role: UserRole): Promise<boolean> {
+    return (await this.getSeatLimitMessage(storeId, role)) === null;
+  }
+
+  private async getSeatLimitMessage(
+    storeId: string,
+    role: UserRole,
+  ): Promise<string | null> {
     const sub = await this.getSubscriptionForStore(storeId);
-    if (!sub) return true; // not gated when no subscription exists
-    if (sub.status === SubscriptionStatus.RESTRICTED) return false;
+    if (!sub) return null;
+
+    const roleLabel = STAFF_ROLE_LABELS[role]?.label ?? role;
+    const roleArticle = /^[aeiou]/i.test(roleLabel) ? 'an' : 'a';
+    if (sub.status === SubscriptionStatus.RESTRICTED) {
+      return `Your ${sub.plan.name} plan is restricted. Review your subscription or upgrade before adding ${roleArticle} ${roleLabel}.`;
+    }
+
     const seats = (sub.plan.seats ?? {}) as Record<string, number>;
     const limit = seats[role as string];
-    if (limit === undefined || limit === null) return true; // unlimited
-    if (limit <= 0) return false;
+    if (limit === undefined || limit === null) return null;
+    if (limit <= 0) {
+      return `Your ${sub.plan.name} plan does not include ${roleLabel} seats. Upgrade your plan to add ${roleArticle} ${roleLabel}.`;
+    }
+
     const active = await this.prisma.user.count({
       where: { storeId, role, active: true },
     });
-    return active < limit;
+    if (active >= limit) {
+      return `Your ${sub.plan.name} plan includes ${limit} ${roleLabel} seat${limit === 1 ? '' : 's'}, and ${active} ${active === 1 ? 'is' : 'are'} currently in use. Upgrade your plan to add another ${roleLabel}.`;
+    }
+    return null;
   }
 
   /** Throws when the seat limit for `role` is reached. */
   async assertCanAddSeat(storeId: string, role: UserRole): Promise<void> {
-    const ok = await this.canAddSeat(storeId, role);
-    if (!ok) {
-      throw new ForbiddenException(
-        `Seat limit reached for ${role}. Upgrade the plan to add more staff.`,
-      );
-    }
+    const message = await this.getSeatLimitMessage(storeId, role);
+    if (message) throw new ForbiddenException(message);
   }
 
   /** Whether a gated feature is enabled for the store's plan. */

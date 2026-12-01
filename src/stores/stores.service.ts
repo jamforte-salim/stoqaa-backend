@@ -99,7 +99,8 @@ export class StoresService {
     location: string,
   ) {
     const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
+      where: { storeId },
+      include: { business: { select: { ownerId: true } } },
     });
     if (!store) throw new NotFoundException('Store not found');
     const loc = location || store.location || store.name;
@@ -391,7 +392,7 @@ export class StoresService {
     }
 
     const updated = await this.prisma.store.update({
-      where: { id: storeId },
+      where: { storeId },
       data: {
         ...(neonConnectionString
           ? {
@@ -703,8 +704,8 @@ export class StoresService {
   }
 
   private async requireStoreForStaff(actor: AuthUser, storeId: string) {
-    const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
+    const store = await this.prisma.store.findFirst({
+      where: { OR: [{ id: storeId }, { storeId }] },
       include: { business: { select: { ownerId: true } } },
     });
     if (!store) throw new NotFoundException('Store not found');
