@@ -271,7 +271,7 @@ export class StoreOwnerController {
   @ApiOperation({ summary: 'List my businesses and their stores' })
   @ApiOkResponse({ type: BusinessListResponseDto })
   listBusinesses(@CurrentUser() user: AuthUser) {
-    return this.owner.listBusinesses(user);
+    return this.owner.listBusinesses(user, new PaginationDto());
   }
 
   @Get('businesses/:id')
@@ -302,9 +302,9 @@ export class StoreOwnerController {
   @ApiQuery({ name: 'businessId', required: false, type: String })
   listStores(
     @CurrentUser() user: AuthUser,
-    @Query('businessId') businessId?: string,
+    @Query() query: PaginationDto,
   ) {
-    return this.owner.listStores(user, businessId);
+    return this.owner.listStores(user, query);
   }
 
   @Get('stores/preview-id')
@@ -405,10 +405,9 @@ export class StoreOwnerController {
   })
   allStaff(
     @CurrentUser() user: AuthUser,
-    @Query('businessId') businessId?: string,
-    @Query('active') active?: boolean,
+    @Query() query: PaginationDto,
   ) {
-    return this.owner.listAllStaff(user, businessId, active);
+    return this.owner.listAllStaff(user, query);
   }
 
   @Get('stores/:storeId/staff/preview')

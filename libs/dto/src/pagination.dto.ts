@@ -39,6 +39,11 @@ export class PaginationDto {
   })
   @IsBoolean()
   active?: boolean;
+
+  @ApiPropertyOptional({ description: 'Filter adjustments by product ID' })
+  @IsOptional()
+  @IsString()
+  productId?: string;
 }
 
 /** Standard pagination metadata returned at the top-level `metadata` field. */

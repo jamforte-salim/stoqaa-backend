@@ -39,6 +39,7 @@ import {
   InvManagerStockAdjustPreviewResponseDto,
   InvManagerStockAdjustedResponseDto,
   InvManagerClockStatusResponseDto,
+  PaginationDto,
 } from '@app/dto';
 import { InventoryManagerService } from './inventory-manager.service';
 
@@ -99,8 +100,11 @@ export class InventoryManagerController {
 
   @Get('products/low-stock')
   @ApiOperation({ summary: 'Products at or below low-stock threshold' })
-  listLowStock(@CurrentUser() user: AuthUser, @Query('limit') limit?: string) {
-    return this.inv.listLowStock(user, limit ? Number(limit) : undefined);
+  listLowStock(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationDto,
+  ) {
+    return this.inv.listLowStock(user, query);
   }
 
   @Get('products/:id')
@@ -233,8 +237,8 @@ export class InventoryManagerController {
   @ApiQuery({ name: 'productId', required: false, type: String })
   adjustments(
     @CurrentUser() user: AuthUser,
-    @Query('productId') productId?: string,
+    @Query() query: PaginationDto,
   ) {
-    return this.inv.listAdjustments(user, productId);
+    return this.inv.listAdjustments(user, query.productId, query);
   }
 }

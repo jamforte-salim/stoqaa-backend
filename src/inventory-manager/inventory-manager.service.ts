@@ -13,6 +13,7 @@ import {
   InventoryManagerProductQueryDto,
   RequestAdjustmentCodeDto,
   UpdateProductDto,
+  PaginationDto,
 } from '@app/dto';
 import {
   PrismaService,
@@ -233,26 +234,24 @@ export class InventoryManagerService {
       );
   }
 
-  async listLowStock(user: AuthUser, page = 1, limit = 50) {
+  async listLowStock(user: AuthUser, query: PaginationDto) {
     const storeId = this.storeId(user);
-    const items = await this.analytics.listLowStockProducts(
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 50;
+    const { items, total } = await this.analytics.listLowStockProducts(
       storeId,
-      (page - 1) * limit + limit,
-    );
-    const data = items.slice((page - 1) * limit, page * limit);
-    const total = await this.prisma.inventory.count({
-      where: {
-        storeId,
-        product: { active: true },
-        quantity: { lte: 0 },
-      },
-    });
-    return paginatedServiceResponse({
-      message: 'Low stock products',
-      data,
-      total,
       page,
       limit,
+    );
+    return serviceResponse({
+      message: 'Low stock products',
+      data: { items, count: total },
+      metadata: {
+        currentPage: page,
+        totalPage: total === 0 ? 0 : Math.ceil(total / limit),
+        limit,
+        total,
+      },
     });
   }
 
@@ -301,8 +300,12 @@ export class InventoryManagerService {
     return this.inventory.requestAdjustmentCode(actor, dto);
   }
 
-  listAdjustments(user: AuthUser, productId?: string, page = 1, limit = 20) {
-    return this.inventory.listAdjustments(user, productId, page, limit);
+  listAdjustments(
+    user: AuthUser,
+    productId: string | undefined,
+    query: PaginationDto,
+  ) {
+    return this.inventory.listAdjustments(user, productId, query);
   }
 
   private async buildSummary(storeId: string) {

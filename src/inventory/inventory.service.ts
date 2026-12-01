@@ -1,15 +1,7 @@
 import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { InventoryAdjustmentType, Prisma, UserRole } from '@prisma/client';
-
-import {
   PrismaService,
   isAdmin,
+  paginatedServiceResponse,
   serviceResponse,
   MailService,
 } from '@app/service';
@@ -18,10 +10,22 @@ import {
   AdjustStockDto,
   LowStockQueryDto,
   RequestAdjustmentCodeDto,
+  PaginationDto,
 } from '@app/dto';
+
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+
+import { InventoryAdjustmentType, Prisma, UserRole } from '@prisma/client';
+
+import { DualWriteService } from '../stores/dual-write.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
 import { UsersService } from '../users/users.service';
-import { DualWriteService } from '../stores/dual-write.service';
 
 @Injectable()
 export class InventoryService {
@@ -302,20 +306,36 @@ export class InventoryService {
     });
   }
 
-  async listAdjustments(user: AuthUser, productId?: string) {
+  async listAdjustments(
+    user: AuthUser,
+    productId?: string,
+    query: PaginationDto = {},
+  ) {
     const where: Prisma.InventoryAdjustmentWhereInput = {
       storeId: this.storeId(user),
       ...(productId ? { productId } : {}),
     };
-    const data = await this.prisma.inventoryAdjustment.findMany({
-      where,
-      include: {
-        product: true,
-        user: { select: { id: true, name: true, role: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const [data, total] = await Promise.all([
+      this.prisma.inventoryAdjustment.findMany({
+        where,
+        include: {
+          product: true,
+          user: { select: { id: true, name: true, role: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.inventoryAdjustment.count({ where }),
+    ]);
+    return paginatedServiceResponse({
+      message: 'Adjustments retrieved',
+      data,
+      total,
+      page,
+      limit,
     });
-    return serviceResponse({ message: 'Adjustments retrieved', data });
   }
 }

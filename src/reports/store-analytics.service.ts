@@ -266,7 +266,7 @@ export class StoreAnalyticsService {
     };
   }
 
-  async listLowStockProducts(storeId: string, limit = 50) {
+  async listLowStockProducts(storeId: string, page = 1, limit = 50) {
     const rows = await this.prisma.inventory.findMany({
       where: { storeId, product: { active: true } },
       include: {
@@ -283,11 +283,11 @@ export class StoreAnalyticsService {
       orderBy: { quantity: 'asc' },
     });
 
-    const items = rows
-      .filter(
-        (r) => r.quantity <= 0 || r.quantity <= r.product.lowStockThreshold,
-      )
-      .slice(0, limit)
+    const lowStockRows = rows.filter(
+      (r) => r.quantity <= 0 || r.quantity <= r.product.lowStockThreshold,
+    );
+    const items = lowStockRows
+      .slice((page - 1) * limit, page * limit)
       .map((r) => ({
         productId: r.product.id,
         name: r.product.name,
@@ -298,7 +298,7 @@ export class StoreAnalyticsService {
         stockStatus: r.quantity <= 0 ? 'out_of_stock' : 'low_stock',
       }));
 
-    return items;
+    return { items, total: lowStockRows.length };
   }
 
   async listTransactions(

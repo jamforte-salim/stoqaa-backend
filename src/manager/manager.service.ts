@@ -267,7 +267,10 @@ export class ManagerService {
         : {}),
     };
 
-    const [overview, staff] = await Promise.all([
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const [overview, staff, total] = await Promise.all([
       this.staffOverviewCounts(storeId),
       this.prisma.user.findMany({
         where,
@@ -282,7 +285,10 @@ export class ManagerService {
           phone: true,
         },
         orderBy: { name: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
       }),
+      this.prisma.user.count({ where }),
     ]);
 
     const members = await Promise.all(
@@ -304,9 +310,12 @@ export class ManagerService {
       }),
     );
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Staff list',
       data: { overview, members },
+      total,
+      page,
+      limit,
     });
   }
 
@@ -481,17 +490,23 @@ export class ManagerService {
         : {}),
     };
 
-    const rows = await this.prisma.inventory.findMany({
-      where,
-      include: { product: true },
-      orderBy: { product: { name: 'asc' } },
-      skip,
-      take: limit,
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.inventory.findMany({
+        where,
+        include: { product: true },
+        orderBy: { product: { name: 'asc' } },
+        skip,
+        take: limit,
+      }),
+      this.prisma.inventory.count({ where }),
+    ]);
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Products',
       data: rows.map((r) => this.mapInventoryRow(r)),
+      total,
+      page,
+      limit,
     });
   }
 
