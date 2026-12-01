@@ -428,7 +428,7 @@ export class StoresService {
     }
 
     const existing = await this.prisma.store.findUnique({
-      where: { id: storeId },
+      where: { storeId },
       include: { business: { select: { ownerId: true } } },
     });
     if (!existing) throw new NotFoundException('Store not found');

@@ -87,9 +87,7 @@ export class StoreOwnerService {
   ) {
     const stores = await this.ownedStoreIds(user, opts.businessId);
     if (opts.storeId) {
-      const store = stores.find(
-        (s) => s.storeId === opts.storeId,
-      );
+      const store = stores.find((s) => s.storeId === opts.storeId);
       if (!store) throw new NotFoundException('Store not found');
       return { stores: [store], storeIds: [store.id] };
     }
@@ -385,7 +383,7 @@ export class StoreOwnerService {
     this.assertOwner(user);
     await this.assertOwnsStore(user, storeId);
     const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
+      where: { storeId },
       select: { id: true },
     });
     const settings = await this.prisma.settings.findUnique({
@@ -405,7 +403,7 @@ export class StoreOwnerService {
     this.assertOwner(user);
     await this.assertOwnsStore(user, storeId);
     const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
+      where: { storeId },
       select: { id: true },
     });
     const settings = await this.prisma.settings.upsert({
@@ -592,7 +590,7 @@ export class StoreOwnerService {
   ) {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
+      where: { storeId },
       select: { id: true, ownerId: true, storeId: true },
     });
     if (!store || (!isAdmin(user) && store.ownerId !== user.id)) {
@@ -1035,7 +1033,7 @@ export class StoreOwnerService {
 
   private async assertOwnsStore(user: AuthUser, storeId: string) {
     const store = await this.prisma.store.findFirst({
-      where: { id: storeId, ...this.ownerScope(user) },
+      where: { storeId, ...this.ownerScope(user) },
     });
     if (!store) throw new NotFoundException('Store not found');
     return store;
@@ -1268,7 +1266,7 @@ export class StoreOwnerService {
   ) {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
+      where: { storeId },
       select: { id: true, name: true },
     });
     if (!store) throw new NotFoundException('Store not found');
@@ -1428,16 +1426,8 @@ export class StoreOwnerService {
     return this.stores.getRoles();
   }
 
-  previewStaffUsername(
-    storeId: string,
-    fullName: string,
-    location?: string,
-  ) {
-    return this.stores.previewStaffUsername(
-      storeId,
-      fullName,
-      location ?? '',
-    );
+  previewStaffUsername(storeId: string, fullName: string, location?: string) {
+    return this.stores.previewStaffUsername(storeId, fullName, location ?? '');
   }
 
   private async aggregateStores(storeIds: string[], from: Date, to: Date) {
