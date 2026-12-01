@@ -250,7 +250,7 @@ export class StoreOwnerService {
 
     const storeRows = stores.map((s) => ({
       id: s.id,
-      storeId: s.id,
+      storeId: s.organizationId,
       name: s.name,
       location: s.location,
       address: s.address,
@@ -467,7 +467,7 @@ export class StoreOwnerService {
         where: saleWhere(range.start, end),
         include: {
           user: { select: { name: true } },
-          store: { select: { id: true, name: true } },
+          store: { select: { id: true, name: true, organizationId: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 8,
@@ -491,7 +491,7 @@ export class StoreOwnerService {
         },
         include: {
           user: { select: { name: true } },
-          store: { select: { id: true, name: true } },
+          store: { select: { id: true, name: true, organizationId: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 5,
@@ -557,7 +557,7 @@ export class StoreOwnerService {
           category: e.category,
           description: e.description,
           storeName: e.store.name,
-          storeId: e.store.id,
+          storeId: e.store.organizationId,
           recordedBy: e.user.name,
           createdAt: e.createdAt,
         })),
@@ -569,7 +569,7 @@ export class StoreOwnerService {
           totalAmount: Number(s.totalAmount),
           cashierName: s.user.name,
           storeName: s.store.name,
-          storeId: s.store.id,
+          storeId: s.store.organizationId,
           time: formatTime(s.createdAt),
         })),
         storeBreakdown: storeAggs.map((a) => {
@@ -594,7 +594,7 @@ export class StoreOwnerService {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
-      select: { id: true, ownerId: true },
+      select: { id: true, ownerId: true, organizationId: true },
     });
     if (!store || (!isAdmin(user) && store.ownerId !== user.id)) {
       throw new ForbiddenException('Store not found');
@@ -671,7 +671,7 @@ export class StoreOwnerService {
 
     const st = await this.prisma.store.findUnique({
       where: { id: store.id },
-      select: { id: true, name: true },
+      select: { id: true, name: true, organizationId: true },
     });
 
     return serviceResponse({
@@ -679,7 +679,7 @@ export class StoreOwnerService {
       data: {
         period,
         periodLabel: range.label,
-        storeId: store.id,
+        storeId: store.organizationId,
         totalRevenue: {
           value: current.revenue,
           changePercent: percentChange(current.revenue, previous.revenue),
@@ -721,7 +721,7 @@ export class StoreOwnerService {
           category: e.category,
           description: e.description,
           storeName: st!.name,
-          storeId: st!.id,
+          storeId: st!.organizationId,
           recordedBy: e.user.name,
           createdAt: e.createdAt,
         })),
@@ -733,7 +733,7 @@ export class StoreOwnerService {
           totalAmount: Number(s.totalAmount),
           cashierName: s.user.name,
           storeName: st!.name,
-          storeId: st!.id,
+          storeId: st!.organizationId,
           time: formatTime(s.createdAt),
         })),
       },
@@ -828,7 +828,7 @@ export class StoreOwnerService {
         where,
         include: {
           user: { select: { name: true } },
-          store: { select: { id: true, name: true } },
+          store: { select: { id: true, name: true, organizationId: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -844,7 +844,7 @@ export class StoreOwnerService {
       category: e.category,
       description: e.description,
       storeName: e.store.name,
-      storeId: e.store.id,
+      storeId: e.store.organizationId,
       recordedBy: e.user.name,
       createdAt: e.createdAt,
     }));
@@ -1105,7 +1105,7 @@ export class StoreOwnerService {
           message: 'Stores retrieved',
           data: stores.map((s) => ({
             id: s.id,
-            storeId: s.id,
+            storeId: s.organizationId,
             name: s.name,
             location: s.location,
             address: s.address,

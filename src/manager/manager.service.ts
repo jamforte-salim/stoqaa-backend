@@ -117,7 +117,7 @@ export class ManagerService {
         store: {
           id: store.id,
           name: store.name,
-          storeId: store.id,
+          storeId: store.organizationId,
           location: store.location,
           address: store.address,
         },

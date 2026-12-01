@@ -49,6 +49,7 @@ export class CashierService {
         select: {
           id: true,
           name: true,
+          organizationId: true,
           address: true,
           currency: true,
         },
@@ -72,7 +73,7 @@ export class CashierService {
       data: {
         store: {
           name: store.name,
-          storeId: store.id,
+          storeId: store.organizationId,
           address: store.address,
           currency: settings?.currency ?? store.currency,
         },
