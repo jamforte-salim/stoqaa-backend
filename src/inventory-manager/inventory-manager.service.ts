@@ -14,7 +14,11 @@ import {
   RequestAdjustmentCodeDto,
   UpdateProductDto,
 } from '@app/dto';
-import { PrismaService, serviceResponse } from '@app/service';
+import {
+  PrismaService,
+  paginatedServiceResponse,
+  serviceResponse,
+} from '@app/service';
 import { InventoryService } from '../inventory/inventory.service';
 import { ProductsService } from '../products/products.service';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
@@ -157,17 +161,23 @@ export class InventoryManagerService {
         : {}),
     };
 
-    const rows = await this.prisma.inventory.findMany({
-      where,
-      include: { product: true },
-      orderBy: { product: { name: 'asc' } },
-      skip,
-      take: limit,
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.inventory.findMany({
+        where,
+        include: { product: true },
+        orderBy: { product: { name: 'asc' } },
+        skip,
+        take: limit,
+      }),
+      this.prisma.inventory.count({ where }),
+    ]);
 
-    return serviceResponse({
+    return paginatedServiceResponse({
       message: 'Products retrieved',
       data: rows.map((r) => this.mapRow(r)),
+      total,
+      page,
+      limit,
     });
   }
 
@@ -223,15 +233,26 @@ export class InventoryManagerService {
       );
   }
 
-  async listLowStock(user: AuthUser, limit?: number) {
+  async listLowStock(user: AuthUser, page = 1, limit = 50) {
     const storeId = this.storeId(user);
     const items = await this.analytics.listLowStockProducts(
       storeId,
-      limit ?? 50,
+      (page - 1) * limit + limit,
     );
-    return serviceResponse({
+    const data = items.slice((page - 1) * limit, page * limit);
+    const total = await this.prisma.inventory.count({
+      where: {
+        storeId,
+        product: { active: true },
+        quantity: { lte: 0 },
+      },
+    });
+    return paginatedServiceResponse({
       message: 'Low stock products',
-      data: { items, count: items.length },
+      data,
+      total,
+      page,
+      limit,
     });
   }
 
@@ -280,8 +301,8 @@ export class InventoryManagerService {
     return this.inventory.requestAdjustmentCode(actor, dto);
   }
 
-  listAdjustments(user: AuthUser, productId?: string) {
-    return this.inventory.listAdjustments(user, productId);
+  listAdjustments(user: AuthUser, productId?: string, page = 1, limit = 20) {
+    return this.inventory.listAdjustments(user, productId, page, limit);
   }
 
   private async buildSummary(storeId: string) {
