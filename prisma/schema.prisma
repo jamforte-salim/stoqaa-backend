@@ -124,10 +124,10 @@ model Business {
 model Store {
   id               String   @id @default(uuid())
   businessId       String
-  // Human-friendly organization id staff use to log in (e.g. "SQAA-0123").
-  organizationId   String   @unique
+  // Human-friendly store id staff use to log in (e.g. "Vict-4821").
+  storeId   String   @unique
   name             String
-  // Short location label used in organizationId / username generation (e.g. "VI", "Lekki").
+  // Short location label used in store id generation (e.g. "VI", "Lekki").
   location         String?
   address          String?
   phone            String?

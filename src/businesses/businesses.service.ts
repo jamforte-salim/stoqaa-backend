@@ -108,7 +108,7 @@ export class BusinessesService {
       data: {
         ...business,
         nextStep: 'CREATE_STORE',
-        hint: 'Create your first store location; each store receives a unique organizationId for staff login.',
+        hint: 'Create your first store location; each store receives a unique storeId for staff login.',
       },
     });
   }
@@ -121,7 +121,7 @@ export class BusinessesService {
         stores: {
           select: {
             id: true,
-            organizationId: true,
+            storeId: true,
             name: true,
             location: true,
             address: true,
@@ -197,7 +197,7 @@ export class BusinessesService {
       where: { businessId },
       select: {
         id: true,
-        organizationId: true,
+        storeId: true,
         name: true,
         location: true,
         address: true,

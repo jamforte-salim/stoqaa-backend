@@ -78,18 +78,18 @@ export class StoresService {
       where: { id: businessId },
     });
     if (!business) throw new NotFoundException('Business not found');
-    let organizationId = generateOrganizationId(business.name);
+    let storeId = generateOrganizationId(business.name);
     let attempts = 0;
     while (
-      (await this.prisma.store.findUnique({ where: { organizationId } })) &&
+      (await this.prisma.store.findUnique({ where: { storeId } })) &&
       attempts < 20
     ) {
-      organizationId = generateOrganizationId(business.name);
+      storeId = generateOrganizationId(business.name);
       attempts++;
     }
     return serviceResponse({
       message: 'Organization ID preview',
-      data: { organizationId },
+      data: { storeId },
     });
   }
 
@@ -121,13 +121,13 @@ export class StoresService {
     );
 
     const storeName = data.name;
-    let organizationId = generateOrganizationId(storeName);
+    let storeId = generateOrganizationId(storeName);
     let attempts = 0;
     while (
-      (await this.prisma.store.findUnique({ where: { organizationId } })) &&
+      (await this.prisma.store.findUnique({ where: { storeId } })) &&
       attempts < 30
     ) {
-      organizationId = generateOrganizationId(storeName);
+      storeId = generateOrganizationId(storeName);
       attempts++;
     }
 
@@ -136,7 +136,7 @@ export class StoresService {
     const store = await this.prisma.store.create({
       data: {
         ...rest,
-        organizationId,
+        storeId,
         businessId,
         ownerId: isAdmin(user) ? business.ownerId : user.id,
         settings: { create: { currency: data.currency } },
@@ -730,7 +730,7 @@ export class StoresService {
    */
   async exportStoreData(
     actor: AuthUser,
-    organizationId: string,
+    storeId: string,
     type:
       | 'products'
       | 'sales'
@@ -740,7 +740,7 @@ export class StoresService {
       | 'all' = 'all',
   ): Promise<string> {
     const store = await this.prisma.store.findUnique({
-      where: { organizationId },
+      where: { storeId },
       include: { business: { select: { ownerId: true } } },
     });
     if (!store) throw new NotFoundException('Store not found');

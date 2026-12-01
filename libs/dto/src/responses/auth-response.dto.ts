@@ -67,7 +67,7 @@ export class OwnerLocationDto {
   id: string;
 
   @ApiProperty({ example: 'BLELAG4821' })
-  organizationId: string;
+  storeId: string;
 
   @ApiProperty({ example: 'Lagos — Victoria Island' })
   name: string;
@@ -98,14 +98,14 @@ export class SwitchLocationDataDto extends AuthTokensDataDto {
     type: 'object',
     properties: {
       id: { type: 'number' },
-      organizationId: { type: 'string' },
+      storeId: { type: 'string' },
       name: { type: 'string' },
       location: { type: 'string' },
     },
   })
   store: {
     id: string;
-    organizationId: string;
+    storeId: string;
     name: string;
     location: string | null;
   };

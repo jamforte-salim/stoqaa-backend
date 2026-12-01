@@ -142,7 +142,7 @@ export class AdminOrdersQueryDto {
   @ApiPropertyOptional({ example: 'BLELAG4821' })
   @IsOptional()
   @IsString()
-  organizationId?: string;
+  storeId?: string;
 
   @ApiPropertyOptional({ enum: SaleStatus })
   @IsOptional()
@@ -201,11 +201,6 @@ export class AdminProductsQueryDto {
   @IsOptional()
   @IsString()
   storeId?: string;
-
-  @ApiPropertyOptional({ example: 'BLELAG4821' })
-  @IsOptional()
-  @IsString()
-  organizationId?: string;
 
   @ApiPropertyOptional({ description: 'Only low-stock products' })
   @IsOptional()

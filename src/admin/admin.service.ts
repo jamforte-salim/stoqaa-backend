@@ -460,7 +460,7 @@ export class AdminService {
           stores: {
             select: {
               id: true,
-              organizationId: true,
+              storeId: true,
               name: true,
               location: true,
               address: true,
@@ -493,7 +493,7 @@ export class AdminService {
       storeCount: b._count.stores,
       stores: b.stores.map((s) => ({
         id: s.id,
-        organizationId: s.organizationId,
+        storeId: s.storeId,
         name: s.name,
         location: s.location,
         address: s.address,
@@ -544,7 +544,7 @@ export class AdminService {
             activeStore: {
               select: {
                 id: true,
-                organizationId: true,
+                storeId: true,
                 name: true,
                 location: true,
               },
@@ -594,8 +594,7 @@ export class AdminService {
         lastLoginAt: member.lastLoginAt,
         createdAt: member.createdAt,
         signInPinConfigured: Boolean(member.signInPinHash),
-        storeId: store.id,
-        organizationId: store.organizationId,
+        storeId: store.storeId,
         storeName: store.name,
         storeLocation: store.location,
       })),
@@ -658,7 +657,7 @@ export class AdminService {
         ? {
             OR: [
               { name: { contains: search, mode: 'insensitive' } },
-              { organizationId: { contains: search, mode: 'insensitive' } },
+              { storeId: { contains: search, mode: 'insensitive' } },
               { location: { contains: search, mode: 'insensitive' } },
             ],
           }
@@ -691,7 +690,7 @@ export class AdminService {
 
     const items = rows.map((s) => ({
       id: s.id,
-      organizationId: s.organizationId,
+      storeId: s.storeId,
       name: s.name,
       location: s.location,
       active: s.active,
@@ -752,7 +751,7 @@ export class AdminService {
           select: {
             id: true,
             name: true,
-            organizationId: true,
+            storeId: true,
             business: { select: { id: true, name: true } },
           },
         },
@@ -793,9 +792,9 @@ export class AdminService {
     const search = query.search?.trim();
 
     let storeId = query.storeId;
-    if (query.organizationId) {
+    if (query.storeId) {
       const store = await this.prisma.store.findUnique({
-        where: { organizationId: query.organizationId },
+        where: { storeId: query.storeId },
         select: { id: true },
       });
       if (!store) {
@@ -818,7 +817,7 @@ export class AdminService {
         },
         include: {
           product: true,
-          store: { select: { name: true, organizationId: true } },
+          store: { select: { name: true, storeId: true } },
         },
         orderBy: { quantity: 'asc' },
       });
@@ -872,7 +871,7 @@ export class AdminService {
         where,
         include: {
           inventory: true,
-          store: { select: { name: true, organizationId: true } },
+          store: { select: { name: true, storeId: true } },
         },
         orderBy: { name: 'asc' },
         skip,
@@ -901,7 +900,7 @@ export class AdminService {
     active: boolean;
     lowStockThreshold: number;
     inventory: { quantity: number } | null;
-    store: { name: string; organizationId: string };
+    store: { name: string; storeId: string };
   }) {
     const stock = p.inventory?.quantity ?? 0;
     const stockStatus =
@@ -919,17 +918,17 @@ export class AdminService {
       active: p.active,
       stockStatus,
       storeName: p.store.name,
-      organizationId: p.store.organizationId,
+      storeId: p.store.storeId,
     };
   }
 
   private async resolveStoreIds(query: {
     businessId?: string;
-    organizationId?: string;
+    storeId?: string;
   }): Promise<string[]> {
-    if (query.organizationId) {
+    if (query.storeId) {
       const store = await this.prisma.store.findUnique({
-        where: { organizationId: query.organizationId },
+        where: { storeId: query.storeId },
         select: { id: true },
       });
       return store ? [store.id] : [];

@@ -73,7 +73,7 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Onboarding progress',
     description:
-      'After register → start free trial (subscribe) → create business (businessId) → create store (organizationId) → add staff.',
+      'After register → start free trial (subscribe) → create business (businessId) → create store (storeId) → add staff.',
   })
   @ApiOkResponse({ type: OnboardingStatusResponseDto })
   onboarding(@CurrentUser() user: AuthUser) {
@@ -84,7 +84,7 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Create business profile (step 3)',
     description:
-      'Provide businessName and ownerName. Returns businessId. Each store location gets its own organizationId when created.',
+      'Provide businessName and ownerName. Returns businessId. Each store location gets its own storeId when created.',
   })
   @ApiCreatedResponse({ type: BusinessCreatedResponseDto })
   createBusiness(
@@ -127,7 +127,7 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Set active store for dashboard filters',
     description:
-      'Pass organizationId to focus one location, or omit/null for all stores. Returns fresh tokens scoped to that store when set.',
+      'Pass storeId to focus one location, or omit/null for all stores. Returns fresh tokens scoped to that store when set.',
   })
   setActiveStore(
     @CurrentUser() user: AuthUser,
@@ -199,7 +199,7 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Paginated orders across owned stores',
     description:
-      'Filter by period, date range, business, store (organizationId), status, or payment method.',
+      'Filter by period, date range, business, store (storeId), status, or payment method.',
   })
   @ApiOkResponse({ type: StoreOwnerOrdersListResponseDto })
   listOrders(
@@ -308,7 +308,7 @@ export class StoreOwnerController {
   }
 
   @Get('stores/preview-id')
-  @ApiOperation({ summary: 'Preview store organizationId before create' })
+  @ApiOperation({ summary: 'Preview store storeId before create' })
   @ApiOkResponse({ type: OrganizationIdPreviewResponseDto })
   @ApiQuery({ name: 'businessId', type: String })
   @ApiQuery({ name: 'location', example: 'VI' })

@@ -120,18 +120,18 @@ export class AuthService {
     // Determine active store context: staff use user.storeId, owners use activeStoreId
     let activeStore: {
       id: string;
-      organizationId: string;
+      storeId: string;
       name: string;
     } | null = null;
     let storeIdForTokens: string | undefined;
     if (user.role === UserRole.STORE_OWNER) {
       const store = await this.prisma.store.findUnique({
         where: { id: user.activeStoreId ?? user.storeId ?? '' },
-        select: { id: true, organizationId: true, name: true },
+        select: { id: true, storeId: true, name: true },
       });
       if (store) {
         activeStore = store;
-        storeIdForTokens = store.organizationId;
+        storeIdForTokens = store.storeId;
       }
     } else {
       storeIdForTokens = user.storeId ?? undefined;
@@ -154,7 +154,7 @@ export class AuthService {
     // Build stores array for store owners
     let stores: Array<{
       id: string;
-      organizationId: string;
+      storeId: string;
       name: string;
       isActivated: boolean;
     }> = [];
@@ -163,7 +163,7 @@ export class AuthService {
         where: { ownerId: user.id },
         select: {
           id: true,
-          organizationId: true,
+          storeId: true,
           name: true,
           verifiedAt: true,
         },
@@ -175,8 +175,8 @@ export class AuthService {
           a.id === activeStoreId ? -1 : b.id === activeStoreId ? 1 : 0,
         )
         .map((s) => ({
-          id: s.organizationId,
-          organizationId: s.organizationId,
+          id: s.storeId,
+          storeId: s.storeId,
           name: s.name,
           isActivated: !!s.verifiedAt,
         }));
@@ -398,14 +398,14 @@ export class AuthService {
         activeStore: {
           select: {
             id: true,
-            organizationId: true,
+            storeId: true,
             name: true,
           },
         },
         store: {
           select: {
             id: true,
-            organizationId: true,
+            storeId: true,
             name: true,
           },
         },
@@ -511,7 +511,7 @@ export class AuthService {
       where: isAdmin(user) ? {} : { ownerId: userId },
       select: {
         id: true,
-        organizationId: true,
+        storeId: true,
         name: true,
         location: true,
         business: { select: { id: true, name: true } },

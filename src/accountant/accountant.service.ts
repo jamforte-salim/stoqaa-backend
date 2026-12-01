@@ -67,7 +67,7 @@ export class AccountantService {
     ] = await Promise.all([
       this.prisma.store.findUnique({
         where: { id: storeId },
-        select: { id: true, name: true, organizationId: true },
+        select: { id: true, name: true, storeId: true },
       }),
       this.prisma.user.findUnique({
         where: { id: user.id },
@@ -109,7 +109,7 @@ export class AccountantService {
         date: new Date().toISOString().split('T')[0],
         store: {
           name: store!.name,
-          storeId: store!.organizationId,
+          storeId: store!.storeId,
         },
         accountant: accountant!,
         period,

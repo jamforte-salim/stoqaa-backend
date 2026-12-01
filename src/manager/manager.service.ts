@@ -117,7 +117,7 @@ export class ManagerService {
         store: {
           id: store.id,
           name: store.name,
-          storeId: store.organizationId,
+          storeId: store.storeId,
           location: store.location,
           address: store.address,
         },
@@ -406,9 +406,9 @@ export class ManagerService {
     return this.prisma.store
       .findUnique({
         where: { id: this.storeId(user) },
-        select: { organizationId: true },
+        select: { storeId: true },
       })
-      .then((s) => this.stores.addMember(user, s!.organizationId, dto));
+      .then((s) => this.stores.addMember(user, s!.storeId, dto));
   }
 
   async clockIn(user: AuthUser) {

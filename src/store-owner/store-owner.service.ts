@@ -76,19 +76,19 @@ export class StoreOwnerService {
         ...this.ownerScope(user),
         ...(businessId ? { businessId } : {}),
       },
-      select: { id: true, organizationId: true, name: true, businessId: true },
+      select: { id: true, storeId: true, name: true, businessId: true },
     });
     return stores;
   }
 
   private async resolveStoreScope(
     user: AuthUser,
-    opts: { businessId?: string; organizationId?: string },
+    opts: { businessId?: string; storeId?: string },
   ) {
     const stores = await this.ownedStoreIds(user, opts.businessId);
-    if (opts.organizationId) {
+    if (opts.storeId) {
       const store = stores.find(
-        (s) => s.organizationId === opts.organizationId,
+        (s) => s.storeId === opts.storeId,
       );
       if (!store) throw new NotFoundException('Store not found');
       return { stores: [store], storeIds: [store.id] };
@@ -186,7 +186,7 @@ export class StoreOwnerService {
         where: { id: activeStoreId },
         select: {
           id: true,
-          organizationId: true,
+          storeId: true,
           name: true,
           location: true,
           verifiedAt: true,
@@ -217,7 +217,7 @@ export class StoreOwnerService {
           activeStore: {
             select: {
               id: true,
-              organizationId: true,
+              storeId: true,
               name: true,
               location: true,
             },
@@ -250,7 +250,7 @@ export class StoreOwnerService {
 
     const storeRows = stores.map((s) => ({
       id: s.id,
-      storeId: s.organizationId,
+      storeId: s.storeId,
       name: s.name,
       location: s.location,
       address: s.address,
@@ -298,7 +298,7 @@ export class StoreOwnerService {
       },
       select: {
         id: true,
-        organizationId: true,
+        storeId: true,
         name: true,
         location: true,
       },
@@ -467,7 +467,7 @@ export class StoreOwnerService {
         where: saleWhere(range.start, end),
         include: {
           user: { select: { name: true } },
-          store: { select: { id: true, name: true, organizationId: true } },
+          store: { select: { id: true, name: true, storeId: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 8,
@@ -491,7 +491,7 @@ export class StoreOwnerService {
         },
         include: {
           user: { select: { name: true } },
-          store: { select: { id: true, name: true, organizationId: true } },
+          store: { select: { id: true, name: true, storeId: true } },
         },
         orderBy: { createdAt: 'desc' },
         take: 5,
@@ -557,7 +557,7 @@ export class StoreOwnerService {
           category: e.category,
           description: e.description,
           storeName: e.store.name,
-          storeId: e.store.organizationId,
+          storeId: e.store.storeId,
           recordedBy: e.user.name,
           createdAt: e.createdAt,
         })),
@@ -569,14 +569,13 @@ export class StoreOwnerService {
           totalAmount: Number(s.totalAmount),
           cashierName: s.user.name,
           storeName: s.store.name,
-          storeId: s.store.organizationId,
+          storeId: s.store.storeId,
           time: formatTime(s.createdAt),
         })),
         storeBreakdown: storeAggs.map((a) => {
           const st = storeMap.get(a.storeId)!;
           return {
-            storeId: a.storeId,
-            organizationId: st.organizationId,
+            storeId: st.storeId,
             name: st.name,
             revenue: Number(a._sum.totalAmount ?? 0),
             transactions: a._count._all,
@@ -594,7 +593,7 @@ export class StoreOwnerService {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
-      select: { id: true, ownerId: true, organizationId: true },
+      select: { id: true, ownerId: true, storeId: true },
     });
     if (!store || (!isAdmin(user) && store.ownerId !== user.id)) {
       throw new ForbiddenException('Store not found');
@@ -671,7 +670,7 @@ export class StoreOwnerService {
 
     const st = await this.prisma.store.findUnique({
       where: { id: store.id },
-      select: { id: true, name: true, organizationId: true },
+      select: { id: true, name: true, storeId: true },
     });
 
     return serviceResponse({
@@ -679,7 +678,7 @@ export class StoreOwnerService {
       data: {
         period,
         periodLabel: range.label,
-        storeId: store.organizationId,
+        storeId: store.storeId,
         totalRevenue: {
           value: current.revenue,
           changePercent: percentChange(current.revenue, previous.revenue),
@@ -721,7 +720,7 @@ export class StoreOwnerService {
           category: e.category,
           description: e.description,
           storeName: st!.name,
-          storeId: st!.organizationId,
+          storeId: st!.storeId,
           recordedBy: e.user.name,
           createdAt: e.createdAt,
         })),
@@ -733,7 +732,7 @@ export class StoreOwnerService {
           totalAmount: Number(s.totalAmount),
           cashierName: s.user.name,
           storeName: st!.name,
-          storeId: st!.organizationId,
+          storeId: st!.storeId,
           time: formatTime(s.createdAt),
         })),
       },
@@ -744,7 +743,7 @@ export class StoreOwnerService {
     this.assertOwner(user);
     const { storeIds } = await this.resolveStoreScope(user, {
       businessId: query.businessId,
-      organizationId: query.organizationId,
+      storeId: query.storeId,
     });
     const range = this.resolveDateRange(query);
     const page = query.page ?? 1;
@@ -784,7 +783,7 @@ export class StoreOwnerService {
         items: true,
         user: { select: { id: true, name: true, role: true } },
         store: {
-          select: { id: true, name: true, organizationId: true },
+          select: { id: true, name: true, storeId: true },
         },
       },
     });
@@ -800,7 +799,7 @@ export class StoreOwnerService {
     this.assertOwner(user);
     const { storeIds } = await this.resolveStoreScope(user, {
       businessId: query.businessId,
-      organizationId: query.organizationId,
+      storeId: query.storeId,
     });
     const range = this.resolveDateRange(query);
     const page = query.page ?? 1;
@@ -828,7 +827,7 @@ export class StoreOwnerService {
         where,
         include: {
           user: { select: { name: true } },
-          store: { select: { id: true, name: true, organizationId: true } },
+          store: { select: { id: true, name: true, storeId: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip,
@@ -844,7 +843,7 @@ export class StoreOwnerService {
       category: e.category,
       description: e.description,
       storeName: e.store.name,
-      storeId: e.store.organizationId,
+      storeId: e.store.storeId,
       recordedBy: e.user.name,
       createdAt: e.createdAt,
     }));
@@ -891,7 +890,7 @@ export class StoreOwnerService {
           select: {
             id: true,
             name: true,
-            organizationId: true,
+            storeId: true,
             location: true,
           },
         },
@@ -1105,7 +1104,7 @@ export class StoreOwnerService {
           message: 'Stores retrieved',
           data: stores.map((s) => ({
             id: s.id,
-            storeId: s.organizationId,
+            storeId: s.storeId,
             name: s.name,
             location: s.location,
             address: s.address,
@@ -1190,7 +1189,7 @@ export class StoreOwnerService {
           store: {
             select: {
               id: true,
-              organizationId: true,
+              storeId: true,
               name: true,
             },
           },
@@ -1430,12 +1429,12 @@ export class StoreOwnerService {
   }
 
   previewStaffUsername(
-    organizationId: string,
+    storeId: string,
     fullName: string,
     location?: string,
   ) {
     return this.stores.previewStaffUsername(
-      organizationId,
+      storeId,
       fullName,
       location ?? '',
     );

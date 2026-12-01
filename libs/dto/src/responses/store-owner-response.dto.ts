@@ -161,7 +161,7 @@ export class StoreOwnerDashboardDataDto {
     category: string;
     description: string | null;
     storeName: string;
-    organizationId: string;
+    storeId: string;
     recordedBy: string;
     createdAt: Date;
   }[];
@@ -189,8 +189,7 @@ export class StoreOwnerDashboardDataDto {
 
   @ApiProperty({ type: 'array', items: { type: 'object' } })
   storeBreakdown: {
-    storeId: number;
-    organizationId: string;
+    storeId: string;
     name: string;
     revenue: number;
     transactions: number;
@@ -248,8 +247,7 @@ export class StoreOwnerStaffListResponseDto {
   data: {
     total: number;
     items: (StaffMemberDto & {
-      storeId: number;
-      organizationId: string;
+      storeId: string;
       storeName: string;
     })[];
   };

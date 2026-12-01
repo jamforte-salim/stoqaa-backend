@@ -544,7 +544,7 @@ export class StoreAnalyticsService {
         where,
         include: {
           user: { select: { name: true } },
-          store: { select: { name: true, organizationId: true } },
+          store: { select: { id: true, name: true, storeId: true } },
           _count: { select: { items: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -556,14 +556,14 @@ export class StoreAnalyticsService {
 
     return {
       total,
-      items: sales.map((sale) => ({
+      items: sales.map((sale: any) => ({
         id: sale.id,
         receiptNumber: sale.receiptNumber,
         totalAmount: Number(sale.totalAmount),
         itemCount: sale._count.items,
         cashierName: sale.user.name,
         storeName: sale.store.name,
-        organizationId: sale.store.organizationId,
+        storeId: sale.store.storeId,
         status: sale.status,
         time: formatTime(sale.createdAt),
         soldAt: sale.createdAt,

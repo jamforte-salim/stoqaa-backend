@@ -39,7 +39,7 @@ export class StoreSummaryDto {
   id: string;
 
   @ApiProperty({ example: 'BLELAG4821' })
-  organizationId: string;
+  storeId: string;
 
   @ApiProperty({ example: 'Lagos — Victoria Island' })
   name: string;
@@ -113,7 +113,7 @@ export class StoreDetailResponseDto {
 
 export class OrganizationIdPreviewDto {
   @ApiProperty({ example: 'BLELAG4821' })
-  organizationId: string;
+  storeId: string;
 }
 
 export class OrganizationIdPreviewResponseDto {
