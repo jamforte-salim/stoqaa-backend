@@ -116,9 +116,32 @@ export class AuthService {
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
     await this.setOnline(user.id, true);
-    const storeId =
-      user.role === UserRole.STORE_OWNER ? user.activeStoreId : user.storeId;
-    const tokens = await this.issueTokens(user, storeId ?? undefined);
+
+    // Determine active store context: staff use user.storeId, owners use activeStoreId
+    let activeStore: {
+      id: string;
+      organizationId: string;
+      name: string;
+    } | null = null;
+    let storeIdForTokens: string | undefined;
+    if (user.role === UserRole.STORE_OWNER) {
+      const store = await this.prisma.store.findUnique({
+        where: { id: user.activeStoreId ?? user.storeId ?? '' },
+        select: { id: true, organizationId: true, name: true },
+      });
+      if (store) {
+        activeStore = store;
+        storeIdForTokens = store.organizationId;
+      }
+    } else {
+      storeIdForTokens = user.storeId ?? undefined;
+    }
+
+    const tokens = await this.issueTokens(
+      user,
+      storeIdForTokens,
+      activeStore ? activeStore.name : undefined,
+    );
 
     // Send welcome back email (best-effort, never blocks login)
     await this.mail.sendLoginWelcome({
@@ -152,7 +175,7 @@ export class AuthService {
           a.id === activeStoreId ? -1 : b.id === activeStoreId ? 1 : 0,
         )
         .map((s) => ({
-          id: s.id,
+          id: s.organizationId,
           organizationId: s.organizationId,
           name: s.name,
           isActivated: !!s.verifiedAt,
