@@ -250,7 +250,7 @@ export class AuthService {
   async loginStaff(data: StaffLoginDto) {
     const store = await this.prisma.store.findUnique({
       where: { id: data.storeId },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     if (!store) throw new UnauthorizedException('Invalid credentials');
 
@@ -268,7 +268,7 @@ export class AuthService {
     await this.setOnline(user.id, true);
     return serviceResponse({
       message: 'Login successful',
-      data: await this.issueTokens(user),
+      data: await this.issueTokens(user, store.id, store.name),
     });
   }
 
@@ -279,7 +279,7 @@ export class AuthService {
   async loginStaffRole(data: StaffRoleLoginDto) {
     const store = await this.prisma.store.findUnique({
       where: { id: data.storeId },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     if (!store) throw new UnauthorizedException('Invalid credentials');
 
@@ -299,7 +299,7 @@ export class AuthService {
     await this.setOnline(user.id, true);
     return serviceResponse({
       message: 'Login successful',
-      data: await this.issueTokens(user),
+      data: await this.issueTokens(user, store.id, store.name),
     });
   }
 
@@ -544,7 +544,7 @@ export class AuthService {
     });
   }
 
-  private async issueTokens(user: User, storeId?: string) {
+  private async issueTokens(user: User, storeId?: string, storeName?: string) {
     const secret = this.config.get<string>('JWT_SECRET');
     if (!secret) {
       throw new BadRequestException(
@@ -589,6 +589,7 @@ export class AuthService {
         phone: user.phone,
         role: user.role,
         storeId: storeId ?? user.storeId,
+        storeName: storeName ?? null,
         username: user.username,
         isOnline: true,
       },
