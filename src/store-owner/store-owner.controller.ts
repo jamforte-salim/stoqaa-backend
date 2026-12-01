@@ -463,10 +463,9 @@ export class StoreOwnerController {
   storeStaffOverview(
     @CurrentUser() user: AuthUser,
     @Param('storeId') storeId: string,
-    @Query('active') active?: boolean,
-    @Query('search') search?: string,
+    @Query() query: PaginationDto,
   ) {
-    return this.owner.storeStaffOverview(user, storeId, active, search);
+    return this.owner.storeStaffOverview(user, storeId, query);
   }
 
   @Post('stores/:storeId/staff')

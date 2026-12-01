@@ -1283,8 +1283,7 @@ export class StoreOwnerService {
   async storeStaffOverview(
     user: AuthUser,
     storeId: string,
-    active?: boolean,
-    search?: string,
+    query: PaginationDto,
   ) {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
@@ -1303,18 +1302,28 @@ export class StoreOwnerService {
           UserRole.MANAGER,
         ],
       },
-      ...(active !== undefined ? { active } : {}),
-      ...(search
+      ...(query.active !== undefined ? { active: query.active } : {}),
+      ...(query.search
         ? {
             OR: [
-              { name: { contains: search, mode: 'insensitive' as const } },
               {
-                username: { contains: search, mode: 'insensitive' as const },
+                name: {
+                  contains: query.search,
+                  mode: 'insensitive' as const,
+                },
+              },
+              {
+                username: {
+                  contains: query.search,
+                  mode: 'insensitive' as const,
+                },
               },
             ],
           }
         : {}),
     };
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
 
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -1355,6 +1364,8 @@ export class StoreOwnerService {
         phone: true,
       },
       orderBy: { name: 'asc' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
 
     const members = await Promise.all(
@@ -1388,6 +1399,12 @@ export class StoreOwnerService {
           accountants,
         },
         members,
+      },
+      metadata: {
+        currentPage: page,
+        totalPage: total === 0 ? 0 : Math.ceil(total / limit),
+        limit,
+        total,
       },
     });
   }
