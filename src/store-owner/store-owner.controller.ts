@@ -4,6 +4,9 @@ import {
   CreateStaffDto,
   CreateStoreDto,
   CreateProductDto,
+  UpdateProductDto,
+  AdjustStockDto,
+  ManagerInventoryQueryDto,
   CashierPerformanceQueryDto,
   VerifyStoreDto,
   PaginationDto,
@@ -34,6 +37,10 @@ import {
   UsernamePreviewResponseDto,
   AssignableRolesResponseDto,
   ManagerStaffListResponseDto,
+  InventorySummaryResponseDto,
+  InventoryProductsResponseDto,
+  InventoryProductDetailResponseDto,
+  StockAdjustPreviewResponseDto,
 } from '@app/dto';
 
 import {
@@ -42,6 +49,8 @@ import {
   Delete,
   Get,
   Param,
+  ParseEnumPipe,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -62,7 +71,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
-import { UserRole } from '@prisma/client';
+import { InventoryAdjustmentType, UserRole } from '@prisma/client';
 
 import { StoreOwnerService } from './store-owner.service';
 
@@ -454,6 +463,57 @@ export class StoreOwnerController {
     return this.owner.updateStore(user, storeId, dto);
   }
 
+  @Get('stores/:storeId/inventory/summary')
+  @ApiOperation({ summary: 'Inventory summary for a store' })
+  @ApiOkResponse({ type: InventorySummaryResponseDto })
+  storeInventorySummary(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+  ) {
+    return this.owner.getStoreInventorySummary(user, storeId);
+  }
+
+  @Get('stores/:storeId/inventory/products')
+  @ApiOperation({
+    summary: 'Paginated store inventory products',
+    description: 'Search by product name or barcode.',
+  })
+  @ApiOkResponse({ type: InventoryProductsResponseDto })
+  storeInventoryProducts(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Query() query: ManagerInventoryQueryDto,
+  ) {
+    return this.owner.listStoreInventory(user, storeId, query);
+  }
+
+  @Get('stores/:storeId/inventory/products/barcode/:barcode')
+  @ApiOperation({ summary: 'Look up a store product by barcode' })
+  @ApiParam({ name: 'barcode', example: '1234567890123' })
+  @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+  storeInventoryProductByBarcode(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Param('barcode') barcode: string,
+  ) {
+    return this.owner.getStoreInventoryProductByBarcode(
+      user,
+      storeId,
+      barcode,
+    );
+  }
+
+  @Get('stores/:storeId/inventory/products/:id')
+  @ApiOperation({ summary: 'Get a store inventory product' })
+  @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+  storeInventoryProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Param('id', ParseUUIDPipe) productId: string,
+  ) {
+    return this.owner.getStoreInventoryProduct(user, storeId, productId);
+  }
+
   @Post('stores/:storeId/inventory/products')
   @UseInterceptors(FilesInterceptor('productImage', 1))
   @ApiConsumes('multipart/form-data')
@@ -494,6 +554,83 @@ export class StoreOwnerController {
     @UploadedFiles() images: Express.Multer.File[],
   ) {
     return this.owner.addStoreProduct(user, storeId, dto, images?.[0]);
+  }
+
+  @Patch('stores/:storeId/inventory/products/:id')
+  @UseInterceptors(FilesInterceptor('productImage', 1))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Update a store inventory product' })
+  @ApiOkResponse({ type: InventoryProductDetailResponseDto })
+  updateStoreInventoryProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Param('id', ParseUUIDPipe) productId: string,
+    @Body() dto: UpdateProductDto,
+    @UploadedFiles() images: Express.Multer.File[],
+  ) {
+    return this.owner.updateStoreInventoryProduct(
+      user,
+      storeId,
+      productId,
+      dto,
+      images?.[0],
+    );
+  }
+
+  @Delete('stores/:storeId/inventory/products/:id')
+  @ApiOperation({ summary: 'Archive a store inventory product' })
+  @ApiOkResponse({ schema: { example: { message: 'Product archived' } } })
+  deleteStoreInventoryProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Param('id', ParseUUIDPipe) productId: string,
+  ) {
+    return this.owner.deleteStoreInventoryProduct(user, storeId, productId);
+  }
+
+  @Get('stores/:storeId/inventory/products/:id/adjust-preview')
+  @ApiOperation({ summary: 'Preview a stock adjustment' })
+  @ApiOkResponse({ type: StockAdjustPreviewResponseDto })
+  @ApiQuery({ name: 'type', enum: InventoryAdjustmentType })
+  @ApiQuery({ name: 'quantity', type: Number, example: 10 })
+  previewStoreStockAdjustment(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Param('id', ParseUUIDPipe) productId: string,
+    @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
+    type: InventoryAdjustmentType,
+    @Query('quantity', ParseIntPipe) quantity: number,
+  ) {
+    return this.owner.previewStoreStockAdjustment(
+      user,
+      storeId,
+      productId,
+      type,
+      quantity,
+    );
+  }
+
+  @Post('stores/:storeId/inventory/adjust')
+  @ApiOperation({ summary: 'Confirm a stock adjustment' })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        message: 'Stock adjusted',
+        data: {
+          type: 'ADD',
+          quantity: 10,
+          previousQuantity: 5,
+          newQuantity: 15,
+        },
+      },
+    },
+  })
+  adjustStoreStock(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Body() dto: AdjustStockDto,
+  ) {
+    return this.owner.adjustStoreStock(user, storeId, dto);
   }
 
   @Get('stores/:storeId/settings')

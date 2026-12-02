@@ -13,6 +13,8 @@ import {
   CreateBusinessDto,
   CashierPerformanceQueryDto,
   CreateProductDto,
+  AdjustStockDto,
+  ManagerInventoryQueryDto,
   CreateStaffDto,
   CreateStoreDto,
   VerifyStoreDto,
@@ -24,6 +26,7 @@ import {
   StoreOwnerOrdersQueryDto,
   SetActiveStoreDto,
   UpdateBusinessDto,
+  UpdateProductDto,
   UpdateOwnerNotificationsDto,
   UpdateOwnerProfileDto,
   UpdateSettingsDto,
@@ -50,7 +53,7 @@ import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { AuthService } from '../auth/auth.service';
 import { SalesService } from '../sales/sales.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
-import { ProductsService } from '../products/products.service';
+import { ManagerService } from '../manager/manager.service';
 
 @Injectable()
 export class StoreOwnerService {
@@ -62,7 +65,7 @@ export class StoreOwnerService {
     private readonly auth: AuthService,
     private readonly sales: SalesService,
     private readonly subscriptions: SubscriptionService,
-    private readonly products: ProductsService,
+    private readonly manager: ManagerService,
   ) {}
 
   private assertOwner(user: AuthUser) {
@@ -1227,7 +1230,17 @@ export class StoreOwnerService {
 
   private async assertOwnsStore(user: AuthUser, storeId: string) {
     const store = await this.prisma.store.findFirst({
-      where: { storeId, ...this.ownerScope(user) },
+      where: {
+        storeId,
+        ...(!isAdmin(user)
+          ? {
+              OR: [
+                { ownerId: user.id },
+                { business: { ownerId: user.id } },
+              ],
+            }
+          : {}),
+      },
     });
     if (!store) throw new NotFoundException('Store not found');
     return store;
@@ -1351,7 +1364,85 @@ export class StoreOwnerService {
   ) {
     this.assertOwner(user);
     const store = await this.assertOwnsStore(user, storeId);
-    return this.products.create({ ...user, storeId: store.id }, dto, image);
+    return this.manager.addProduct({ ...user, storeId: store.id }, dto, image);
+  }
+
+  async getStoreInventorySummary(user: AuthUser, storeId: string) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.inventorySummary(actor);
+  }
+
+  async listStoreInventory(
+    user: AuthUser,
+    storeId: string,
+    query: ManagerInventoryQueryDto,
+  ) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.listInventoryProducts(actor, query);
+  }
+
+  async getStoreInventoryProductByBarcode(
+    user: AuthUser,
+    storeId: string,
+    barcode: string,
+  ) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.getProductByBarcode(actor, barcode);
+  }
+
+  async getStoreInventoryProduct(
+    user: AuthUser,
+    storeId: string,
+    productId: string,
+  ) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.getProduct(actor, productId);
+  }
+
+  async updateStoreInventoryProduct(
+    user: AuthUser,
+    storeId: string,
+    productId: string,
+    dto: UpdateProductDto,
+    image?: Express.Multer.File,
+  ) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.updateProduct(actor, productId, dto, image);
+  }
+
+  async deleteStoreInventoryProduct(
+    user: AuthUser,
+    storeId: string,
+    productId: string,
+  ) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.deleteProduct(actor, productId);
+  }
+
+  async previewStoreStockAdjustment(
+    user: AuthUser,
+    storeId: string,
+    productId: string,
+    type: 'ADD' | 'REMOVE' | 'SET',
+    quantity: number,
+  ) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.previewAdjustStock(actor, productId, type, quantity);
+  }
+
+  async adjustStoreStock(
+    user: AuthUser,
+    storeId: string,
+    dto: AdjustStockDto,
+  ) {
+    const actor = await this.inventoryActor(user, storeId);
+    return this.manager.adjustStock(actor, dto);
+  }
+
+  private async inventoryActor(user: AuthUser, storeId: string) {
+    this.assertOwner(user);
+    const store = await this.assertOwnsStore(user, storeId);
+    return { ...user, storeId: store.id };
   }
 
   listStoreStaff(user: AuthUser, storeId: string, q: PaginationDto) {
