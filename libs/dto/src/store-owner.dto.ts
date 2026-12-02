@@ -28,6 +28,40 @@ export class StoreOwnerDashboardQueryDto {
   businessId?: string;
 }
 
+export class CashierPerformanceQueryDto {
+  @ApiPropertyOptional({
+    enum: ManagerReportPeriod,
+    default: ManagerReportPeriod.WEEKLY,
+    description: 'Performance window. Defaults to the current week.',
+  })
+  @IsOptional()
+  period?: ManagerReportPeriod = ManagerReportPeriod.WEEKLY;
+
+  @ApiPropertyOptional({ description: 'Start date, used together with to' })
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'End date, used together with from' })
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 20;
+}
+
 export class StoreOwnerOrdersQueryDto {
   @ApiPropertyOptional({ enum: ManagerReportPeriod })
   @IsOptional()

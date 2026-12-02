@@ -3,6 +3,7 @@ import {
   CreateBusinessDto,
   CreateStaffDto,
   CreateStoreDto,
+  CashierPerformanceQueryDto,
   VerifyStoreDto,
   PaginationDto,
   UpdateBusinessDto,
@@ -195,6 +196,92 @@ export class StoreOwnerController {
     return this.owner.getDashboardForStore(user, storeId, query);
   }
 
+  @Get('stores/:storeId/cashiers/:cashierId/performance')
+  @ApiOperation({
+    summary: 'Cashier sales performance for a store',
+    description:
+      'Returns cashier sales trend, top products scanned, payment method counts and totals, and paginated transactions.',
+  })
+  @ApiOkResponse({
+    description: 'Cashier performance retrieved',
+    schema: {
+      example: {
+        message: 'Cashier performance retrieved',
+        data: {
+          cashier: {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            name: 'Jane Cashier',
+            username: 'jane.cashier',
+          },
+          store: {
+            id: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+            storeId: 'TEST-9304',
+            name: 'Test Store',
+          },
+          periodLabel: 'Dec 1 - Dec 2',
+          salesChart: [
+            { label: 'MON', value: 1254000 },
+            { label: 'TUE', value: 982000 },
+          ],
+          topItemsScanned: [
+            {
+              product: {
+                id: 'd6d5f73b-5a4f-4d61-9a7e-2c13bda235e4',
+                name: 'Rice 5kg',
+                barcode: '1234567890123',
+                photoUrl: 'https://example.com/products/rice-5kg.jpg',
+                sellingPrice: 12500,
+                costPrice: 10000,
+              },
+              unitsScanned: 18,
+              salesTotal: 225000,
+            },
+          ],
+          paymentMethods: [
+            { method: 'CASH', label: 'Cash', count: 12, total: 485000 },
+            {
+              method: 'CARD',
+              label: 'Debit Card',
+              count: 8,
+              total: 310000,
+            },
+            {
+              method: 'BANK_TRANSFER',
+              label: 'Transfer',
+              count: 4,
+              total: 126000,
+            },
+          ],
+          transactions: [
+            {
+              id: 'b6fc9138-8151-44bb-8c82-aa6db860a223',
+              receiptNumber: 'RCP-00042',
+              totalAmount: 12500,
+              paymentMethod: 'CASH',
+              status: 'COMPLETED',
+              itemCount: 2,
+              soldAt: '2026-12-02T10:15:00.000Z',
+            },
+          ],
+        },
+        metadata: {
+          currentPage: 1,
+          totalPage: 8,
+          limit: 20,
+          total: 146,
+        },
+      },
+    },
+  })
+  cashierPerformance(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Param('cashierId', ParseUUIDPipe) cashierId: string,
+    @Query() query: CashierPerformanceQueryDto,
+  ) {
+    return this.owner.getCashierPerformance(user, storeId, cashierId, query);
+  }
+
   @Get('orders')
   @ApiOperation({
     summary: 'Paginated orders across owned stores',
@@ -270,10 +357,7 @@ export class StoreOwnerController {
   @Get('businesses')
   @ApiOperation({ summary: 'List my businesses and their stores' })
   @ApiOkResponse({ type: BusinessListResponseDto })
-  listBusinesses(
-    @CurrentUser() user: AuthUser,
-    @Query() query: PaginationDto,
-  ) {
+  listBusinesses(@CurrentUser() user: AuthUser, @Query() query: PaginationDto) {
     return this.owner.listBusinesses(user, query);
   }
 
@@ -303,10 +387,7 @@ export class StoreOwnerController {
   @Get('stores')
   @ApiOperation({ summary: 'My Stores list (all locations)' })
   @ApiQuery({ name: 'businessId', required: false, type: String })
-  listStores(
-    @CurrentUser() user: AuthUser,
-    @Query() query: PaginationDto,
-  ) {
+  listStores(@CurrentUser() user: AuthUser, @Query() query: PaginationDto) {
     return this.owner.listStores(user, query);
   }
 
@@ -406,10 +487,7 @@ export class StoreOwnerController {
     type: Boolean,
     description: 'Filter by active status',
   })
-  allStaff(
-    @CurrentUser() user: AuthUser,
-    @Query() query: PaginationDto,
-  ) {
+  allStaff(@CurrentUser() user: AuthUser, @Query() query: PaginationDto) {
     return this.owner.listAllStaff(user, query);
   }
 

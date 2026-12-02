@@ -11,6 +11,7 @@ import * as bcrypt from 'bcrypt';
 import { AuthUser } from '@app/decorator';
 import {
   CreateBusinessDto,
+  CashierPerformanceQueryDto,
   CreateStaffDto,
   CreateStoreDto,
   VerifyStoreDto,
@@ -36,6 +37,7 @@ import {
   StaffPolicy,
 } from '@app/service';
 import {
+  dayAbbreviation,
   formatRangeLabel,
   formatTime,
   paymentMethodLabel,
@@ -738,6 +740,194 @@ export class StoreOwnerService {
     });
   }
 
+  async getCashierPerformance(
+    user: AuthUser,
+    storeId: string,
+    cashierId: string,
+    query: CashierPerformanceQueryDto,
+  ) {
+    this.assertOwner(user);
+    const storeWhere: Prisma.StoreWhereInput = {
+      storeId,
+      ...(!isAdmin(user)
+        ? {
+            OR: [{ ownerId: user.id }, { business: { ownerId: user.id } }],
+          }
+        : {}),
+    };
+    const store = await this.prisma.store.findFirst({
+      where: storeWhere,
+      select: { id: true, storeId: true, name: true },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const cashier = await this.prisma.user.findFirst({
+      where: {
+        id: cashierId,
+        storeId: store.id,
+        role: UserRole.CASHIER,
+      },
+      select: { id: true, name: true, username: true },
+    });
+    if (!cashier)
+      throw new NotFoundException('Cashier not found in this store');
+
+    const period = query.period ?? ManagerReportPeriod.WEEKLY;
+    const range = this.resolveDateRange({ ...query, period });
+    const saleWhere: Prisma.SaleWhereInput = {
+      storeId: store.id,
+      userId: cashier.id,
+      createdAt: { gte: range.start, lte: range.end },
+      status: {
+        in: [SaleStatus.COMPLETED, SaleStatus.PARTIALLY_REFUNDED],
+      },
+    };
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const [sales, topGroups, paymentGroups, transactions, transactionTotal] =
+      await Promise.all([
+        this.prisma.sale.findMany({
+          where: saleWhere,
+          select: { createdAt: true, totalAmount: true },
+          orderBy: { createdAt: 'asc' },
+        }),
+        this.prisma.saleItem.groupBy({
+          by: ['productId'],
+          where: { sale: saleWhere },
+          _sum: { quantity: true, totalPrice: true },
+          orderBy: { _sum: { quantity: 'desc' } },
+          take: 10,
+        }),
+        this.prisma.sale.findMany({
+          where: saleWhere,
+          select: {
+            paymentMethod: true,
+            paymentBreakdown: true,
+            totalAmount: true,
+          },
+        }),
+        this.prisma.sale.findMany({
+          where: saleWhere,
+          include: { _count: { select: { items: true } } },
+          orderBy: { createdAt: 'desc' },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.sale.count({ where: saleWhere }),
+      ]);
+
+    const productDetails = topGroups.length
+      ? await this.prisma.product.findMany({
+          where: { id: { in: topGroups.map((item) => item.productId) } },
+          select: {
+            id: true,
+            name: true,
+            barcode: true,
+            photoUrl: true,
+            sellingPrice: true,
+            costPrice: true,
+          },
+        })
+      : [];
+    const productsById = new Map(
+      productDetails.map((product) => [product.id, product]),
+    );
+
+    const start = new Date(range.start);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(range.end);
+    end.setHours(0, 0, 0, 0);
+    const dayKey = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const salesByDay = new Map<string, number>();
+    for (const sale of sales) {
+      const day = new Date(sale.createdAt);
+      day.setHours(0, 0, 0, 0);
+      const key = dayKey(day);
+      salesByDay.set(
+        key,
+        (salesByDay.get(key) ?? 0) + Number(sale.totalAmount),
+      );
+    }
+
+    const salesChart: { label: string; value: number }[] = [];
+    for (
+      const day = new Date(start);
+      day <= end;
+      day.setDate(day.getDate() + 1)
+    ) {
+      const key = dayKey(day);
+      const label =
+        query.from && query.to
+          ? day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+          : period === ManagerReportPeriod.MONTHLY
+            ? String(day.getDate())
+            : dayAbbreviation(day);
+      salesChart.push({ label, value: salesByDay.get(key) ?? 0 });
+    }
+
+    const paymentTotals = new Map<string, { count: number; total: number }>();
+    const addPayment = (method: string, amount: number) => {
+      const current = paymentTotals.get(method) ?? { count: 0, total: 0 };
+      current.count += 1;
+      current.total += amount;
+      paymentTotals.set(method, current);
+    };
+    for (const sale of paymentGroups) {
+      if (
+        sale.paymentMethod === 'SPLIT' &&
+        Array.isArray(sale.paymentBreakdown)
+      ) {
+        for (const part of sale.paymentBreakdown as Array<{
+          method: string;
+          amount: number;
+        }>) {
+          addPayment(part.method, Number(part.amount));
+        }
+      } else {
+        addPayment(sale.paymentMethod, Number(sale.totalAmount));
+      }
+    }
+    const paymentMethods = [...paymentTotals].map(([method, totals]) => ({
+      method,
+      label: paymentMethodLabel(method),
+      ...totals,
+    }));
+
+    return serviceResponse({
+      message: 'Cashier performance retrieved',
+      data: {
+        cashier,
+        store: { id: store.id, storeId: store.storeId, name: store.name },
+        periodLabel: range.label,
+        salesChart,
+        topItemsScanned: topGroups.map((item) => ({
+          product: productsById.get(item.productId) ?? null,
+          unitsScanned: Number(item._sum.quantity ?? 0),
+          salesTotal: Number(item._sum.totalPrice ?? 0),
+        })),
+        paymentMethods,
+        transactions: transactions.map((sale) => ({
+          id: sale.id,
+          receiptNumber: sale.receiptNumber,
+          totalAmount: Number(sale.totalAmount),
+          paymentMethod: sale.paymentMethod,
+          status: sale.status,
+          itemCount: sale._count.items,
+          soldAt: sale.createdAt,
+        })),
+      },
+      metadata: {
+        currentPage: page,
+        totalPage:
+          transactionTotal === 0 ? 0 : Math.ceil(transactionTotal / limit),
+        limit,
+        total: transactionTotal,
+      },
+    });
+  }
+
   async listOrders(user: AuthUser, query: StoreOwnerOrdersQueryDto) {
     this.assertOwner(user);
     const { storeIds } = await this.resolveStoreScope(user, {
@@ -1108,17 +1298,17 @@ export class StoreOwnerService {
     return paginatedServiceResponse({
       message: 'Stores retrieved',
       data: stores.map((s) => ({
-            id: s.id,
-            storeId: s.storeId,
-            name: s.name,
-            location: s.location,
-            address: s.address,
-            phone: s.phone,
-            email: s.email,
-            currency: s.currency,
-            active: s.active,
-            business: s.business,
-            staffCount: s._count.users,
+        id: s.id,
+        storeId: s.storeId,
+        name: s.name,
+        location: s.location,
+        address: s.address,
+        phone: s.phone,
+        email: s.email,
+        currency: s.currency,
+        active: s.active,
+        business: s.business,
+        staffCount: s._count.users,
       })),
       total,
       page,
@@ -1172,15 +1362,15 @@ export class StoreOwnerService {
         ...this.ownerScope(user),
         ...(query.businessId ? { businessId: query.businessId } : {}),
       },
-          role: {
-            in: [
-              UserRole.MANAGER,
-              UserRole.CASHIER,
-              UserRole.INVENTORY_MANAGER,
-              UserRole.ACCOUNTANT,
-            ],
-          },
-          ...(query.active !== undefined ? { active: query.active } : {}),
+      role: {
+        in: [
+          UserRole.MANAGER,
+          UserRole.CASHIER,
+          UserRole.INVENTORY_MANAGER,
+          UserRole.ACCOUNTANT,
+        ],
+      },
+      ...(query.active !== undefined ? { active: query.active } : {}),
     };
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -1188,24 +1378,24 @@ export class StoreOwnerService {
       await Promise.all([
         this.prisma.user.findMany({
           where,
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          role: true,
-          email: true,
-          phone: true,
-          active: true,
-          isOnline: true,
-          store: {
-            select: {
-              id: true,
-              storeId: true,
-              name: true,
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            role: true,
+            email: true,
+            phone: true,
+            active: true,
+            isOnline: true,
+            store: {
+              select: {
+                id: true,
+                storeId: true,
+                name: true,
+              },
             },
           },
-        },
-        orderBy: [{ store: { name: 'asc' } }, { name: 'asc' }],
+          orderBy: [{ store: { name: 'asc' } }, { name: 'asc' }],
           skip: (page - 1) * limit,
           take: limit,
         }),
@@ -1225,60 +1415,60 @@ export class StoreOwnerService {
           where: { ...where, role: UserRole.ACCOUNTANT, active: true },
         }),
       ]);
-        const start = new Date();
-        start.setHours(0, 0, 0, 0);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
 
-        const members = await Promise.all(
-          rows.map(async (r) => {
-            let salesTotalToday = 0;
-            if (r.role === UserRole.CASHIER) {
-              const agg = await this.prisma.sale.aggregate({
-                where: {
-                  storeId: r.store!.id,
-                  userId: r.id,
-                  createdAt: { gte: start },
-                  status: SaleStatus.COMPLETED,
-                },
-                _sum: { totalAmount: true },
-              });
-              salesTotalToday = Number(agg._sum.totalAmount ?? 0);
-            }
-            return {
-              id: r.id,
-              name: r.name,
-              username: r.username,
-              role: r.role,
-              email: r.email,
-              phone: r.phone,
-              active: r.active,
-              isOnline: r.isOnline,
+    const members = await Promise.all(
+      rows.map(async (r) => {
+        let salesTotalToday = 0;
+        if (r.role === UserRole.CASHIER) {
+          const agg = await this.prisma.sale.aggregate({
+            where: {
               storeId: r.store!.id,
-              storeName: r.store!.name,
-              salesTotalToday,
-            };
-          }),
-        );
-
-        return serviceResponse({
-          message: 'Staff retrieved',
-          data: {
-            overview: {
-              total,
-              active: activeCount,
-              inactive: total - activeCount,
-              cashiers,
-              inventoryManagers,
-              accountants,
+              userId: r.id,
+              createdAt: { gte: start },
+              status: SaleStatus.COMPLETED,
             },
-            members,
-          },
-          metadata: {
-            currentPage: page,
-            totalPage: total === 0 ? 0 : Math.ceil(total / limit),
-            limit,
-            total,
-          },
-        });
+            _sum: { totalAmount: true },
+          });
+          salesTotalToday = Number(agg._sum.totalAmount ?? 0);
+        }
+        return {
+          id: r.id,
+          name: r.name,
+          username: r.username,
+          role: r.role,
+          email: r.email,
+          phone: r.phone,
+          active: r.active,
+          isOnline: r.isOnline,
+          storeId: r.store!.id,
+          storeName: r.store!.name,
+          salesTotalToday,
+        };
+      }),
+    );
+
+    return serviceResponse({
+      message: 'Staff retrieved',
+      data: {
+        overview: {
+          total,
+          active: activeCount,
+          inactive: total - activeCount,
+          cashiers,
+          inventoryManagers,
+          accountants,
+        },
+        members,
+      },
+      metadata: {
+        currentPage: page,
+        totalPage: total === 0 ? 0 : Math.ceil(total / limit),
+        limit,
+        total,
+      },
+    });
   }
 
   async storeStaffOverview(
