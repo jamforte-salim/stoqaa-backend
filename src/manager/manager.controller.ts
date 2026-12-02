@@ -28,6 +28,7 @@ import { InventoryAdjustmentType, UserRole } from '@prisma/client';
 import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   AdjustStockDto,
+  BulkCreateStaffDto,
   CreateProductDto,
   CreateStaffDto,
   ManagerInventoryQueryDto,
@@ -254,6 +255,20 @@ export class ManagerController {
   @ApiCreatedResponse({ type: StaffCreatedResponseDto })
   createStaff(@CurrentUser() user: AuthUser, @Body() dto: CreateStaffDto) {
     return this.manager.createStaff(user, dto);
+  }
+
+  @Post('staff/bulk')
+  @ApiOperation({
+    summary: 'Bulk-add staff to this store',
+    description:
+      'Managers can add cashiers, inventory managers, and accountants in one request. Each member follows the same requirements as POST /manager/staff.',
+  })
+  @ApiCreatedResponse({ description: 'Staff members added' })
+  createStaffTeam(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkCreateStaffDto,
+  ) {
+    return this.manager.createStaffTeam(user, dto);
   }
 
   @Patch('staff/:id')

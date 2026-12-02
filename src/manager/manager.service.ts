@@ -13,6 +13,7 @@ import {
 import { AuthUser } from '@app/decorator';
 import {
   AdjustStockDto,
+  BulkCreateStaffDto,
   CreateProductDto,
   CreateStaffDto,
   ManagerInventoryQueryDto,
@@ -421,6 +422,10 @@ export class ManagerService {
         select: { storeId: true },
       })
       .then((s) => this.stores.addMember(user, s!.storeId, dto));
+  }
+
+  createStaffTeam(user: AuthUser, dto: BulkCreateStaffDto) {
+    return this.stores.createTeam(user, this.storeId(user), dto);
   }
 
   async clockIn(user: AuthUser) {

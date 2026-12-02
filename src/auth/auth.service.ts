@@ -275,11 +275,11 @@ export class AuthService {
   async loginStaff(data: StaffLoginDto) {
     const store = await this.prisma.store.findFirst({
       where: { OR: [{ id: data.storeId }, { storeId: data.storeId }] },
-      select: { id: true, name: true },
+      select: { id: true, storeId: true, name: true },
     });
     if (!store) throw new UnauthorizedException('Invalid credentials');
 
-    const username = `${data.storeId}/${data.cashierId}`;
+    const username = `${store.id}/${data.cashierId}`;
     const user = await this.prisma.user.findFirst({
       where: {
         username,
@@ -293,7 +293,7 @@ export class AuthService {
     await this.setOnline(user.id, true);
     return serviceResponse({
       message: 'Login successful',
-      data: await this.issueTokens(user, store.id, store.name),
+      data: await this.issueTokens(user, store.id, store.name, store.storeId),
     });
   }
 
@@ -304,7 +304,7 @@ export class AuthService {
   async loginStaffRole(data: StaffRoleLoginDto) {
     const store = await this.prisma.store.findFirst({
       where: { OR: [{ id: data.storeId }, { storeId: data.storeId }] },
-      select: { id: true, name: true },
+      select: { id: true, storeId: true, name: true },
     });
     if (!store) throw new UnauthorizedException('Invalid credentials');
 
@@ -324,7 +324,7 @@ export class AuthService {
     await this.setOnline(user.id, true);
     return serviceResponse({
       message: 'Login successful',
-      data: await this.issueTokens(user, store.id, store.name),
+      data: await this.issueTokens(user, store.id, store.name, store.storeId),
     });
   }
 
@@ -583,7 +583,12 @@ export class AuthService {
     });
   }
 
-  private async issueTokens(user: User, storeId?: string, storeName?: string) {
+  private async issueTokens(
+    user: User,
+    storeId?: string,
+    storeName?: string,
+    publicStoreId?: string,
+  ) {
     const secret = this.config.get<string>('JWT_SECRET');
     if (!secret) {
       throw new BadRequestException(
@@ -627,7 +632,8 @@ export class AuthService {
         email: user.email,
         phone: user.phone,
         role: user.role,
-        storeId: storeId ?? user.storeId,
+        storeId: publicStoreId ?? storeId ?? user.storeId,
+        storeUuid: storeId ?? user.storeId,
         storeName: storeName ?? null,
         username: user.username,
         isOnline: true,

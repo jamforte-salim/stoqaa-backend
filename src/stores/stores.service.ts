@@ -604,9 +604,13 @@ export class StoresService {
   }
 
   async createTeam(user: AuthUser, storeId: string, dto: BulkCreateStaffDto) {
-    if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER) {
+    if (
+      !isAdmin(user) &&
+      user.role !== UserRole.STORE_OWNER &&
+      user.role !== UserRole.MANAGER
+    ) {
       throw new ForbiddenException(
-        'Only store owners or admins can bulk-add staff',
+        'Only store owners, managers, or admins can bulk-add staff',
       );
     }
     const store = await this.requireStoreForStaff(user, storeId);
