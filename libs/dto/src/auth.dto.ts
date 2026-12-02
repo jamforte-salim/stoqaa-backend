@@ -55,7 +55,7 @@ export class LoginDto {
 /** Cashier only — store organization id + 4-digit cashier id. */
 export class StaffLoginDto {
   @ApiProperty({
-    description: 'Store id (UUID)',
+    description: 'Store UUID or public store code',
     example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
   })
   @IsString()
@@ -76,7 +76,7 @@ export class StaffLoginDto {
 /** Staff roles (MANAGER, INVENTORY_MANAGER, ACCOUNTANT) — store id + username + temp password. */
 export class StaffRoleLoginDto {
   @ApiProperty({
-    description: 'Store id (UUID)',
+    description: 'Store UUID or public store code',
     example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
   })
   @IsString()

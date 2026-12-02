@@ -136,7 +136,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Cashier login with store id + cashier id',
     description:
-      'For CASHIER role only. Provide the store id (UUID) and the 4-digit cashier id assigned by the store owner/manager.',
+      'For CASHIER role only. Provide the store UUID or public store code and the 4-digit cashier id assigned by the store owner/manager.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })
@@ -149,7 +149,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Staff login for manager / inventory manager / accountant',
     description:
-      'For MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles only. Provide store id (UUID), staff username, and the temporary password set when the staff member was added.',
+      'For MANAGER, INVENTORY_MANAGER, and ACCOUNTANT roles only. Provide the store UUID or public store code, staff username, and the temporary password set when the staff member was added.',
   })
   @ApiOkResponse({ type: AuthTokenResponseDto })
   @ApiUnauthorizedResponse({ description: 'Invalid credentials' })

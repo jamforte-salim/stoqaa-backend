@@ -523,7 +523,7 @@ export class StoreOwnerController {
   @ApiOperation({
     summary: 'Staff overview for a store with counts per role',
     description:
-      'Returns overview counts (total, active, inactive, cashiers, inventoryManagers, accountants) and members list with today sales total per cashier.',
+      'Returns overview counts (total, active, inactive, cashiers, managers, inventoryManagers, accountants) and members list with today sales total per cashier.',
   })
   @ApiOkResponse({ type: ManagerStaffListResponseDto })
   @ApiQuery({

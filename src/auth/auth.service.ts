@@ -273,8 +273,8 @@ export class AuthService {
   }
 
   async loginStaff(data: StaffLoginDto) {
-    const store = await this.prisma.store.findUnique({
-      where: { id: data.storeId },
+    const store = await this.prisma.store.findFirst({
+      where: { OR: [{ id: data.storeId }, { storeId: data.storeId }] },
       select: { id: true, name: true },
     });
     if (!store) throw new UnauthorizedException('Invalid credentials');
@@ -302,8 +302,8 @@ export class AuthService {
    * Requires storeId + username + temporary password set when the staff member was added.
    */
   async loginStaffRole(data: StaffRoleLoginDto) {
-    const store = await this.prisma.store.findUnique({
-      where: { id: data.storeId },
+    const store = await this.prisma.store.findFirst({
+      where: { OR: [{ id: data.storeId }, { storeId: data.storeId }] },
       select: { id: true, name: true },
     });
     if (!store) throw new UnauthorizedException('Invalid credentials');

@@ -1519,12 +1519,21 @@ export class StoreOwnerService {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
 
-    const [total, activeCount, cashiers, inventoryManagers, accountants] =
-      await Promise.all([
+    const [
+      total,
+      activeCount,
+      cashiers,
+      managers,
+      inventoryManagers,
+      accountants,
+    ] = await Promise.all([
         this.prisma.user.count({ where: staffWhere }),
         this.prisma.user.count({ where: { ...staffWhere, active: true } }),
         this.prisma.user.count({
           where: { storeId: store.id, role: UserRole.CASHIER, active: true },
+        }),
+        this.prisma.user.count({
+          where: { storeId: store.id, role: UserRole.MANAGER, active: true },
         }),
         this.prisma.user.count({
           where: {
@@ -1586,6 +1595,7 @@ export class StoreOwnerService {
           active: activeCount,
           inactive: total - activeCount,
           cashiers,
+          managers,
           inventoryManagers,
           accountants,
         },

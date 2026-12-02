@@ -224,6 +224,9 @@ export class StaffOverviewCountsDto {
   @ApiProperty({ example: 6 })
   cashiers: number;
 
+  @ApiProperty({ example: 1 })
+  managers: number;
+
   @ApiProperty({ example: 2 })
   inventoryManagers: number;
 
