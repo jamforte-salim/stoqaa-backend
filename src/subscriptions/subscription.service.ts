@@ -473,7 +473,9 @@ export class SubscriptionService {
   /** Throws if the role is not allowed to add/edit products on this plan. */
   async assertCanManageProducts(storeId: string, role: string): Promise<void> {
     const allowed = await this.getAllowedProductRoles(storeId);
-    if (!allowed.includes(role)) {
+    const ownerInheritsManagerAccess =
+      role === UserRole.STORE_OWNER && allowed.includes(UserRole.MANAGER);
+    if (!allowed.includes(role) && !ownerInheritsManagerAccess) {
       throw new ForbiddenException(
         `${role} cannot add/edit products on the current plan.`,
       );

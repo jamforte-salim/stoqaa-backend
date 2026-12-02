@@ -3,6 +3,7 @@ import {
   CreateBusinessDto,
   CreateStaffDto,
   CreateStoreDto,
+  CreateProductDto,
   CashierPerformanceQueryDto,
   VerifyStoreDto,
   PaginationDto,
@@ -45,11 +46,15 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
   ApiBody,
   ApiCreatedResponse,
+  ApiConsumes,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -447,6 +452,48 @@ export class StoreOwnerController {
     @Body() dto: UpdateStoreDto,
   ) {
     return this.owner.updateStore(user, storeId, dto);
+  }
+
+  @Post('stores/:storeId/inventory/products')
+  @UseInterceptors(FilesInterceptor('productImage', 1))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Add a product and opening stock to a store',
+    description:
+      'Creates the product and its initial inventory quantity for an owned store.',
+  })
+  @ApiCreatedResponse({
+    description: 'Product and opening inventory created',
+    schema: {
+      example: {
+        message: 'Product created',
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          storeId: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+          name: 'Rice 5kg',
+          barcode: '1234567890123',
+          costPrice: 10000,
+          sellingPrice: 12500,
+          lowStockThreshold: 5,
+          photoUrl: null,
+          active: true,
+          inventory: {
+            id: '2a0a7242-2f7e-4e97-8ce3-2b64aa134882',
+            productId: '550e8400-e29b-41d4-a716-446655440000',
+            storeId: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+            quantity: 24,
+          },
+        },
+      },
+    },
+  })
+  addStoreProduct(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+    @Body() dto: CreateProductDto,
+    @UploadedFiles() images: Express.Multer.File[],
+  ) {
+    return this.owner.addStoreProduct(user, storeId, dto, images?.[0]);
   }
 
   @Get('stores/:storeId/settings')

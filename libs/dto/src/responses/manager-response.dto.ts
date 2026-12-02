@@ -300,8 +300,8 @@ export class InventorySummaryResponseDto {
 }
 
 export class InventoryProductRowDto {
-  @ApiProperty({ example: 5 })
-  productId: number;
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  productId: string;
 
   @ApiProperty({ example: 'A pack of Indomie' })
   name: string;
@@ -317,6 +317,15 @@ export class InventoryProductRowDto {
 
   @ApiProperty({ example: 12 })
   unitsLeft: number;
+
+  @ApiProperty({ example: 12 })
+  quantity: number;
+
+  @ApiProperty({ example: 12 })
+  remainingQuantity: number;
+
+  @ApiProperty({ example: true })
+  inStock: boolean;
 
   @ApiProperty({
     enum: ['in_stock', 'low_stock', 'out_of_stock'],

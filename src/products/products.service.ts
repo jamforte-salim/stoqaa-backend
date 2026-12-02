@@ -90,7 +90,7 @@ export class ProductsService {
     // Gate: allowed_product_roles from plan features
     await this.subscriptions.assertCanManageProducts(storeId, user.role);
 
-    let photoUrl: string | undefined;
+    let photoUrl: string | undefined = data.productImage;
     if (image) {
       photoUrl = await this.s3.uploadFile(image, 'product-images');
     }

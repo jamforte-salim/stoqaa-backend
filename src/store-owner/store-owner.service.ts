@@ -12,6 +12,7 @@ import { AuthUser } from '@app/decorator';
 import {
   CreateBusinessDto,
   CashierPerformanceQueryDto,
+  CreateProductDto,
   CreateStaffDto,
   CreateStoreDto,
   VerifyStoreDto,
@@ -49,6 +50,7 @@ import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { AuthService } from '../auth/auth.service';
 import { SalesService } from '../sales/sales.service';
 import { SubscriptionService } from '../subscriptions/subscription.service';
+import { ProductsService } from '../products/products.service';
 
 @Injectable()
 export class StoreOwnerService {
@@ -60,6 +62,7 @@ export class StoreOwnerService {
     private readonly auth: AuthService,
     private readonly sales: SalesService,
     private readonly subscriptions: SubscriptionService,
+    private readonly products: ProductsService,
   ) {}
 
   private assertOwner(user: AuthUser) {
@@ -1340,6 +1343,17 @@ export class StoreOwnerService {
     return this.stores.updateForOwner(user, storeId, dto);
   }
 
+  async addStoreProduct(
+    user: AuthUser,
+    storeId: string,
+    dto: CreateProductDto,
+    image?: Express.Multer.File,
+  ) {
+    this.assertOwner(user);
+    const store = await this.assertOwnsStore(user, storeId);
+    return this.products.create({ ...user, storeId: store.id }, dto, image);
+  }
+
   listStoreStaff(user: AuthUser, storeId: string, q: PaginationDto) {
     this.assertOwner(user);
     return this.stores.getMembers(user, storeId, q);
@@ -1527,29 +1541,29 @@ export class StoreOwnerService {
       inventoryManagers,
       accountants,
     ] = await Promise.all([
-        this.prisma.user.count({ where: staffWhere }),
-        this.prisma.user.count({ where: { ...staffWhere, active: true } }),
-        this.prisma.user.count({
-          where: { storeId: store.id, role: UserRole.CASHIER, active: true },
-        }),
-        this.prisma.user.count({
-          where: { storeId: store.id, role: UserRole.MANAGER, active: true },
-        }),
-        this.prisma.user.count({
-          where: {
-            storeId: store.id,
-            role: UserRole.INVENTORY_MANAGER,
-            active: true,
-          },
-        }),
-        this.prisma.user.count({
-          where: {
-            storeId: store.id,
-            role: UserRole.ACCOUNTANT,
-            active: true,
-          },
-        }),
-      ]);
+      this.prisma.user.count({ where: staffWhere }),
+      this.prisma.user.count({ where: { ...staffWhere, active: true } }),
+      this.prisma.user.count({
+        where: { storeId: store.id, role: UserRole.CASHIER, active: true },
+      }),
+      this.prisma.user.count({
+        where: { storeId: store.id, role: UserRole.MANAGER, active: true },
+      }),
+      this.prisma.user.count({
+        where: {
+          storeId: store.id,
+          role: UserRole.INVENTORY_MANAGER,
+          active: true,
+        },
+      }),
+      this.prisma.user.count({
+        where: {
+          storeId: store.id,
+          role: UserRole.ACCOUNTANT,
+          active: true,
+        },
+      }),
+    ]);
 
     const staff = await this.prisma.user.findMany({
       where: staffWhere,

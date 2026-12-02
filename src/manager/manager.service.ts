@@ -591,7 +591,13 @@ export class ManagerService {
     dto: CreateProductDto,
     image?: Express.Multer.File,
   ) {
-    return this.products.create(user, dto, image);
+    return this.products.create(user, dto, image).then((result) => {
+      const inventoryDetails = this.mapProductDetail(result.data);
+      return serviceResponse({
+        message: result.message,
+        data: { ...result.data, ...inventoryDetails },
+      });
+    });
   }
 
   async getProductByBarcode(user: AuthUser, barcode: string) {
@@ -786,6 +792,9 @@ export class ManagerService {
       sellingPrice: Number(r.product.sellingPrice),
       costPrice: Number(r.product.costPrice),
       unitsLeft: r.quantity,
+      quantity: r.quantity,
+      remainingQuantity: r.quantity,
+      inStock: r.quantity > 0,
       stockStatus:
         r.quantity <= 0
           ? 'out_of_stock'
@@ -814,6 +823,9 @@ export class ManagerService {
       sellingPrice: Number(product.sellingPrice),
       costPrice: Number(product.costPrice),
       unitsLeft: qty,
+      quantity: qty,
+      remainingQuantity: qty,
+      inStock: qty > 0,
       stockStatus:
         qty <= 0
           ? 'out_of_stock'

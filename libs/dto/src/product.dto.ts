@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   Min,
 } from 'class-validator';
 
@@ -31,11 +32,13 @@ export class CreateProductDto {
   lowStockThreshold?: number = 5;
 
   @ApiPropertyOptional({
-    type: 'string',
-    format: 'binary',
-    description: 'Product photo',
+    description:
+      'Product image URL. A multipart file may also be uploaded using this field.',
   })
-  productImage?: any;
+  @IsOptional()
+  @IsString()
+  @IsUrl({ require_protocol: true })
+  productImage?: string;
 }
 
 export class UpdateProductDto {
