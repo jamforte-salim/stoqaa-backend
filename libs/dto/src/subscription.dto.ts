@@ -4,6 +4,7 @@ import {
   SubscriptionStatus,
   SubscriptionTier,
 } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -15,8 +16,31 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Max,
   Min,
 } from 'class-validator';
+
+export class SubscriptionPlansQueryDto {
+  @ApiPropertyOptional({ enum: SubscriptionTier })
+  @IsOptional()
+  @IsEnum(SubscriptionTier)
+  tier?: SubscriptionTier;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 20;
+}
 
 export class CreatePlanDto {
   @ApiProperty({ enum: SubscriptionTier, example: SubscriptionTier.STARTER })

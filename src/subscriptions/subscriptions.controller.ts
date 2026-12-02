@@ -23,6 +23,7 @@ import {
   CancelSubscriptionDto,
   CreateSubscriptionDto,
   PaymentFailureDto,
+  SubscriptionPlansQueryDto,
   SubscriptionResponseDto,
 } from '@app/dto';
 import { SubscriptionService } from './subscription.service';
@@ -74,18 +75,8 @@ export class SubscriptionsController {
       },
     },
   })
-  @ApiQuery({
-    name: 'tier',
-    required: false,
-    enum: SubscriptionTier,
-    description: 'Filter by tier',
-  })
-  async listPlans(@Query('tier') tier?: SubscriptionTier) {
-    const plans = await this.subscriptions.listPlans();
-    const filtered = tier
-      ? plans.data.filter((p: any) => p.tier === tier)
-      : plans.data;
-    return { message: 'Plans retrieved', data: filtered };
+  async listPlans(@Query() query: SubscriptionPlansQueryDto) {
+    return this.subscriptions.listPlans(query);
   }
 
   @Get('plans/:id')

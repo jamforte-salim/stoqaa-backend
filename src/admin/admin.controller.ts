@@ -49,6 +49,7 @@ import {
   StaffCreatedResponseDto,
   BulkStaffCreatedResponseDto,
   UpdatePlanDto,
+  SubscriptionPlansQueryDto,
 } from '@app/dto';
 import { AdminService } from './admin.service';
 
@@ -63,8 +64,8 @@ export class AdminController {
 
   @Get('plans')
   @ApiOperation({ summary: 'List subscription plans' })
-  listPlans() {
-    return this.admin.listPlans();
+  listPlans(@Query() query: SubscriptionPlansQueryDto) {
+    return this.admin.listPlans(query);
   }
 
   @Post('plans')

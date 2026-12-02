@@ -16,6 +16,7 @@ import {
   isValidUniqueSixDigitPin,
   isAdmin,
   MailService,
+  paginatedServiceResponse,
   PrismaService,
   serviceResponse,
 } from '@app/service';
@@ -28,6 +29,7 @@ import {
   ResetPasswordDto,
   StaffLoginDto,
   StaffRoleLoginDto,
+  PaginationDto,
 } from '@app/dto';
 import { JwtPayload } from '@app/strategy';
 import { SubscriptionService } from '../subscriptions/subscription.service';
@@ -501,24 +503,38 @@ export class AuthService {
     });
   }
 
-  async listMyStores(userId: string) {
+  async listMyStores(userId: string, query: PaginationDto = {}) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
     if (!isAdmin(user) && user.role !== UserRole.STORE_OWNER)
       throw new ForbiddenException('Only store owners can list locations');
-    const stores = await this.prisma.store.findMany({
-      where: isAdmin(user) ? {} : { ownerId: userId },
-      select: {
-        id: true,
-        storeId: true,
-        name: true,
-        location: true,
-        business: { select: { id: true, name: true } },
-      },
-      orderBy: { createdAt: 'asc' },
+    const where = isAdmin(user) ? {} : { ownerId: userId };
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const [stores, total] = await Promise.all([
+      this.prisma.store.findMany({
+        where,
+        select: {
+          id: true,
+          storeId: true,
+          name: true,
+          location: true,
+          business: { select: { id: true, name: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.store.count({ where }),
+    ]);
+    return paginatedServiceResponse({
+      message: 'Locations retrieved',
+      data: stores,
+      total,
+      page,
+      limit,
     });
-    return serviceResponse({ message: 'Locations retrieved', data: stores });
   }
 
   async switchStore(userId: string, storeId: string) {

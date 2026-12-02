@@ -16,6 +16,7 @@ import {
   ManagerReportPeriod,
   UpdateAdminProfileDto,
   UpdatePlanDto,
+  SubscriptionPlansQueryDto,
   UpdateStoreOwnerDto,
 } from '@app/dto';
 import {
@@ -63,8 +64,8 @@ export class AdminService {
 
   // ─── Subscription plans (admin-managed) ─────────────────────────────────────
 
-  listPlans() {
-    return this.subscriptions.listPlans();
+  listPlans(query: SubscriptionPlansQueryDto) {
+    return this.subscriptions.listPlans(query);
   }
 
   createPlan(dto: CreatePlanDto) {

@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -32,6 +33,7 @@ import {
   SwitchLocationResponseDto,
   MessageOnlyResponseDto,
   DeleteAccountDto,
+  PaginationDto,
 } from '@app/dto';
 import { Roles } from '@app/decorator';
 import { UserRole } from '@prisma/client';
@@ -66,16 +68,22 @@ export class AuthController {
     summary: 'List all locations owned by the current store owner',
   })
   @ApiOkResponse({ type: OwnerLocationsResponseDto })
-  listMyLocations(@CurrentUser() user: AuthUser) {
-    return this.auth.listMyStores(user.id);
+  listMyLocations(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationDto,
+  ) {
+    return this.auth.listMyStores(user.id, query);
   }
 
   /** @deprecated Use GET /auth/locations */
   @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)
   @Get('stores')
   @ApiOkResponse({ type: OwnerLocationsResponseDto })
-  listMyStores(@CurrentUser() user: AuthUser) {
-    return this.auth.listMyStores(user.id);
+  listMyStores(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationDto,
+  ) {
+    return this.auth.listMyStores(user.id, query);
   }
 
   @Roles(UserRole.STORE_OWNER, UserRole.ADMIN)

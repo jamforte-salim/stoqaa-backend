@@ -20,10 +20,16 @@ import {
   CreatePlanDto,
   CreateSubscriptionDto,
   PlanResponseDto,
+  SubscriptionPlansQueryDto,
   UpdatePlanDto,
 } from '@app/dto';
 import { STAFF_ROLE_LABELS } from '@app/enum';
-import { PrismaService, MailService, serviceResponse } from '@app/service';
+import {
+  PrismaService,
+  MailService,
+  paginatedServiceResponse,
+  serviceResponse,
+} from '@app/service';
 import { PaystackService } from './paystack.service';
 
 const GRACE_PERIOD_DAYS = 7;
@@ -62,12 +68,29 @@ export class SubscriptionService {
 
   // ---------- Public/read ----------
 
-  async listPlans() {
-    const plans = await this.prisma.plan.findMany({
-      where: { isActive: true },
-      orderBy: { tier: 'asc' },
+  async listPlans(query: SubscriptionPlansQueryDto = {}) {
+    const where: Prisma.PlanWhereInput = {
+      isActive: true,
+      ...(query.tier ? { tier: query.tier } : {}),
+    };
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const [plans, total] = await Promise.all([
+      this.prisma.plan.findMany({
+        where,
+        orderBy: { tier: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.plan.count({ where }),
+    ]);
+    return paginatedServiceResponse({
+      message: 'Plans retrieved',
+      data: plans,
+      total,
+      page,
+      limit,
     });
-    return serviceResponse({ message: 'Plans retrieved', data: plans });
   }
 
   async getPlan(id: string) {
