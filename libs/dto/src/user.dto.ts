@@ -67,6 +67,10 @@ export class CreateStaffDto {
 
 export class UpdateStaffDto {
   @ApiPropertyOptional() @IsOptional() @IsString() name?: string;
+  @ApiPropertyOptional({ example: 'inventory23' })
+  @IsOptional()
+  @IsString()
+  username?: string;
   @ApiPropertyOptional() @IsOptional() @IsEmail() email?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() phone?: string;
   @ApiPropertyOptional()

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -1419,6 +1420,16 @@ export class StoreOwnerService {
     });
     if (!target) throw new NotFoundException('Staff not found');
 
+    if (dto.username && dto.username !== target.username) {
+      const usernameTaken = await this.prisma.user.findUnique({
+        where: { username: dto.username },
+        select: { id: true },
+      });
+      if (usernameTaken) {
+        throw new ConflictException('This username is already in use');
+      }
+    }
+
     if (dto.role === UserRole.MANAGER && dto.role !== target.role) {
       await StaffPolicy.assertSingleManagerPerLocation(
         this.prisma,
@@ -1430,6 +1441,7 @@ export class StoreOwnerService {
 
     const payload: Prisma.UserUpdateInput = {
       name: dto.name,
+      username: dto.username,
       email: dto.email,
       phone: dto.phone,
       role: dto.role,
