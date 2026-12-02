@@ -301,7 +301,7 @@ export class InventorySummaryResponseDto {
 
 export class InventoryProductRowDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
-  productId: string;
+  id: string;
 
   @ApiProperty({ example: 'A pack of Indomie' })
   name: string;
@@ -334,7 +334,7 @@ export class InventoryProductRowDto {
   stockStatus: string;
 
   @ApiPropertyOptional({ example: 'https://cdn.example.com/product.jpg' })
-  photoUrl?: string | null;
+  productImage?: string | null;
 }
 
 export class InventoryProductsResponseDto {

@@ -592,10 +592,11 @@ export class ManagerService {
     image?: Express.Multer.File,
   ) {
     return this.products.create(user, dto, image).then((result) => {
+      const { photoUrl: _, ...createdProduct } = result.data;
       const inventoryDetails = this.mapProductDetail(result.data);
       return serviceResponse({
         message: result.message,
-        data: { ...result.data, ...inventoryDetails },
+        data: { ...createdProduct, ...inventoryDetails },
       });
     });
   }
@@ -786,7 +787,7 @@ export class ManagerService {
     };
   }) {
     return {
-      productId: r.product.id,
+      id: r.product.id,
       name: r.product.name,
       barcode: r.product.barcode,
       sellingPrice: Number(r.product.sellingPrice),
@@ -801,7 +802,7 @@ export class ManagerService {
           : r.quantity <= r.product.lowStockThreshold
             ? 'low_stock'
             : 'in_stock',
-      photoUrl: r.product.photoUrl,
+      productImage: r.product.photoUrl,
     };
   }
 
@@ -817,7 +818,7 @@ export class ManagerService {
   }) {
     const qty = product.inventory?.quantity ?? 0;
     return {
-      productId: product.id,
+      id: product.id,
       name: product.name,
       barcode: product.barcode,
       sellingPrice: Number(product.sellingPrice),
@@ -832,7 +833,7 @@ export class ManagerService {
           : qty <= product.lowStockThreshold
             ? 'low_stock'
             : 'in_stock',
-      photoUrl: product.photoUrl,
+      productImage: product.photoUrl,
     };
   }
 }
