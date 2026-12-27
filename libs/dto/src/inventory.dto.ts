@@ -129,3 +129,19 @@ export class RequestAdjustmentCodeDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
 }
+
+export class AdjustmentActionDto {
+  @ApiProperty({
+    enum: ['APPROVE', 'REJECT'],
+    description: 'APPROVE applies the stock change; REJECT declines it.',
+  })
+  @IsString()
+  action: 'APPROVE' | 'REJECT';
+
+  @ApiPropertyOptional({
+    description: 'Required when action is REJECT. The reason for rejection.',
+  })
+  @IsOptional()
+  @IsString()
+  rejectionReason?: string;
+}

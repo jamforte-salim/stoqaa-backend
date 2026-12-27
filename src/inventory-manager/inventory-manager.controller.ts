@@ -12,6 +12,7 @@ import {
   Query,
   UploadedFiles,
   UseInterceptors,
+  BadRequestException,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -28,6 +29,7 @@ import { InventoryAdjustmentType, UserRole } from '@prisma/client';
 import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   AdjustStockDto,
+  AdjustmentActionDto,
   CreateProductDto,
   InventoryManagerProductQueryDto,
   RequestAdjustmentCodeDto,
@@ -100,10 +102,7 @@ export class InventoryManagerController {
 
   @Get('products/low-stock')
   @ApiOperation({ summary: 'Products at or below low-stock threshold' })
-  listLowStock(
-    @CurrentUser() user: AuthUser,
-    @Query() query: PaginationDto,
-  ) {
+  listLowStock(@CurrentUser() user: AuthUser, @Query() query: PaginationDto) {
     return this.inv.listLowStock(user, query);
   }
 
@@ -222,10 +221,11 @@ export class InventoryManagerController {
   }
 
   @Post('adjust')
+  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Confirm stock adjustment with verification code',
     description:
-      'Requires a valid 6-digit verification code obtained from POST /inventory-manager/adjustment-code. Records who performed the adjustment in the activity log.',
+      'Managers and store owners bypass the verification code and the adjustment is approved immediately. Inventory officers require a valid 6-digit code and the adjustment is created as PENDING pending manager approval.',
   })
   @ApiOkResponse({ type: InvManagerStockAdjustedResponseDto })
   adjustStock(@CurrentUser() user: AuthUser, @Body() dto: AdjustStockDto) {
@@ -233,12 +233,71 @@ export class InventoryManagerController {
   }
 
   @Get('adjustments')
+  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Recent stock adjustment history' })
   @ApiQuery({ name: 'productId', required: false, type: String })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['PENDING', 'APPROVED', 'REJECTED'],
+    description: 'Filter adjustments by status.',
+  })
   adjustments(
     @CurrentUser() user: AuthUser,
-    @Query() query: PaginationDto,
+    @Query() query: PaginationDto & { productId?: string; status?: string },
   ) {
-    return this.inv.listAdjustments(user, query.productId, query);
+    return this.inv.listAdjustments(user, query.productId, query.status, query);
+  }
+
+  @Post('adjustments/:id/approve')
+  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Approve a pending inventory adjustment',
+    description:
+      'Only a manager or store owner can approve. Approving applies the stock change.',
+  })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  approveAdjustment(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustmentActionDto,
+  ) {
+    if (dto.action !== 'APPROVE') {
+      throw new BadRequestException("Use the reject endpoint for 'REJECT'.");
+    }
+    return this.inv.approveRejectAdjustment(user, id, 'APPROVE');
+  }
+
+  @Post('adjustments/:id/reject')
+  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Reject a pending inventory adjustment',
+    description:
+      'Only a manager or store owner can reject. Provide a rejection reason.',
+  })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  rejectAdjustment(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustmentActionDto,
+  ) {
+    if (dto.action !== 'REJECT') {
+      throw new BadRequestException("Use the approve endpoint for 'APPROVE'.");
+    }
+    return this.inv.approveRejectAdjustment(
+      user,
+      id,
+      'REJECT',
+      dto.rejectionReason,
+    );
+  }
+
+  @Get('adjustments/pending')
+  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Check whether the store has any pending inventory adjustment',
+  })
+  hasPendingAdjustment(@CurrentUser() user: AuthUser) {
+    return this.inv.hasPendingAdjustment(user);
   }
 }

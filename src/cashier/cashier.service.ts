@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { AuthUser } from '@app/decorator';
-import { SyncSource } from '@prisma/client';
+import { SaleStatus, SyncSource } from '@prisma/client';
 
 import {
   CashierCheckoutDto,
@@ -233,6 +233,105 @@ export class CashierService {
       total: result.total,
       page,
       limit,
+    });
+  }
+
+  async salesPerformance(user: AuthUser, period: string) {
+    const storeId = this.storeId(user);
+    const now = new Date();
+    let from: Date;
+    switch (period) {
+      case '7d':
+        from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case '90d':
+        from = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+        break;
+      default:
+        period = '30d';
+        from = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        break;
+    }
+
+    const sales = await this.prisma.sale.findMany({
+      where: {
+        storeId,
+        userId: user.id,
+        status: SaleStatus.COMPLETED,
+        createdAt: { gte: from, lte: now },
+      },
+      include: { items: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // Sales chart: daily totals
+    const chartMap = new Map<
+      string,
+      { date: string; totalAmount: number; count: number }
+    >();
+    for (const s of sales) {
+      const date = s.createdAt.toISOString().slice(0, 10);
+      const entry = chartMap.get(date) || { date, totalAmount: 0, count: 0 };
+      entry.totalAmount += Number(s.totalAmount);
+      entry.count += 1;
+      chartMap.set(date, entry);
+    }
+    const salesChart = Array.from(chartMap.values()).sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+
+    // Top items scanned: by quantity sold
+    const itemMap = new Map<
+      string,
+      { productId: string; productName: string; quantitySold: number }
+    >();
+    for (const s of sales) {
+      for (const item of s.items) {
+        const key = item.productId;
+        const entry = itemMap.get(key) || {
+          productId: item.productId,
+          productName: item.productName,
+          quantitySold: 0,
+        };
+        entry.quantitySold += item.quantity;
+        itemMap.set(key, entry);
+      }
+    }
+    const topItemsScanned = Array.from(itemMap.values())
+      .sort((a, b) => b.quantitySold - a.quantitySold)
+      .slice(0, 10);
+
+    // Payment methods breakdown
+    const methodMap = new Map<
+      string,
+      { method: string; count: number; totalAmount: number }
+    >();
+    for (const s of sales) {
+      const entry = methodMap.get(s.paymentMethod) || {
+        method: s.paymentMethod,
+        count: 0,
+        totalAmount: 0,
+      };
+      entry.count += 1;
+      entry.totalAmount += Number(s.totalAmount);
+      methodMap.set(s.paymentMethod, entry);
+    }
+    const paymentMethods = Array.from(methodMap.values());
+
+    const transactions = {
+      count: sales.length,
+      totalAmount: sales.reduce((sum, s) => sum + Number(s.totalAmount), 0),
+    };
+
+    return serviceResponse({
+      message: 'Sales performance',
+      data: {
+        period,
+        salesChart,
+        topItemsScanned,
+        paymentMethods,
+        transactions,
+      },
     });
   }
 

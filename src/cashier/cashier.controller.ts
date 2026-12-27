@@ -13,6 +13,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
@@ -146,6 +147,20 @@ export class CashierController {
     @Query() query: CashierSalesQueryDto,
   ) {
     return this.cashier.listSales(user, query);
+  }
+
+  @Get('sales-performance')
+  @ApiOperation({
+    summary: 'Cashier sales performance',
+    description:
+      'Sales chart, top items scanned, payment methods, and transaction totals for a period (7d | 30d | 90d).',
+  })
+  @ApiQuery({ name: 'period', required: false, enum: ['7d', '30d', '90d'] })
+  salesPerformance(
+    @CurrentUser() user: AuthUser,
+    @Query() query: CashierSalesQueryDto,
+  ) {
+    return this.cashier.salesPerformance(user, query.period);
   }
 
   @Post('sales/sync')

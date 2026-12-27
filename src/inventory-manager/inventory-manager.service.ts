@@ -4,7 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InventoryAdjustmentType, Prisma, UserRole } from '@prisma/client';
+import {
+  InventoryAdjustmentStatus,
+  InventoryAdjustmentType,
+  Prisma,
+} from '@prisma/client';
 
 import { AuthUser } from '@app/decorator';
 import {
@@ -303,9 +307,33 @@ export class InventoryManagerService {
   listAdjustments(
     user: AuthUser,
     productId: string | undefined,
+    status: string | undefined,
     query: PaginationDto,
   ) {
-    return this.inventory.listAdjustments(user, productId, query);
+    return this.inventory.listAdjustments(
+      user,
+      productId,
+      status as InventoryAdjustmentStatus | undefined,
+      query,
+    );
+  }
+
+  async approveRejectAdjustment(
+    actor: AuthUser,
+    adjustmentId: string,
+    action: 'APPROVE' | 'REJECT',
+    rejectionReason?: string,
+  ) {
+    return this.inventory.approveRejectAdjustment(
+      actor,
+      adjustmentId,
+      action,
+      rejectionReason,
+    );
+  }
+
+  async hasPendingAdjustment(user: AuthUser) {
+    return this.inventory.hasPendingAdjustment(user);
   }
 
   private async buildSummary(storeId: string) {

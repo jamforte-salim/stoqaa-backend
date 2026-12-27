@@ -28,6 +28,15 @@ export class CashierSalesQueryDto {
   @IsDateString()
   to?: string;
 
+  @ApiPropertyOptional({
+    enum: ['7d', '30d', '90d'],
+    default: '30d',
+    description: 'Lookback window for the performance chart.',
+  })
+  @IsOptional()
+  @IsString()
+  period?: string;
+
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
   @Type(() => Number)

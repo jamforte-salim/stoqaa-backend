@@ -45,6 +45,12 @@ enum InventoryAdjustmentType {
   SET
 }
 
+enum InventoryAdjustmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum InventoryAdjustmentReason {
   EXPIRED
   DAMAGED
@@ -287,9 +293,13 @@ model InventoryAdjustment {
   productId String
   userId    String?
   type      InventoryAdjustmentType
-  reason    InventoryAdjustmentReason @default(MANUAL_CORRECTION)
+  status    InventoryAdjustmentStatus    @default(PENDING)
+  reason    InventoryAdjustmentReason    @default(MANUAL_CORRECTION)
   quantity  Int
   note      String?
+  rejectionReason String?
+  approvedAt DateTime?
+  rejectedAt DateTime?
   createdAt DateTime                  @default(now())
 
   store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
@@ -298,6 +308,7 @@ model InventoryAdjustment {
 
   @@index([storeId])
   @@index([productId])
+  @@index([storeId, status])
   @@map("inventory_adjustments")
 }
 
