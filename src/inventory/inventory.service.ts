@@ -468,6 +468,22 @@ export class InventoryService {
     });
   }
 
+  async getAdjustmentById(user: AuthUser, adjustmentId: string) {
+    const storeId = this.storeId(user);
+    const adjustment = await this.prisma.inventoryAdjustment.findFirst({
+      where: { id: adjustmentId, storeId },
+      include: {
+        product: true,
+        user: { select: { id: true, name: true, role: true } },
+      },
+    });
+    if (!adjustment) throw new NotFoundException('Adjustment not found');
+    return serviceResponse({
+      message: 'Adjustment retrieved',
+      data: adjustment,
+    });
+  }
+
   async listAdjustments(
     user: AuthUser,
     productId?: string,

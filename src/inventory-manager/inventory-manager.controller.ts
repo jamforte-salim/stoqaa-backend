@@ -249,6 +249,17 @@ export class InventoryManagerController {
     return this.inv.listAdjustments(user, query.productId, query.status, query);
   }
 
+  @Get('adjustments/:id')
+  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({ summary: 'Fetch a single inventory adjustment by id' })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  adjustmentById(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.inv.getAdjustmentById(user, id);
+  }
+
   @Post('adjustments/:id/approve')
   @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
