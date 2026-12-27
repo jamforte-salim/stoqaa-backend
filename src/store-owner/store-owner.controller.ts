@@ -36,6 +36,7 @@ import {
   StaffListResponseDto,
   UsernamePreviewResponseDto,
   AssignableRolesResponseDto,
+  AdjustmentReasonsResponseDto,
   ManagerStaffListResponseDto,
   InventorySummaryResponseDto,
   InventoryProductsResponseDto,
@@ -208,6 +209,70 @@ export class StoreOwnerController {
     @Query() query: StoreOwnerDashboardQueryDto,
   ) {
     return this.owner.getDashboardForStore(user, storeId, query);
+  }
+
+  @Get('reports/overview')
+  @ApiOperation({
+    summary: 'Organization-wide report overview',
+    description:
+      'Revenue, transactions, items sold, average order value, expenses, net balance with change percentages.',
+  })
+  @ApiOkResponse({ type: StoreOwnerDashboardResponseDto })
+  reportOverview(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerDashboardQueryDto,
+  ) {
+    return this.owner.getReportOverview(user, query);
+  }
+
+  @Get('reports/chart')
+  @ApiOperation({
+    summary: 'Sales trend chart',
+    description: 'Weekly sales trend chart data for the selected period.',
+  })
+  reportChart(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerDashboardQueryDto,
+  ) {
+    return this.owner.getReportChart(user, query);
+  }
+
+  @Get('reports/top-products')
+  @ApiOperation({
+    summary: 'Top performing products',
+    description: 'Top products by units sold for the selected period.',
+  })
+  @ApiOkResponse({ type: StoreOwnerDashboardResponseDto })
+  reportTopProducts(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerDashboardQueryDto,
+  ) {
+    return this.owner.getReportTopProducts(user, query);
+  }
+
+  @Get('cashier/sales-performance')
+  @ApiOperation({
+    summary: 'Cashier sales performance for owner',
+    description:
+      'Returns cashier sales chart, top items scanned, payment methods, and transactions for a period (7d | 30d | 90d). Requires storeId and cashierId query params.',
+  })
+  @ApiQuery({ name: 'storeId', required: false, type: String })
+  @ApiQuery({ name: 'cashierId', required: false, type: String })
+  @ApiQuery({ name: 'period', required: false, enum: ['7d', '30d', '90d'] })
+  cashierSalesPerformance(
+    @CurrentUser() user: AuthUser,
+    @Query()
+    query: CashierPerformanceQueryDto & {
+      storeId?: string;
+      cashierId?: string;
+    },
+  ) {
+    return this.owner.getCashierSalesPerformance(
+      user,
+      query.storeId,
+      query.cashierId,
+      query.period,
+    );
   }
 
   @Get('stores/:storeId/cashiers/:cashierId/performance')
@@ -496,11 +561,7 @@ export class StoreOwnerController {
     @Param('storeId') storeId: string,
     @Param('barcode') barcode: string,
   ) {
-    return this.owner.getStoreInventoryProductByBarcode(
-      user,
-      storeId,
-      barcode,
-    );
+    return this.owner.getStoreInventoryProductByBarcode(user, storeId, barcode);
   }
 
   @Get('stores/:storeId/inventory/products/:id')
@@ -631,6 +692,21 @@ export class StoreOwnerController {
     @Body() dto: AdjustStockDto,
   ) {
     return this.owner.adjustStoreStock(user, storeId, dto);
+  }
+
+  @Get('inventory/adjust/reasons')
+  @ApiOperation({
+    summary: 'Adjustment add/rejection reasons',
+    description:
+      'UI labels mapped to RESTOCK, RETURN, OTHER, EXPIRED (add) and DAMAGED, EXPIRED, LOST (remove).',
+  })
+  @ApiQuery({ name: 'type', enum: InventoryAdjustmentType })
+  @ApiOkResponse({ type: AdjustmentReasonsResponseDto })
+  adjustmentReasons(
+    @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
+    type: InventoryAdjustmentType,
+  ) {
+    return this.owner.getAdjustmentReasons(type);
   }
 
   @Get('stores/:storeId/settings')

@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, SaleStatus, UserRole } from '@prisma/client';
+import {
+  Prisma,
+  InventoryAdjustmentType,
+  SaleStatus,
+  UserRole,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 import { AuthUser } from '@app/decorator';
@@ -746,6 +751,253 @@ export class StoreOwnerService {
     });
   }
 
+  async getReportOverview(user: AuthUser, query: StoreOwnerDashboardQueryDto) {
+    return this.getDashboard(user, query);
+  }
+
+  async getReportChart(user: AuthUser, query: StoreOwnerDashboardQueryDto) {
+    const period = query.period ?? ManagerReportPeriod.TODAY;
+    const range = this.analytics.resolvePeriod(period);
+    const stores = await this.ownedStoreIds(user, query.businessId);
+    const storeIds = stores.map((s) => s.id);
+    if (storeIds.length === 0) {
+      return serviceResponse({
+        message: 'Chart retrieved',
+        data: { period, periodLabel: range.label, salesChart: [] },
+      });
+    }
+    const salesTrend = await this.analytics.buildSalesTrendForStores(
+      storeIds,
+      period,
+    );
+    return serviceResponse({
+      message: 'Chart retrieved',
+      data: { period, periodLabel: range.label, salesChart: salesTrend },
+    });
+  }
+
+  async getReportTopProducts(
+    user: AuthUser,
+    query: StoreOwnerDashboardQueryDto,
+  ) {
+    const period = query.period ?? ManagerReportPeriod.TODAY;
+    const range = this.analytics.resolvePeriod(period);
+    const stores = await this.ownedStoreIds(user, query.businessId);
+    const storeIds = stores.map((s) => s.id);
+    if (storeIds.length === 0) {
+      return serviceResponse({
+        message: 'Top products retrieved',
+        data: { periodLabel: range.label, products: [] },
+      });
+    }
+    const products = await this.fetchTopProductsMulti(
+      storeIds,
+      this.analytics.periodDays(period),
+      10,
+    );
+    return serviceResponse({
+      message: 'Top products retrieved',
+      data: { periodLabel: range.label, products },
+    });
+  }
+
+  async getCashierSalesPerformance(
+    user: AuthUser,
+    storeId?: string,
+    cashierId?: string,
+    period?: string,
+  ) {
+    this.assertOwner(user);
+
+    if (!storeId || !cashierId) {
+      throw new BadRequestException(
+        'storeId and cashierId query parameters are required.',
+      );
+    }
+
+    const storeWhere: Prisma.StoreWhereInput = {
+      storeId,
+      ...(!isAdmin(user)
+        ? {
+            OR: [{ ownerId: user.id }, { business: { ownerId: user.id } }],
+          }
+        : {}),
+    };
+    const store = await this.prisma.store.findFirst({
+      where: storeWhere,
+      select: { id: true, storeId: true, name: true },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const cashier = await this.prisma.user.findFirst({
+      where: {
+        id: cashierId,
+        storeId: store.id,
+        role: UserRole.CASHIER,
+      },
+      select: { id: true, name: true, username: true },
+    });
+    if (!cashier)
+      throw new NotFoundException('Cashier not found in this store');
+
+    const now = new Date();
+    let from: Date;
+    switch (period) {
+      case '7d':
+        from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case '90d':
+        from = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+        break;
+      default:
+        period = '30d';
+        from = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        break;
+    }
+
+    const sales = await this.prisma.sale.findMany({
+      where: {
+        storeId: store.id,
+        userId: cashier.id,
+        status: { in: [SaleStatus.COMPLETED, SaleStatus.PARTIALLY_REFUNDED] },
+        createdAt: { gte: from, lte: now },
+      },
+      include: { items: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const chartMap = new Map<string, { label: string; value: number }>();
+    for (const s of sales) {
+      const label = dayAbbreviation(s.createdAt);
+      const entry = chartMap.get(label) || { label, value: 0 };
+      entry.value += Number(s.totalAmount);
+      chartMap.set(label, entry);
+    }
+    const salesChart = Array.from(chartMap.values()).sort(
+      (a, b) =>
+        ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].indexOf(a.label) -
+        ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].indexOf(b.label),
+    );
+
+    const itemMap = new Map<
+      string,
+      {
+        productId: string;
+        productName: string;
+        unitsScanned: number;
+        salesTotal: number;
+      }
+    >();
+    for (const s of sales) {
+      for (const item of s.items) {
+        const key = item.productId;
+        const entry = itemMap.get(key) || {
+          productId: item.productId,
+          productName: item.productName,
+          unitsScanned: 0,
+          salesTotal: 0,
+        };
+        entry.unitsScanned += item.quantity;
+        entry.salesTotal += Number(item.totalPrice);
+        itemMap.set(key, entry);
+      }
+    }
+    const topItemsScanned = Array.from(itemMap.values())
+      .sort((a, b) => b.unitsScanned - a.unitsScanned)
+      .slice(0, 10);
+
+    const methodMap = new Map<
+      string,
+      { method: string; label: string; count: number; total: number }
+    >();
+    for (const s of sales) {
+      const entry = methodMap.get(s.paymentMethod) || {
+        method: s.paymentMethod,
+        label: paymentMethodLabel(s.paymentMethod),
+        count: 0,
+        total: 0,
+      };
+      entry.count += 1;
+      entry.total += Number(s.totalAmount);
+      methodMap.set(s.paymentMethod, entry);
+    }
+    const paymentMethods = Array.from(methodMap.values());
+
+    const transactions = {
+      count: sales.length,
+      totalAmount: sales.reduce((sum, s) => sum + Number(s.totalAmount), 0),
+    };
+
+    return serviceResponse({
+      message: 'Cashier sales performance retrieved',
+      data: {
+        cashier: {
+          id: cashier.id,
+          name: cashier.name,
+          username: cashier.username,
+        },
+        store: {
+          id: store.id,
+          storeId: store.storeId,
+          name: store.name,
+        },
+        period,
+        salesChart,
+        topItemsScanned,
+        paymentMethods,
+        transactions,
+      },
+    });
+  }
+
+  async getAdjustmentReasons(type: InventoryAdjustmentType) {
+    const reasons =
+      type === InventoryAdjustmentType.ADD
+        ? [
+            {
+              value: 'RESTOCK',
+              label: 'Restocking',
+              description: 'New products entry',
+            },
+            {
+              value: 'OTHER',
+              label: 'Replacement',
+              description: 'Replaced product units (add note if needed)',
+            },
+            {
+              value: 'RETURN',
+              label: 'Returned',
+              description: 'Returned from customers',
+            },
+            {
+              value: 'EXPIRED',
+              label: 'Expiration (replace)',
+              description: 'Replaced expired units',
+            },
+          ]
+        : [
+            {
+              value: 'DAMAGED',
+              label: 'Damaged',
+              description: 'Damaged units',
+            },
+            {
+              value: 'EXPIRED',
+              label: 'Expired',
+              description: 'Expired units',
+            },
+            {
+              value: 'LOST',
+              label: 'Theft / Loss',
+              description: 'Stolen or lost units',
+            },
+          ];
+    return serviceResponse({
+      message: 'Adjustment reasons',
+      data: { type, reasons },
+    });
+  }
+
   async getCashierPerformance(
     user: AuthUser,
     storeId: string,
@@ -1234,10 +1486,7 @@ export class StoreOwnerService {
         storeId,
         ...(!isAdmin(user)
           ? {
-              OR: [
-                { ownerId: user.id },
-                { business: { ownerId: user.id } },
-              ],
+              OR: [{ ownerId: user.id }, { business: { ownerId: user.id } }],
             }
           : {}),
       },
@@ -1430,11 +1679,7 @@ export class StoreOwnerService {
     return this.manager.previewAdjustStock(actor, productId, type, quantity);
   }
 
-  async adjustStoreStock(
-    user: AuthUser,
-    storeId: string,
-    dto: AdjustStockDto,
-  ) {
+  async adjustStoreStock(user: AuthUser, storeId: string, dto: AdjustStockDto) {
     const actor = await this.inventoryActor(user, storeId);
     return this.manager.adjustStock(actor, dto);
   }

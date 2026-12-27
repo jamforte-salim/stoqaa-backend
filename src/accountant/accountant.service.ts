@@ -157,6 +157,34 @@ export class AccountantService {
     return this.getDashboard(user, query);
   }
 
+  async getChart(user: AuthUser, query: AccountantReportQueryDto) {
+    const storeId = this.storeId(user);
+    const period = query.period ?? ManagerReportPeriod.TODAY;
+    const range = this.analytics.resolvePeriod(period);
+    const end = new Date();
+
+    const [salesTrend, paymentMethods] = await Promise.all([
+      this.analytics.buildSalesTrend(storeId, ManagerReportPeriod.WEEKLY),
+      this.analytics.paymentBreakdown(
+        storeId,
+        range.start,
+        end,
+        paymentMethodLabelAccountant,
+      ),
+    ]);
+
+    return serviceResponse({
+      message: 'Chart retrieved',
+      data: {
+        period,
+        periodLabel: range.label,
+        salesChart: salesTrend,
+        paymentMethods: paymentMethods.methods,
+        paymentMethodsTotal: paymentMethods.totalCount,
+      },
+    });
+  }
+
   async topProducts(user: AuthUser, query: AccountantTopProductsQueryDto) {
     const storeId = this.storeId(user);
     const range = this.resolveRange(query.period, query.from, query.to);

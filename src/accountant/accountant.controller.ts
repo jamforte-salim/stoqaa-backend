@@ -68,6 +68,39 @@ export class AccountantController {
     return this.accountant.getReportsOverview(user, query);
   }
 
+  @Get('reports/chart')
+  @ApiOperation({
+    summary: 'Sales chart and payment methods breakdown',
+    description:
+      'Weekly sales trend chart and payment method breakdown for the accountant dashboard.',
+  })
+  @ApiOkResponse({
+    description: 'Chart and payment methods data',
+    schema: {
+      example: {
+        message: 'Chart retrieved',
+        data: {
+          period: 'WEEKLY',
+          periodLabel: 'Dec 1 - Dec 7',
+          salesChart: [
+            { label: 'MON', value: 1254000 },
+            { label: 'TUE', value: 982000 },
+          ],
+          paymentMethods: [
+            { method: 'CASH', label: 'Cash', count: 12, total: 485000 },
+            { method: 'CARD', label: 'POS', count: 8, total: 310000 },
+          ],
+        },
+      },
+    },
+  })
+  chart(
+    @CurrentUser() user: AuthUser,
+    @Query() query: AccountantReportQueryDto,
+  ) {
+    return this.accountant.getChart(user, query);
+  }
+
   @Get('reports/top-products')
   @ApiOperation({
     summary: 'Top performing products',
