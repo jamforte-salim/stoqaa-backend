@@ -191,9 +191,8 @@ export class PaymentsController {
       example: {
         message: 'Account resolved',
         data: {
-          account_name: 'Stoqaa Fresh Mart',
-          account_number: '0123456789',
-          bank: { code: '044', name: 'GTBank' },
+          account_name: 'WES GIBBONS',
+          account_number: '0022728151',
         },
       },
     },
@@ -213,7 +212,6 @@ export class PaymentsController {
       data: {
         account_name: account.account_name,
         account_number: account.account_number,
-        bank: account.bank,
       },
     };
   }

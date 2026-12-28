@@ -178,7 +178,8 @@ export class PaystackService {
   /**
    * Resolve/verify a bank account number. Returns the account name and bank
    * details so the owner can confirm the account before saving.
-   * Body: { account_number, bank_code }
+   * Note: Paystack's /bank/resolve is a GET with query params and returns
+   * { account_number, account_name } (no bank object).
    */
   async resolveAccount(params: {
     accountNumber: string;
@@ -186,23 +187,19 @@ export class PaystackService {
   }): Promise<any | null> {
     if (!this.secretKey) return null;
     try {
-      const res = await fetch(`${this.baseUrl}/bank/resolve`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.secretKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          account_number: params.accountNumber,
-          bank_code: params.bankCode,
-        }),
+      const url =
+        `${this.baseUrl}/bank/resolve` +
+        `?account_number=${encodeURIComponent(params.accountNumber)}` +
+        `&bank_code=${encodeURIComponent(params.bankCode)}`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${this.secretKey}` },
       });
       const data = (await res.json()) as any;
       if (!res.ok || !data.status) {
         this.logger.error(`Paystack resolve account failed: ${data.message}`);
         return null;
       }
-      return data.data; // { account_name, account_number, bank: {...} }
+      return data.data; // { account_number, account_name }
     } catch (error) {
       this.logger.error(
         'Paystack resolve account error',
