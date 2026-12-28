@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
 
 /**
  * Paystack payment integration (https://paystack.com).
@@ -152,6 +153,65 @@ export class PaystackService {
     }
   }
 
+  /** List all banks (for bank account configuration). */
+  async listBanks(): Promise<any | null> {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(`${this.baseUrl}/bank`, {
+        headers: { Authorization: `Bearer ${this.secretKey}` },
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok || !data.status) {
+        this.logger.error(`Paystack list banks failed: ${data.message}`);
+        return null;
+      }
+      return data.data; // [{ code, name, ... }]
+    } catch (error) {
+      this.logger.error(
+        'Paystack list banks error',
+        error instanceof Error ? error.stack : error,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Resolve/verify a bank account number. Returns the account name and bank
+   * details so the owner can confirm the account before saving.
+   * Body: { account_number, bank_code }
+   */
+  async resolveAccount(params: {
+    accountNumber: string;
+    bankCode: string;
+  }): Promise<any | null> {
+    if (!this.secretKey) return null;
+    try {
+      const res = await fetch(`${this.baseUrl}/bank/resolve`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.secretKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          account_number: params.accountNumber,
+          bank_code: params.bankCode,
+        }),
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok || !data.status) {
+        this.logger.error(`Paystack resolve account failed: ${data.message}`);
+        return null;
+      }
+      return data.data; // { account_name, account_number, bank: {...} }
+    } catch (error) {
+      this.logger.error(
+        'Paystack resolve account error',
+        error instanceof Error ? error.stack : error,
+      );
+      return null;
+    }
+  }
+
   /** Create a subscription plan on Paystack. Returns plan code. */
   async createPlan(params: {
     name: string;
@@ -236,7 +296,6 @@ export class PaystackService {
   /** Verify webhook signature. */
   verifyWebhookSignature(payload: string, signature: string): boolean {
     if (!this.webhookSecret) return false;
-    const crypto = require('crypto');
     const expected = crypto
       .createHmac('sha512', this.webhookSecret)
       .update(payload)

@@ -12,6 +12,7 @@ import {
   Query,
   RawBodyRequest,
   Req,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -42,6 +43,18 @@ class InitializePaymentDto {
 class VerifyPaymentDto {
   @ApiProperty({ example: 'stoq_1234567890_abc123' })
   reference: string;
+}
+
+class ResolveAccountDto {
+  @ApiProperty({ example: '0123456789', description: 'Bank account number' })
+  @IsString()
+  @IsNotEmpty()
+  account_number: string;
+
+  @ApiProperty({ example: '044', description: 'Paystack bank code' })
+  @IsString()
+  @IsNotEmpty()
+  bank_code: string;
 }
 
 @ApiTags('Payments')
@@ -129,6 +142,78 @@ export class PaymentsController {
         authorizationUrl: txData.data.authorizationUrl,
         accessCode: txData.data.accessCode,
         reference: txData.data.reference,
+      },
+    };
+  }
+
+  @Get('banks')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'List all banks (Paystack)',
+    description:
+      'Returns the list of banks available for configuring bank transfer details. Each bank includes a code and name.',
+  })
+  @ApiOkResponse({
+    description: 'Banks list',
+    schema: {
+      example: {
+        message: 'Banks retrieved',
+        data: [
+          { code: '044', name: 'GTBank' },
+          { code: '011', name: 'Access Bank' },
+        ],
+      },
+    },
+  })
+  async listBanks() {
+    const banks = await this.paystack.listBanks();
+    if (!banks) {
+      throw new InternalServerErrorException(
+        'Paystack is not configured or failed to list banks',
+      );
+    }
+    return {
+      message: 'Banks retrieved',
+      data: banks,
+    };
+  }
+
+  @Post('resolve-account')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Resolve a bank account number with Paystack',
+    description:
+      'Given a bank code and account number, returns the account name and bank details so the owner can confirm before saving.',
+  })
+  @ApiOkResponse({
+    description: 'Account resolved',
+    schema: {
+      example: {
+        message: 'Account resolved',
+        data: {
+          account_name: 'Stoqaa Fresh Mart',
+          account_number: '0123456789',
+          bank: { code: '044', name: 'GTBank' },
+        },
+      },
+    },
+  })
+  async resolveAccount(@Body() dto: ResolveAccountDto) {
+    const account = await this.paystack.resolveAccount({
+      accountNumber: dto.account_number,
+      bankCode: dto.bank_code,
+    });
+    if (!account) {
+      throw new BadRequestException(
+        'Could not resolve account. Check the bank code and account number.',
+      );
+    }
+    return {
+      message: 'Account resolved',
+      data: {
+        account_name: account.account_name,
+        account_number: account.account_number,
+        bank: account.bank,
       },
     };
   }
