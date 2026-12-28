@@ -27,6 +27,8 @@ import { ProductsService } from '../products/products.service';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
 import { SalesService } from '../sales/sales.service';
 
+const DEFAULT_RECEIPT_FOOTER = 'Thank you for your purchase. Do visit again!';
+
 @Injectable()
 export class CashierService {
   constructor(
@@ -79,7 +81,7 @@ export class CashierService {
         },
         cashier,
         taxPercentage: Number(settings?.taxPercentage ?? 0),
-        receiptFooter: settings?.receiptFooter,
+        receiptFooter: settings?.receiptFooter || DEFAULT_RECEIPT_FOOTER,
       },
     });
   }
@@ -409,7 +411,7 @@ export class CashierService {
         sale.amountTendered != null ? Number(sale.amountTendered) : null,
       changeDue:
         sale.changeToReturn != null ? Number(sale.changeToReturn) : null,
-      receiptFooter: settings?.receiptFooter,
+      receiptFooter: settings?.receiptFooter || DEFAULT_RECEIPT_FOOTER,
       currency: settings?.currency ?? store.currency,
     };
   }
