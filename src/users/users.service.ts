@@ -47,6 +47,7 @@ export class UsersService {
     if (!store) throw new NotFoundException('Store not found');
 
     let username: string;
+    let name: string;
     let signInPinHash: string | null = null;
     let passwordHash: string;
 
@@ -57,6 +58,7 @@ export class UsersService {
       const cashierId =
         data.cashierId ?? (await this.generateCashierId(store.id));
       username = `${store.id}/${cashierId}`;
+      name = `CASHIER-${cashierId}`;
       signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
       passwordHash = signInPinHash;
     } else {
@@ -73,6 +75,7 @@ export class UsersService {
       passwordHash = await bcrypt.hash(data.password, 10);
       const loc = store.location || store.name;
       username = data.username ?? generateStaffUsername(data.role, loc);
+      name = username;
     }
 
     const existingUsername = await this.prisma.user.findUnique({
@@ -84,7 +87,7 @@ export class UsersService {
 
     const user = await this.prisma.user.create({
       data: {
-        name: username,
+        name,
         username,
         email: data.email,
         role: data.role,
@@ -98,7 +101,7 @@ export class UsersService {
 
     await this.dual.create(actor.storeId, 'user', {
       id: user.id,
-      name: username,
+      name,
       username,
       email: data.email,
       role: data.role,

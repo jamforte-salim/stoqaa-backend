@@ -519,6 +519,7 @@ export class StoresService {
     await this.subscriptions.assertCanAddSeat(store.id, data.role);
 
     let username: string;
+    let name: string;
     let signInPinHash: string | null = null;
     let passwordHash: string;
 
@@ -529,6 +530,7 @@ export class StoresService {
       const cashierId =
         data.cashierId ?? (await this.generateCashierId(store.id));
       username = `${store.id}/${cashierId}`;
+      name = `CASHIER-${cashierId}`;
       signInPinHash = await bcrypt.hash(data.checkoutPin, 10);
       passwordHash = signInPinHash;
     } else {
@@ -545,6 +547,7 @@ export class StoresService {
       passwordHash = await bcrypt.hash(data.password, 10);
       const loc = store.location || store.name;
       username = data.username ?? generateStaffUsername(data.role, loc);
+      name = username;
     }
 
     const existingUsername = await this.prisma.user.findUnique({
@@ -558,7 +561,7 @@ export class StoresService {
 
     const member = await this.prisma.user.create({
       data: {
-        name: username,
+        name,
         username,
         email: data.email,
         role: data.role,
@@ -572,7 +575,7 @@ export class StoresService {
 
     await this.dual.create(store.id, 'user', {
       id: member.id,
-      name: username,
+      name,
       username,
       email: data.email,
       role: data.role,
