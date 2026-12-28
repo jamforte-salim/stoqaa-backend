@@ -409,6 +409,33 @@ export class StoreOwnerService {
     });
   }
 
+  async getBankAccountConfig(user: AuthUser, storeId: string) {
+    this.assertOwner(user);
+    const store = await this.assertOwnsStore(user, storeId);
+    const settings = await this.prisma.settings.findUnique({
+      where: { storeId: store.id },
+      select: {
+        bankName: true,
+        bankAccountNumber: true,
+        bankAccountName: true,
+      },
+    });
+    const isConfigured = Boolean(
+      settings?.bankName &&
+      settings?.bankAccountNumber &&
+      settings?.bankAccountName,
+    );
+    return serviceResponse({
+      message: 'Bank account status retrieved',
+      data: {
+        isConfigured,
+        bankName: settings?.bankName ?? null,
+        bankAccountNumber: settings?.bankAccountNumber ?? null,
+        bankAccountName: settings?.bankAccountName ?? null,
+      },
+    });
+  }
+
   async updateStoreSettings(
     user: AuthUser,
     storeId: string,

@@ -718,6 +718,36 @@ export class StoreOwnerController {
     return this.owner.getStoreSettings(user, storeId);
   }
 
+  @Get('stores/:storeId/bank-account')
+  @ApiOperation({
+    summary: 'Check whether bank transfer details are configured',
+    description:
+      'Returns isConfigured plus the saved bank name, account number and account name for the store.',
+  })
+  @ApiOkResponse({
+    schema: {
+      example: {
+        message: 'Bank account status retrieved',
+        data: {
+          isConfigured: true,
+          bankName: 'GTBank',
+          bankAccountNumber: '0123456789',
+          bankAccountName: 'Stoqaa Fresh Mart',
+        },
+      },
+    },
+  })
+  @ApiParam({
+    name: 'storeId',
+    example: 'e2a575b3-0ff8-4e43-8a68-22b060cc205a',
+  })
+  bankAccount(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+  ) {
+    return this.owner.getBankAccountConfig(user, storeId);
+  }
+
   @Patch('stores/:storeId/settings')
   @ApiOperation({ summary: 'Update store POS settings' })
   updateStoreSettings(
