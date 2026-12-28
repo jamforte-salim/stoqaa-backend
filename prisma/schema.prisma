@@ -419,6 +419,8 @@ model Settings {
   bankName          String?
   bankAccountNumber String?
   bankAccountName   String?
+  // Receipt branding (logo image URL). Gated by plan level receipt_customization.
+  receiptLogoUrl    String?
   updatedAt     DateTime @updatedAt
 
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)

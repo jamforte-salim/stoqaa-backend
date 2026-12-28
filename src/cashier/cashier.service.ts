@@ -82,6 +82,7 @@ export class CashierService {
         cashier,
         taxPercentage: Number(settings?.taxPercentage ?? 0),
         receiptFooter: settings?.receiptFooter || DEFAULT_RECEIPT_FOOTER,
+        receiptLogoUrl: settings?.receiptLogoUrl ?? null,
       },
     });
   }
@@ -412,6 +413,7 @@ export class CashierService {
       changeDue:
         sale.changeToReturn != null ? Number(sale.changeToReturn) : null,
       receiptFooter: settings?.receiptFooter || DEFAULT_RECEIPT_FOOTER,
+      receiptLogoUrl: settings?.receiptLogoUrl ?? null,
       currency: settings?.currency ?? store.currency,
     };
   }

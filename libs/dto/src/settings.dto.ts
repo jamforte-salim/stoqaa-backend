@@ -43,4 +43,13 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsString()
   bankAccountName?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://example.com/logo.png',
+    description:
+      'Receipt logo image URL. Blocked on Basic plans; allowed on Pro/Enterprise.',
+  })
+  @IsOptional()
+  @IsString()
+  receiptLogoUrl?: string;
 }

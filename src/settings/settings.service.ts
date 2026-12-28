@@ -33,22 +33,26 @@ export class SettingsService {
     const storeId = this.storeId(user);
 
     // Gate: receipt customization level from plan features
+    // 'basic'  -> no branding (no logo, no bank/transfer details)
+    // 'custom' -> custom logo + footer + bank details (Pro)
+    // 'full'   -> full customization (Enterprise)
     const sub = await this.subscriptions.getSubscriptionForStore(storeId);
     const features = (sub?.plan?.features ?? {}) as Record<string, unknown>;
-    const receiptLevel =
-      (features['receipt_customization'] as string) ?? 'basic';
+    const receiptLevel = (
+      (features['receipt_customization'] as string) ?? 'basic'
+    ).toLowerCase();
 
     if (receiptLevel === 'basic') {
-      // Basic plan: only basic receipt settings allowed
       const restrictedFields = [
         'bankName',
         'bankAccountNumber',
         'bankAccountName',
+        'receiptLogoUrl',
       ];
       for (const field of restrictedFields) {
         if (data[field as keyof UpdateSettingsDto] !== undefined) {
           throw new ForbiddenException(
-            `${field} requires Pro or Enterprise plan for receipt customization.`,
+            `${field} requires a Pro or Enterprise plan for receipt customization.`,
           );
         }
       }

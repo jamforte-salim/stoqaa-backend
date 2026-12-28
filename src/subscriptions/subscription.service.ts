@@ -35,6 +35,13 @@ import { PaystackService } from './paystack.service';
 const GRACE_PERIOD_DAYS = 7;
 const PAYMENT_RETRY_DAYS = 3;
 
+const receiptCustomizationLevel: Record<string, string> = {
+  [SubscriptionTier.FREE]: 'basic',
+  [SubscriptionTier.STARTER]: 'basic',
+  [SubscriptionTier.PRO]: 'custom',
+  [SubscriptionTier.ENTERPRISE]: 'full',
+};
+
 /**
  * Subscription module: admin-managed plan configuration + per-store
  * subscriptions, plus the single enforcement point for seats and features.
@@ -851,17 +858,30 @@ export class SubscriptionService {
     tier: SubscriptionTier,
     billingCycle: BillingCycle = BillingCycle.MONTHLY,
   ) {
+    const level = receiptCustomizationLevel[tier] ?? 'basic';
     const existing = await this.prisma.plan.findFirst({
       where: { tier, billingCycle },
     });
-    if (existing) return existing;
+    if (existing) {
+      const current = (existing.features ?? {}) as Record<string, unknown>;
+      if (current['receipt_customization'] == null) {
+        // Backfill the default branding level without clobbering admin config.
+        return this.prisma.plan.update({
+          where: { id: existing.id },
+          data: {
+            features: { ...current, receipt_customization: level } as any,
+          },
+        });
+      }
+      return existing;
+    }
     return this.prisma.plan.create({
       data: {
         tier,
         billingCycle,
         name: `${tier.charAt(0) + tier.slice(1).toLowerCase()} ${billingCycle}`,
         seats: {} as any,
-        features: {} as any,
+        features: { receipt_customization: level } as any,
         trialDays: 14,
       },
     });
