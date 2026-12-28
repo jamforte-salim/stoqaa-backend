@@ -193,6 +193,7 @@ export class PaymentsController {
         data: {
           account_name: 'WES GIBBONS',
           account_number: '0022728151',
+          bank: { code: '063', name: 'Guaranty Trust Bank' },
         },
       },
     },
@@ -207,11 +208,21 @@ export class PaymentsController {
         'Could not resolve account. Check the bank code and account number.',
       );
     }
+
+    // Resolve the bank name from the banks list using the bank code.
+    const banks = await this.paystack.listBanks();
+    const bank = Array.isArray(banks)
+      ? banks.find((b: any) => String(b.code) === String(dto.bank_code))
+      : undefined;
+
     return {
       message: 'Account resolved',
       data: {
         account_name: account.account_name,
         account_number: account.account_number,
+        bank: bank
+          ? { code: bank.code, name: bank.name }
+          : { code: dto.bank_code, name: null },
       },
     };
   }
