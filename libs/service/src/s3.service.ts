@@ -85,8 +85,11 @@ export class S3Service implements OnModuleInit {
       this.logger.log(`S3 storage ready (bucket: ${this.bucketName})`);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      // Keep S3 enabled so uploads can be attempted and surface a clear error
+      // if the bucket is unreachable, rather than disabling all uploads at startup.
+      this.enabled = true;
       this.logger.warn(
-        `S3 storage unavailable; app will start without file uploads. ${message}`,
+        `S3 bucket check failed at startup; uploads will still be attempted. ${message}`,
       );
     }
   }
