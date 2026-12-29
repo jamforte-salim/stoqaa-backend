@@ -331,7 +331,7 @@ export class ManagerService {
     return serviceResponse({
       message: 'Manager dashboard',
       data: {
-        businessName: store.business.name,
+        businessName: store.business?.name ?? 'Business',
         store: {
           id: store.id,
           name: store.name,
