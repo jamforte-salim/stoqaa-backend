@@ -358,6 +358,7 @@ export class ManagerService {
             previous.transactions,
           ),
         },
+        transactionsCount: recentSales.length,
         transactions: recentSales.map((s: any) => ({
           id: s.id,
           receiptNumber: s.receiptNumber,
@@ -516,6 +517,7 @@ export class ManagerService {
             previous.transactions,
           ),
         },
+        transactionsCount: recentTransactions.length,
         transactions: recentTransactions,
         totalItemsSold: {
           value: current.itemsSold,

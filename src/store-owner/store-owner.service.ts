@@ -741,6 +741,7 @@ export class StoreOwnerService {
             previous.transactions,
           ),
         },
+        transactionsCount: recentSales.length,
         transactions: recentSales.map((s: any) => ({
           id: s.id,
           receiptNumber: s.receiptNumber,
