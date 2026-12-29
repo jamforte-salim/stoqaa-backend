@@ -26,6 +26,11 @@ export class StoreOwnerDashboardQueryDto {
   @IsOptional()
   @IsString()
   businessId?: string;
+
+  @ApiPropertyOptional({ description: 'Store id (UUID or storeId) to filter to a single store' })
+  @IsOptional()
+  @IsString()
+  storeId?: string;
 }
 
 export class CashierPerformanceQueryDto {

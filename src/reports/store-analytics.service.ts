@@ -199,6 +199,7 @@ export class StoreAnalyticsService {
       totalAmount: Number(sale.totalAmount),
       itemCount: sale._count.items,
       cashierName: sale.user.name,
+      paymentMethod: sale.paymentMethod,
       time: formatTime(sale.createdAt),
       soldAt: sale.createdAt,
     }));

@@ -676,7 +676,10 @@ export class StoreOwnerService {
           },
           createdAt: { gte: range.start, lte: end },
         },
-        include: { user: { select: { name: true } } },
+        include: {
+          user: { select: { name: true } },
+          _count: { select: { items: true } },
+        },
         orderBy: { createdAt: 'desc' },
         take: 8,
       }),
@@ -697,12 +700,24 @@ export class StoreOwnerService {
       }),
     ]);
 
-    const [productCount, lowStock] = await Promise.all([
-      this.prisma.product.count({
-        where: { storeId: store.id, active: true },
-      }),
-      this.analytics.countLowStockForStores(storeIds),
-    ]);
+    const [productCount, lowStock, cashiersTotal, cashiersOnline] =
+      await Promise.all([
+        this.prisma.product.count({
+          where: { storeId: store.id, active: true },
+        }),
+        this.analytics.countLowStockForStores(storeIds),
+        this.prisma.user.count({
+          where: { storeId: store.id, role: 'CASHIER' as any, active: true },
+        }),
+        this.prisma.user.count({
+          where: {
+            storeId: store.id,
+            role: 'CASHIER' as any,
+            active: true,
+            isOnline: true,
+          },
+        }),
+      ]);
 
     const netCurrent = current.revenue - currentExpenses;
     const netPrevious = previous.revenue - previousExpenses;
@@ -743,6 +758,11 @@ export class StoreOwnerService {
         totalProducts: productCount,
         totalCustomers: current.transactions,
         lowStock,
+        stats: {
+          activeCashiers: cashiersOnline,
+          totalCashiers: cashiersTotal,
+          lowStockCount: lowStock.alertTotal,
+        },
         totalExpenses: {
           value: currentExpenses,
           changePercent: percentChange(currentExpenses, previousExpenses),
@@ -772,6 +792,9 @@ export class StoreOwnerService {
           cashierName: s.user.name,
           storeName: st!.name,
           storeId: st!.storeId,
+          paymentMethod: s.paymentMethod,
+          itemCount: s._count.items,
+          date: s.createdAt,
           time: formatTime(s.createdAt),
         })),
       },
@@ -779,13 +802,19 @@ export class StoreOwnerService {
   }
 
   async getReportOverview(user: AuthUser, query: StoreOwnerDashboardQueryDto) {
+    if (query.storeId) {
+      return this.getDashboardForStore(user, query.storeId, query);
+    }
     return this.getDashboard(user, query);
   }
 
   async getReportChart(user: AuthUser, query: StoreOwnerDashboardQueryDto) {
     const period = query.period ?? ManagerReportPeriod.TODAY;
     const range = this.analytics.resolvePeriod(period);
-    const stores = await this.ownedStoreIds(user, query.businessId);
+    let stores = await this.ownedStoreIds(user, query.businessId);
+    if (query.storeId) {
+      stores = stores.filter((s) => s.storeId === query.storeId || s.id === query.storeId);
+    }
     const storeIds = stores.map((s) => s.id);
     if (storeIds.length === 0) {
       return serviceResponse({
@@ -809,7 +838,10 @@ export class StoreOwnerService {
   ) {
     const period = query.period ?? ManagerReportPeriod.TODAY;
     const range = this.analytics.resolvePeriod(period);
-    const stores = await this.ownedStoreIds(user, query.businessId);
+    let stores = await this.ownedStoreIds(user, query.businessId);
+    if (query.storeId) {
+      stores = stores.filter((s) => s.storeId === query.storeId || s.id === query.storeId);
+    }
     const storeIds = stores.map((s) => s.id);
     if (storeIds.length === 0) {
       return serviceResponse({
@@ -858,9 +890,9 @@ export class StoreOwnerService {
 
     const cashier = await this.prisma.user.findFirst({
       where: {
-        id: cashierId,
         storeId: store.id,
         role: UserRole.CASHIER,
+        username: `${store.id}/${cashierId}`,
       },
       select: { id: true, name: true, username: true },
     });
@@ -1048,9 +1080,9 @@ export class StoreOwnerService {
 
     const cashier = await this.prisma.user.findFirst({
       where: {
-        id: cashierId,
         storeId: store.id,
         role: UserRole.CASHIER,
+        username: `${store.id}/${cashierId}`,
       },
       select: { id: true, name: true, username: true },
     });

@@ -66,6 +66,19 @@ export class ManagerController {
 
   // ─── Dashboard (Onboarding home) ─────────────────────────────────────────
 
+  @Get('cashier/sales-performance')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({ summary: 'Cashier sales performance for manager' })
+  @ApiQuery({ name: 'cashierId', type: String, required: true })
+  @ApiQuery({ name: 'period', enum: ManagerReportPeriod, required: false })
+  cashierSalesPerformance(
+    @CurrentUser() user: AuthUser,
+    @Query('cashierId') cashierId: string,
+    @Query('period') period?: string,
+  ) {
+    return this.manager.getCashierSalesPerformance(user, cashierId, period);
+  }
+
   @Get('dashboard')
   @ApiOperation({
     summary: 'Manager home dashboard',
@@ -396,6 +409,15 @@ export class ManagerController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.manager.deleteProduct(user, id);
+  }
+
+  @Get('inventory/adjustment-reasons')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Get inventory adjustment reasons (ADD and REMOVE)',
+  })
+  adjustmentReasons() {
+    return this.manager.getAdjustmentReasons();
   }
 
   @Get('inventory/products/:id/adjust-preview')

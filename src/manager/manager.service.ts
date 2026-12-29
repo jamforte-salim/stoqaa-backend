@@ -62,6 +62,166 @@ export class ManagerService {
     if (!user.storeId) throw new ForbiddenException('No store context');
     return user.storeId;
   }
+  async getCashierSalesPerformance(
+    user: AuthUser,
+    cashierId: string,
+    period?: string,
+  ) {
+    const storeId = this.storeId(user);
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: { id: true, storeId: true, name: true },
+    });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const cashier = await this.prisma.user.findFirst({
+      where: {
+        storeId: store.id,
+        role: UserRole.CASHIER,
+        username: `${store.id}/${cashierId}`,
+      },
+      select: { id: true, name: true, username: true },
+    });
+    if (!cashier)
+      throw new NotFoundException('Cashier not found in this store');
+
+    const p = period ?? '30d';
+    let from: Date;
+    switch (p) {
+      case '7d':
+        from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case '90d':
+        from = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+        break;
+      default:
+        from = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        break;
+    }
+    const now = new Date();
+
+    const sales = await this.prisma.sale.findMany({
+      where: {
+        storeId: store.id,
+        userId: cashier.id,
+        status: { in: [SaleStatus.COMPLETED, SaleStatus.PARTIALLY_REFUNDED] },
+        createdAt: { gte: from, lte: now },
+      },
+      include: { items: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const chartMap = new Map<string, { label: string; value: number }>();
+    for (const s of sales) {
+      const label = formatTime(s.createdAt).slice(0, 3).toUpperCase();
+      const entry = chartMap.get(label) || { label, value: 0 };
+      entry.value += Number(s.totalAmount);
+      chartMap.set(label, entry);
+    }
+    const salesChart = Array.from(chartMap.values());
+
+    const itemMap = new Map<
+      string,
+      {
+        productId: string;
+        productName: string;
+        unitsScanned: number;
+        salesTotal: number;
+      }
+    >();
+    for (const s of sales) {
+      for (const item of s.items) {
+        const key = item.productId;
+        const entry = itemMap.get(key) || {
+          productId: item.productId,
+          productName: item.productName,
+          unitsScanned: 0,
+          salesTotal: 0,
+        };
+        entry.unitsScanned += item.quantity;
+        entry.salesTotal += Number(item.totalPrice);
+        itemMap.set(key, entry);
+      }
+    }
+    const topItemsScanned = Array.from(itemMap.values())
+      .sort((a, b) => b.unitsScanned - a.unitsScanned)
+      .slice(0, 10);
+
+    const methodMap = new Map<
+      string,
+      { method: string; label: string; count: number; total: number }
+    >();
+    for (const s of sales) {
+      const entry = methodMap.get(s.paymentMethod) || {
+        method: s.paymentMethod,
+        label: s.paymentMethod,
+        count: 0,
+        total: 0,
+      };
+      entry.count += 1;
+      entry.total += Number(s.totalAmount);
+      methodMap.set(s.paymentMethod, entry);
+    }
+    const paymentMethods = Array.from(methodMap.values());
+
+    const transactions = {
+      count: sales.length,
+      totalAmount: sales.reduce((sum, s) => sum + Number(s.totalAmount), 0),
+    };
+
+    return serviceResponse({
+      message: 'Cashier sales performance',
+      data: {
+        cashier: { id: cashier.id, name: cashier.name },
+        period: p,
+        salesChart,
+        topItemsScanned,
+        paymentMethods,
+        transactions,
+      },
+    });
+  }
+
+  getAdjustmentReasons() {
+    const ADD_REASONS = [
+      {
+        value: 'RESTOCK',
+        label: 'Restocking',
+        description: 'New products entry',
+      },
+      {
+        value: 'OTHER',
+        label: 'Replacement',
+        description: 'Replaced product units (add note if needed)',
+      },
+      {
+        value: 'RETURN',
+        label: 'Returned',
+        description: 'Returned from customers',
+      },
+      {
+        value: 'EXPIRED',
+        label: 'Expiration (replace)',
+        description: 'Replaced expired units',
+      },
+    ];
+    const REMOVE_REASONS = [
+      { value: 'DAMAGED', label: 'Damaged', description: 'Damaged units' },
+      { value: 'EXPIRED', label: 'Expired', description: 'Expired units' },
+      {
+        value: 'LOST',
+        label: 'Theft / Loss',
+        description: 'Stolen or lost units',
+      },
+    ];
+    return serviceResponse({
+      message: 'Adjustment reasons',
+      data: {
+        add: { type: 'ADD', reasons: ADD_REASONS },
+        remove: { type: 'REMOVE', reasons: REMOVE_REASONS },
+      },
+    });
+  }
 
   async getDashboard(user: AuthUser) {
     const storeId = this.storeId(user);
@@ -71,24 +231,61 @@ export class ManagerService {
     });
     if (!store) throw new NotFoundException('Store not found');
 
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
+    const period = ManagerReportPeriod.TODAY;
+    const range = this.analytics.resolvePeriod(period);
     const end = new Date();
 
     const [
-      salesToday,
-      lowStock,
+      current,
+      previous,
+      currentExpenses,
+      previousExpenses,
+      salesTrend,
+      topProducts,
+      recentSales,
+      paymentMethods,
+      recentExpenses,
       cashiersTotal,
       cashiersOnline,
       managerRow,
       totalProducts,
-      staffCounts,
-      salesChart,
-      topProducts,
-      recentTransactions,
+      lowStock,
     ] = await Promise.all([
-      this.analytics.aggregatePeriod(storeId, start, end),
-      this.analytics.countLowStock(storeId),
+      this.analytics.aggregatePeriod(storeId, range.start, end),
+      this.analytics.aggregatePeriod(
+        storeId,
+        range.previousStart,
+        range.previousEnd,
+      ),
+      this.analytics.sumExpenses
+        ? this.analytics.sumExpenses(storeId, range.start, end)
+        : Promise.resolve(0),
+      this.analytics.sumExpenses
+        ? this.analytics.sumExpenses(
+            storeId,
+            range.previousStart,
+            range.previousEnd,
+          )
+        : Promise.resolve(0),
+      this.analytics.buildSalesTrend(storeId, period),
+      this.analytics.fetchTopProducts(
+        storeId,
+        this.analytics.periodDays(period),
+        10,
+      ),
+      this.analytics.fetchRecentTransactions(storeId, 8),
+      this.analytics.paymentBreakdown(
+        storeId,
+        range.start,
+        end,
+        paymentMethodLabel,
+      ),
+      this.prisma.expense.findMany({
+        where: { storeId, createdAt: { gte: range.start, lte: end } },
+        include: { user: { select: { name: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+      }),
       this.prisma.user.count({
         where: { storeId, role: UserRole.CASHIER, active: true },
       }),
@@ -105,11 +302,11 @@ export class ManagerService {
         select: { name: true, isOnline: true, role: true },
       }),
       this.prisma.product.count({ where: { storeId, active: true } }),
-      this.staffOverviewCounts(storeId),
-      this.analytics.buildSalesTrend(storeId, ManagerReportPeriod.WEEKLY),
-      this.analytics.fetchTopProducts(storeId, 7, 4),
-      this.analytics.fetchRecentTransactions(storeId, 5),
+      this.analytics.countLowStock(storeId),
     ]);
+
+    const netCurrent = current.revenue - currentExpenses;
+    const netPrevious = previous.revenue - previousExpenses;
 
     return serviceResponse({
       message: 'Manager dashboard',
@@ -127,20 +324,77 @@ export class ManagerService {
           role: managerRow?.role ?? UserRole.MANAGER,
           isOnline: managerRow?.isOnline ?? false,
         },
+        period,
+        periodLabel: range.label,
+        storeId: store.storeId,
+        totalRevenue: {
+          value: current.revenue,
+          changePercent: percentChange(current.revenue, previous.revenue),
+        },
+        totalTransactions: {
+          value: current.transactions,
+          changePercent: percentChange(
+            current.transactions,
+            previous.transactions,
+          ),
+        },
+        totalItemsSold: {
+          value: current.itemsSold,
+          changePercent: percentChange(current.itemsSold, previous.itemsSold),
+        },
+        averageOrderValue: {
+          value: current.averageOrderValue,
+          changePercent: percentChange(
+            current.averageOrderValue,
+            previous.averageOrderValue,
+          ),
+        },
+        totalProducts,
+        totalCustomers: current.transactions,
+        lowStock,
+        totalExpenses: {
+          value: currentExpenses,
+          changePercent: percentChange(currentExpenses, previousExpenses),
+        },
+        netBalance: {
+          value: netCurrent,
+          changePercent: percentChange(netCurrent, netPrevious),
+        },
+        paymentMethods: paymentMethods.methods,
+        paymentMethodsTotal: paymentMethods.totalCount,
+        recentExpenses: recentExpenses.map((e: any) => ({
+          id: e.id,
+          amount: Number(e.amount),
+          category: e.category,
+          description: e.description,
+          storeName: store.name,
+          storeId: store.storeId,
+          recordedBy: e.user.name,
+          createdAt: e.createdAt,
+        })),
+        salesTrend,
+        topProducts,
+        recentTransactions: recentSales.map((s: any) => ({
+          id: s.id,
+          receiptNumber: s.receiptNumber,
+          totalAmount: Number(s.totalAmount),
+          cashierName: s.user.name,
+          storeName: store.name,
+          storeId: store.storeId,
+          paymentMethod: s.paymentMethod,
+          itemCount: s.itemCount,
+          date: s.soldAt,
+          time: formatTime(s.createdAt),
+        })),
         stats: {
-          totalSalesToday: salesToday.revenue,
-          totalTransactionsToday: salesToday.transactions,
+          totalSalesToday: current.revenue,
+          totalTransactionsToday: current.transactions,
           totalProducts,
-          totalStaff: staffCounts.total,
-          activeStaff: staffCounts.active,
           lowStockCount: lowStock.alertTotal,
           lowStock,
           activeCashiers: cashiersOnline,
           totalCashiers: cashiersTotal,
         },
-        salesChart,
-        topProducts,
-        recentTransactions,
       },
     });
   }

@@ -361,6 +361,19 @@ export class StoreOwnerController {
     return this.owner.getCashierPerformance(user, storeId, cashierId, query);
   }
 
+  @Get('transactions')
+  @ApiOperation({
+    summary: 'Paginated transactions across owned stores',
+    description: 'Alias of orders. Filter by period, date range, business, store (storeId), status, or payment method. Supports search query (q).',
+  })
+  @ApiOkResponse({ type: StoreOwnerOrdersListResponseDto })
+  listTransactions(
+    @CurrentUser() user: AuthUser,
+    @Query() query: StoreOwnerOrdersQueryDto,
+  ) {
+    return this.owner.listOrders(user, query);
+  }
+
   @Get('orders')
   @ApiOperation({
     summary: 'Paginated orders across owned stores',
