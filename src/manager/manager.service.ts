@@ -62,6 +62,26 @@ export class ManagerService {
     if (!user.storeId) throw new ForbiddenException('No store context');
     return user.storeId;
   }
+
+  listAdjustments(
+    user: AuthUser,
+    productId?: string,
+    status?: string,
+    query?: any,
+  ) {
+    return this.inventory.listAdjustments(
+      user,
+      productId,
+      status as any,
+      query,
+    );
+  }
+  getAdjustmentById(user: AuthUser, id: string) {
+    return this.inventory.getAdjustmentById(user, id);
+  }
+  hasPendingAdjustment(user: AuthUser) {
+    return this.inventory.hasPendingAdjustment(user);
+  }
   async getCashierSalesPerformance(
     user: AuthUser,
     cashierId: string,

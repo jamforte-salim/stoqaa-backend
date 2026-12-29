@@ -79,6 +79,44 @@ export class ManagerController {
     return this.manager.getCashierSalesPerformance(user, cashierId, period);
   }
 
+  @Get('inventory/adjustments')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({ summary: 'Recent stock adjustment history' })
+  @ApiQuery({ name: 'productId', required: false, type: String })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['PENDING', 'APPROVED', 'REJECTED'],
+  })
+  managerAdjustments(@CurrentUser() user: AuthUser, @Query() query: any) {
+    return this.manager.listAdjustments(
+      user,
+      query.productId,
+      query.status,
+      query,
+    );
+  }
+
+  @Get('inventory/adjustments/pending')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Check whether the store has any pending inventory adjustment',
+  })
+  managerHasPendingAdjustment(@CurrentUser() user: AuthUser) {
+    return this.manager.hasPendingAdjustment(user);
+  }
+
+  @Get('inventory/adjustments/:id')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({ summary: 'Fetch a single inventory adjustment by id' })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  managerAdjustmentById(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.manager.getAdjustmentById(user, id);
+  }
+
   @Get('dashboard')
   @ApiOperation({
     summary: 'Manager home dashboard',

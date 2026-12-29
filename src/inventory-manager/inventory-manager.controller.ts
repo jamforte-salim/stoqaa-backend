@@ -249,6 +249,14 @@ export class InventoryManagerController {
     return this.inv.listAdjustments(user, query.productId, query.status, query);
   }
 
+  @Get('adjustments/pending')
+  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({
+    summary: 'Check whether the store has any pending inventory adjustment',
+  })
+  hasPendingAdjustment(@CurrentUser() user: AuthUser) {
+    return this.inv.hasPendingAdjustment(user);
+  }
   @Get('adjustments/:id')
   @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Fetch a single inventory adjustment by id' })
@@ -261,7 +269,7 @@ export class InventoryManagerController {
   }
 
   @Post('adjustments/:id/approve')
-  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Approve a pending inventory adjustment',
     description:
@@ -280,7 +288,7 @@ export class InventoryManagerController {
   }
 
   @Post('adjustments/:id/reject')
-  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
     summary: 'Reject a pending inventory adjustment',
     description:
@@ -301,14 +309,5 @@ export class InventoryManagerController {
       'REJECT',
       dto.rejectionReason,
     );
-  }
-
-  @Get('adjustments/pending')
-  @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
-  @ApiOperation({
-    summary: 'Check whether the store has any pending inventory adjustment',
-  })
-  hasPendingAdjustment(@CurrentUser() user: AuthUser) {
-    return this.inv.hasPendingAdjustment(user);
   }
 }
