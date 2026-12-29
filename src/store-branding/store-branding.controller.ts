@@ -5,7 +5,9 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser, AuthUser } from '@app/decorator';
+import { UserRole } from '@prisma/client';
+
+import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   ApplyBrandingDto,
   GoogleFontsQueryDto,
@@ -21,12 +23,14 @@ export class StoreBrandingController {
   constructor(private readonly branding: StoreBrandingService) {}
 
   @Get()
+  @Roles(UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'View store branding' })
   viewBranding(@CurrentUser() user: AuthUser) {
     return this.branding.getBranding(user);
   }
 
   @Patch()
+  @Roles(UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Update store branding' })
   updateBranding(
     @CurrentUser() user: AuthUser,
@@ -36,6 +40,7 @@ export class StoreBrandingController {
   }
 
   @Get('fonts')
+  @Roles(UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Get Google Fonts for store branding' })
   @ApiQuery({ name: 'q', required: false, type: String })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -44,6 +49,7 @@ export class StoreBrandingController {
   }
 
   @Post('preview')
+  @Roles(UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Preview store branding' })
   previewBranding(
     @CurrentUser() user: AuthUser,
@@ -53,6 +59,7 @@ export class StoreBrandingController {
   }
 
   @Post('apply')
+  @Roles(UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Apply previewed store branding' })
   applyBranding(@CurrentUser() user: AuthUser, @Body() data: ApplyBrandingDto) {
     return this.branding.applyBranding(user, data);
