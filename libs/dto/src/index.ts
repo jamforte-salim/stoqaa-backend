@@ -16,3 +16,4 @@ export * from './sale.dto';
 export * from './upload.dto';
 export * from './settings.dto';
 export * from './subscription.dto';
+export * from './store-branding.dto';

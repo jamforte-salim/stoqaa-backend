@@ -23,6 +23,7 @@ import { CashierModule } from './cashier/cashier.module';
 import { InventoryManagerModule } from './inventory-manager/inventory-manager.module';
 import { AccountantModule } from './accountant/accountant.module';
 import { StoreOwnerModule } from './store-owner/store-owner.module';
+import { StoreBrandingModule } from './store-branding/store-branding.module';
 import { TenantDbModule } from './stores/tenant-db.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { UploadModule } from './upload/upload.module';
@@ -59,6 +60,7 @@ import { UploadModule } from './upload/upload.module';
     SalesModule,
     ReportsModule,
     SettingsModule,
+    StoreBrandingModule,
     UploadModule,
   ],
   controllers: [AppController],

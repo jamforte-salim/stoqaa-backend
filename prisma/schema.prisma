@@ -162,6 +162,7 @@ model Store {
   expenses    Expense[]
   adjustments InventoryAdjustment[]
   settings    Settings?
+  branding    Branding?
   inventoryAdjustmentVerificationCodes InventoryAdjustmentVerificationCode[]
 
   @@index([businessId])
@@ -426,6 +427,22 @@ model Settings {
   store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@map("settings")
+}
+
+// ---------- Store Branding ----------
+model Branding {
+  id           String   @id @default(uuid())
+  storeId      String   @unique
+  logoUrl      String?
+  primaryColor String?   // hex, e.g. #111827
+  secondaryColor String? // hex, e.g. #fbbf24
+  fontName     String?   // e.g. "Inter", "Poppins"
+  fontUrl      String?   // Google Fonts URL
+  updatedAt    DateTime  @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("store_branding")
 }
 
 // ---------- Subscriptions ----------
