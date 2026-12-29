@@ -5,12 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  InventoryAdjustmentType,
-  SaleStatus,
-  UserRole,
-} from '@prisma/client';
+import { Prisma, SaleStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 import { AuthUser } from '@app/decorator';
@@ -1025,51 +1020,44 @@ export class StoreOwnerService {
     });
   }
 
-  async getAdjustmentReasons(type: InventoryAdjustmentType) {
-    const reasons =
-      type === InventoryAdjustmentType.ADD
-        ? [
-            {
-              value: 'RESTOCK',
-              label: 'Restocking',
-              description: 'New products entry',
-            },
-            {
-              value: 'OTHER',
-              label: 'Replacement',
-              description: 'Replaced product units (add note if needed)',
-            },
-            {
-              value: 'RETURN',
-              label: 'Returned',
-              description: 'Returned from customers',
-            },
-            {
-              value: 'EXPIRED',
-              label: 'Expiration (replace)',
-              description: 'Replaced expired units',
-            },
-          ]
-        : [
-            {
-              value: 'DAMAGED',
-              label: 'Damaged',
-              description: 'Damaged units',
-            },
-            {
-              value: 'EXPIRED',
-              label: 'Expired',
-              description: 'Expired units',
-            },
-            {
-              value: 'LOST',
-              label: 'Theft / Loss',
-              description: 'Stolen or lost units',
-            },
-          ];
+  async getAdjustmentReasons() {
+    const ADD_REASONS = [
+      {
+        value: 'RESTOCK',
+        label: 'Restocking',
+        description: 'New products entry',
+      },
+      {
+        value: 'OTHER',
+        label: 'Replacement',
+        description: 'Replaced product units (add note if needed)',
+      },
+      {
+        value: 'RETURN',
+        label: 'Returned',
+        description: 'Returned from customers',
+      },
+      {
+        value: 'EXPIRED',
+        label: 'Expiration (replace)',
+        description: 'Replaced expired units',
+      },
+    ];
+    const REMOVE_REASONS = [
+      { value: 'DAMAGED', label: 'Damaged', description: 'Damaged units' },
+      { value: 'EXPIRED', label: 'Expired', description: 'Expired units' },
+      {
+        value: 'LOST',
+        label: 'Theft / Loss',
+        description: 'Stolen or lost units',
+      },
+    ];
     return serviceResponse({
       message: 'Adjustment reasons',
-      data: { type, reasons },
+      data: {
+        add: { type: 'ADD', reasons: ADD_REASONS },
+        remove: { type: 'REMOVE', reasons: REMOVE_REASONS },
+      },
     });
   }
 

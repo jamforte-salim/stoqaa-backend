@@ -160,19 +160,14 @@ export class InventoryManagerController {
     return this.inv.deactivateProduct(user, id);
   }
 
-  @Get('adjust/reasons')
+  @Get('adjustment-reasons')
   @ApiOperation({
-    summary: 'Adjustment reason options for Add or Remove',
-    description:
-      'UI labels mapped to RESTOCK, RETURN, OTHER, EXPIRED (add) and DAMAGED, EXPIRED, LOST (remove).',
+    summary: 'Adjustment add/rejection reasons',
+    description: 'Returns both ADD and REMOVE adjustment reasons at once.',
   })
-  @ApiQuery({ name: 'type', enum: InventoryAdjustmentType })
   @ApiOkResponse({ type: AdjustmentReasonsResponseDto })
-  adjustmentReasons(
-    @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
-    type: InventoryAdjustmentType,
-  ) {
-    return this.inv.getAdjustmentReasons(type);
+  adjustmentReasons() {
+    return this.inv.getAdjustmentReasons();
   }
 
   @Get('products/:id/adjust-preview')

@@ -28,47 +28,6 @@ import { InventoryService } from '../inventory/inventory.service';
 import { ProductsService } from '../products/products.service';
 import { StoreAnalyticsService } from '../reports/store-analytics.service';
 
-const ADD_REASONS = [
-  {
-    value: 'RESTOCK' as const,
-    label: 'Restocking',
-    description: 'New products entry',
-  },
-  {
-    value: 'OTHER' as const,
-    label: 'Replacement',
-    description: 'Replaced product units (add note if needed)',
-  },
-  {
-    value: 'RETURN' as const,
-    label: 'Returned',
-    description: 'Returned from customers',
-  },
-  {
-    value: 'EXPIRED' as const,
-    label: 'Expiration (replace)',
-    description: 'Replaced expired units',
-  },
-];
-
-const REMOVE_REASONS = [
-  {
-    value: 'DAMAGED' as const,
-    label: 'Damaged',
-    description: 'Damaged units',
-  },
-  {
-    value: 'EXPIRED' as const,
-    label: 'Expired',
-    description: 'Expired units',
-  },
-  {
-    value: 'LOST' as const,
-    label: 'Theft / Loss',
-    description: 'Stolen or lost units',
-  },
-];
-
 @Injectable()
 export class InventoryManagerService {
   constructor(
@@ -134,12 +93,44 @@ export class InventoryManagerService {
     });
   }
 
-  getAdjustmentReasons(type: InventoryAdjustmentType) {
-    const reasons =
-      type === InventoryAdjustmentType.ADD ? ADD_REASONS : REMOVE_REASONS;
+  getAdjustmentReasons() {
+    const ADD_REASONS = [
+      {
+        value: 'RESTOCK',
+        label: 'Restocking',
+        description: 'New products entry',
+      },
+      {
+        value: 'OTHER',
+        label: 'Replacement',
+        description: 'Replaced product units (add note if needed)',
+      },
+      {
+        value: 'RETURN',
+        label: 'Returned',
+        description: 'Returned from customers',
+      },
+      {
+        value: 'EXPIRED',
+        label: 'Expiration (replace)',
+        description: 'Replaced expired units',
+      },
+    ];
+    const REMOVE_REASONS = [
+      { value: 'DAMAGED', label: 'Damaged', description: 'Damaged units' },
+      { value: 'EXPIRED', label: 'Expired', description: 'Expired units' },
+      {
+        value: 'LOST',
+        label: 'Theft / Loss',
+        description: 'Stolen or lost units',
+      },
+    ];
     return serviceResponse({
       message: 'Adjustment reasons',
-      data: { type, reasons },
+      data: {
+        add: { type: 'ADD', reasons: ADD_REASONS },
+        remove: { type: 'REMOVE', reasons: REMOVE_REASONS },
+      },
     });
   }
 

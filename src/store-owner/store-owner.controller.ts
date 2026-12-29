@@ -364,7 +364,8 @@ export class StoreOwnerController {
   @Get('transactions')
   @ApiOperation({
     summary: 'Paginated transactions across owned stores',
-    description: 'Alias of orders. Filter by period, date range, business, store (storeId), status, or payment method. Supports search query (q).',
+    description:
+      'Alias of orders. Filter by period, date range, business, store (storeId), status, or payment method. Supports search query (q).',
   })
   @ApiOkResponse({ type: StoreOwnerOrdersListResponseDto })
   listTransactions(
@@ -707,19 +708,14 @@ export class StoreOwnerController {
     return this.owner.adjustStoreStock(user, storeId, dto);
   }
 
-  @Get('inventory/adjust/reasons')
+  @Get('inventory/adjustment-reasons')
   @ApiOperation({
     summary: 'Adjustment add/rejection reasons',
-    description:
-      'UI labels mapped to RESTOCK, RETURN, OTHER, EXPIRED (add) and DAMAGED, EXPIRED, LOST (remove).',
+    description: 'Returns both ADD and REMOVE adjustment reasons at once.',
   })
-  @ApiQuery({ name: 'type', enum: InventoryAdjustmentType })
   @ApiOkResponse({ type: AdjustmentReasonsResponseDto })
-  adjustmentReasons(
-    @Query('type', new ParseEnumPipe(InventoryAdjustmentType))
-    type: InventoryAdjustmentType,
-  ) {
-    return this.owner.getAdjustmentReasons(type);
+  adjustmentReasons() {
+    return this.owner.getAdjustmentReasons();
   }
 
   @Get('stores/:storeId/settings')
