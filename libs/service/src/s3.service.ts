@@ -99,11 +99,11 @@ export class S3Service implements OnModuleInit {
       throw new Error('S3 client is not configured');
     }
 
+    let bucketExists = true;
     try {
       await this.s3Client.send(
         new HeadBucketCommand({ Bucket: this.bucketName }),
       );
-      return;
     } catch (err: any) {
       if (err?.$metadata?.httpStatusCode !== 404) {
         throw new Error(
@@ -111,34 +111,35 @@ export class S3Service implements OnModuleInit {
             'Could not reach S3 bucket (check credentials, region, and bucket name)',
         );
       }
+      bucketExists = false;
     }
 
-    try {
+    if (!bucketExists) {
       await this.s3Client.send(
         new CreateBucketCommand({ Bucket: this.bucketName }),
       );
-
-      const publicReadPolicy = {
-        Version: '2012-10-17',
-        Statement: [
-          {
-            Sid: 'PublicReadGetObject',
-            Effect: 'Allow',
-            Principal: '*',
-            Action: 's3:GetObject',
-            Resource: `arn:aws:s3:::${this.bucketName}/*`,
-          },
-        ],
-      };
-      await this.s3Client.send(
-        new PutBucketPolicyCommand({
-          Bucket: this.bucketName,
-          Policy: JSON.stringify(publicReadPolicy),
-        }),
-      );
-    } catch (createError: any) {
-      throw new Error(createError?.message || 'Failed to create S3 bucket');
     }
+
+    // Always ensure public read access so uploaded objects can be opened
+    // directly (Supabase S3-compatible buckets are private by default).
+    const publicReadPolicy = {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Sid: 'PublicReadGetObject',
+          Effect: 'Allow',
+          Principal: '*',
+          Action: 's3:GetObject',
+          Resource: `arn:aws:s3:::${this.bucketName}/*`,
+        },
+      ],
+    };
+    await this.s3Client.send(
+      new PutBucketPolicyCommand({
+        Bucket: this.bucketName,
+        Policy: JSON.stringify(publicReadPolicy),
+      }),
+    );
   }
 
   private assertEnabled(): void {
@@ -184,6 +185,17 @@ export class S3Service implements OnModuleInit {
         this.configService.get<string>('AWS_S3_ENDPOINT');
       if (endpoint) {
         const base = endpoint.replace(/\/$/, '');
+        // Supabase storage exposes objects via a separate public URL pattern
+        // (S3-compatible upload endpoint ≠ public object URL).
+        //   S3 endpoint:  https://{ref}.storage.supabase.co/storage/v1/s3
+        //   Public URL:   https://{ref}.supabase.co/storage/v1/object/public/{bucket}/{key}
+        const supabaseMatch = endpoint.match(
+          /^https:\/\/([^.]+)\.storage\.supabase\.co\/storage\/v1\/s3$/,
+        );
+        if (supabaseMatch) {
+          const projectRef = supabaseMatch[1];
+          return `https://${projectRef}.supabase.co/storage/v1/object/public/${this.bucketName}/${fileName}`;
+        }
         return `${base}/${this.bucketName}/${fileName}`;
       }
       return `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${fileName}`;
