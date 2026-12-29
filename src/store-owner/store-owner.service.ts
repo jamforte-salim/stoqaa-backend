@@ -744,6 +744,18 @@ export class StoreOwnerService {
             previous.transactions,
           ),
         },
+        transactions: recentSales.map((s: any) => ({
+          id: s.id,
+          receiptNumber: s.receiptNumber,
+          totalAmount: Number(s.totalAmount),
+          cashierName: s.user.name,
+          storeName: st!.name,
+          storeId: st!.storeId,
+          paymentMethod: s.paymentMethod,
+          itemCount: s._count?.items,
+          date: s.createdAt,
+          time: formatTime(s.createdAt),
+        })),
         totalItemsSold: {
           value: current.itemsSold,
           changePercent: percentChange(current.itemsSold, previous.itemsSold),
@@ -813,7 +825,9 @@ export class StoreOwnerService {
     const range = this.analytics.resolvePeriod(period);
     let stores = await this.ownedStoreIds(user, query.businessId);
     if (query.storeId) {
-      stores = stores.filter((s) => s.storeId === query.storeId || s.id === query.storeId);
+      stores = stores.filter(
+        (s) => s.storeId === query.storeId || s.id === query.storeId,
+      );
     }
     const storeIds = stores.map((s) => s.id);
     if (storeIds.length === 0) {
@@ -840,7 +854,9 @@ export class StoreOwnerService {
     const range = this.analytics.resolvePeriod(period);
     let stores = await this.ownedStoreIds(user, query.businessId);
     if (query.storeId) {
-      stores = stores.filter((s) => s.storeId === query.storeId || s.id === query.storeId);
+      stores = stores.filter(
+        (s) => s.storeId === query.storeId || s.id === query.storeId,
+      );
     }
     const storeIds = stores.map((s) => s.id);
     if (storeIds.length === 0) {

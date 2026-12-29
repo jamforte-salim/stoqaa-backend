@@ -358,6 +358,18 @@ export class ManagerService {
             previous.transactions,
           ),
         },
+        transactions: recentSales.map((s: any) => ({
+          id: s.id,
+          receiptNumber: s.receiptNumber,
+          totalAmount: Number(s.totalAmount),
+          cashierName: s.user.name,
+          storeName: store.name,
+          storeId: store.storeId,
+          paymentMethod: s.paymentMethod,
+          itemCount: s.itemCount,
+          date: s.soldAt,
+          time: formatTime(s.createdAt),
+        })),
         totalItemsSold: {
           value: current.itemsSold,
           changePercent: percentChange(current.itemsSold, previous.itemsSold),
@@ -488,6 +500,7 @@ export class ManagerService {
             previous.transactions,
           ),
         },
+        transactions: recentTransactions,
         totalItemsSold: {
           value: current.itemsSold,
           changePercent: percentChange(current.itemsSold, previous.itemsSold),
