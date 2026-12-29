@@ -247,7 +247,7 @@ export class ManagerService {
     const storeId = this.storeId(user);
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
-      include: { business: { select: { name: true } } },
+      include: { business: { select: { name: true } }, settings: true },
     });
     if (!store) throw new NotFoundException('Store not found');
 
@@ -369,6 +369,14 @@ export class ManagerService {
           itemCount: s.itemCount,
           date: s.soldAt,
           time: formatTime(s.createdAt),
+          receiptLogoUrl: store.settings?.receiptLogoUrl ?? null,
+          items: s.items.map((item: any) => ({
+            productId: item.productId,
+            productName: item.product?.name ?? item.productName,
+            quantity: item.quantity,
+            unitPrice: Number(item.unitPrice),
+            totalPrice: Number(item.totalPrice),
+          })),
         })),
         totalItemsSold: {
           value: current.itemsSold,
@@ -417,6 +425,14 @@ export class ManagerService {
           itemCount: s.itemCount,
           date: s.soldAt,
           time: formatTime(s.createdAt),
+          receiptLogoUrl: store.settings?.receiptLogoUrl ?? null,
+          items: s.items.map((item: any) => ({
+            productId: item.productId,
+            productName: item.product?.name ?? item.productName,
+            quantity: item.quantity,
+            unitPrice: Number(item.unitPrice),
+            totalPrice: Number(item.totalPrice),
+          })),
         })),
         stats: {
           totalSalesToday: current.revenue,

@@ -627,7 +627,7 @@ export class StoreOwnerService {
     this.assertOwner(user);
     const store = await this.prisma.store.findUnique({
       where: { storeId },
-      select: { id: true, ownerId: true, storeId: true },
+      select: { id: true, ownerId: true, storeId: true, settings: true },
     });
     if (!store || (!isAdmin(user) && store.ownerId !== user.id)) {
       throw new ForbiddenException('Store not found');
@@ -673,7 +673,9 @@ export class StoreOwnerService {
         },
         include: {
           user: { select: { name: true } },
-          _count: { select: { items: true } },
+          items: {
+            include: { product: { select: { name: true } } },
+          },
         },
         orderBy: { createdAt: 'desc' },
         take: 8,
@@ -719,7 +721,7 @@ export class StoreOwnerService {
 
     const st = await this.prisma.store.findUnique({
       where: { id: store.id },
-      select: { id: true, name: true, storeId: true },
+      select: { id: true, name: true, storeId: true, settings: true },
     });
 
     return serviceResponse({
@@ -747,9 +749,17 @@ export class StoreOwnerService {
           storeName: st!.name,
           storeId: st!.storeId,
           paymentMethod: s.paymentMethod,
-          itemCount: s._count?.items,
+          itemCount: s.items.length,
           date: s.createdAt,
           time: formatTime(s.createdAt),
+          receiptLogoUrl: st.settings?.receiptLogoUrl ?? null,
+          items: s.items.map((item: any) => ({
+            productId: item.productId,
+            productName: item.product?.name ?? item.productName,
+            quantity: item.quantity,
+            unitPrice: Number(item.unitPrice),
+            totalPrice: Number(item.totalPrice),
+          })),
         })),
         totalItemsSold: {
           value: current.itemsSold,
@@ -800,9 +810,17 @@ export class StoreOwnerService {
           storeName: st!.name,
           storeId: st!.storeId,
           paymentMethod: s.paymentMethod,
-          itemCount: s._count.items,
+          itemCount: s.items.length,
           date: s.createdAt,
           time: formatTime(s.createdAt),
+          receiptLogoUrl: st!.settings?.receiptLogoUrl ?? null,
+          items: s.items.map((item: any) => ({
+            productId: item.productId,
+            productName: item.product?.name ?? item.productName,
+            quantity: item.quantity,
+            unitPrice: Number(item.unitPrice),
+            totalPrice: Number(item.totalPrice),
+          })),
         })),
       },
     });

@@ -187,7 +187,9 @@ export class StoreAnalyticsService {
       where: { storeId, status: SaleStatus.COMPLETED },
       include: {
         user: { select: { name: true } },
-        _count: { select: { items: true } },
+        items: {
+          include: { product: { select: { name: true } } },
+        },
       },
       orderBy: { createdAt: 'desc' },
       take: limit,
@@ -197,11 +199,18 @@ export class StoreAnalyticsService {
       id: sale.id,
       receiptNumber: sale.receiptNumber,
       totalAmount: Number(sale.totalAmount),
-      itemCount: sale._count.items,
+      itemCount: sale.items.length,
       cashierName: sale.user.name,
       paymentMethod: sale.paymentMethod,
       time: formatTime(sale.createdAt),
       soldAt: sale.createdAt,
+      items: sale.items.map((item: any) => ({
+        productId: item.productId,
+        productName: item.product?.name ?? item.productName,
+        quantity: item.quantity,
+        unitPrice: Number(item.unitPrice),
+        totalPrice: Number(item.totalPrice),
+      })),
     }));
   }
 
