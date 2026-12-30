@@ -213,6 +213,16 @@ export class AuthService {
     const subscription = await this.subscriptions.getSubscription(user.id);
     if (!subscription) return 'SUBSCRIBE';
 
+    // Free trial is active when it hasn't been used yet, or when the trial
+    // end date is still in the future. Otherwise the user must pay and verify
+    // before moving past SUBSCRIBE.
+    const isFreeTrialActive =
+      !subscription.freeTrialUsed ||
+      (subscription.trialEndsAt && subscription.trialEndsAt > new Date());
+    const isPaid = subscription.status === SubscriptionStatus.ACTIVE;
+
+    if (!isFreeTrialActive && !isPaid) return 'SUBSCRIBE';
+
     const businesses = await this.prisma.business.findMany({
       where: { ownerId: user.id },
       select: { _count: { select: { stores: true } } },
