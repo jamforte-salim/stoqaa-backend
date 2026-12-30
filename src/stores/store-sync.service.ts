@@ -91,7 +91,7 @@ export class StoreSyncService implements OnModuleInit {
       if (fkClient) {
         await this.storeDb.dropForeignKeys(fkClient).catch(() => undefined);
         for (const model of SYNC_MODELS) {
-          await this.syncMissingColumns(fkClient, model).catch(() => undefined);
+          await this.syncMissingColumns(fkClient, model);
         }
         await this.storeDb.dropForeignKeys(fkClient).catch(() => undefined);
       }
@@ -223,6 +223,10 @@ export class StoreSyncService implements OnModuleInit {
       table,
     );
     const storeColNames = new Set(storeCols.map((r: any) => r.column_name));
+
+    this.logger.log(
+      `syncMissingColumns ${table}: primary=${primaryCols.length} cols, store=${storeCols.length} cols`,
+    );
 
     for (const col of primaryCols) {
       if (storeColNames.has(col.column_name)) continue;
