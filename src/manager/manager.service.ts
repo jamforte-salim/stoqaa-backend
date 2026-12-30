@@ -108,7 +108,12 @@ export class ManagerService {
     const storeId = this.storeId(user);
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
-      select: { id: true, storeId: true, name: true },
+      select: {
+        id: true,
+        storeId: true,
+        name: true,
+        settings: { select: { receiptLogoUrl: true } },
+      },
     });
     if (!store) throw new NotFoundException('Store not found');
 
@@ -202,10 +207,26 @@ export class ManagerService {
     }
     const paymentMethods = Array.from(methodMap.values());
 
-    const transactions = {
-      count: sales.length,
-      totalAmount: sales.reduce((sum, s) => sum + Number(s.totalAmount), 0),
-    };
+    const transactions = sales.map((s: any) => ({
+      id: s.id,
+      receiptNumber: s.receiptNumber,
+      totalAmount: Number(s.totalAmount),
+      cashierName: cashier.name,
+      storeName: store.name,
+      storeId: store.storeId,
+      paymentMethod: s.paymentMethod,
+      itemCount: s.itemCount ?? s.items.length,
+      date: s.createdAt,
+      time: formatTime(s.createdAt),
+      receiptLogoUrl: store.settings?.receiptLogoUrl ?? null,
+      items: s.items.map((item: any) => ({
+        productId: item.productId,
+        productName: item.product?.name ?? item.productName,
+        quantity: item.quantity,
+        unitPrice: Number(item.unitPrice),
+        totalPrice: Number(item.totalPrice),
+      })),
+    }));
 
     return serviceResponse({
       message: 'Cashier sales performance',
@@ -216,6 +237,11 @@ export class ManagerService {
         topItemsScanned,
         paymentMethods,
         transactions,
+        transactionsCount: transactions.length,
+        transactionsTotal: transactions.reduce(
+          (sum, t) => sum + t.totalAmount,
+          0,
+        ),
       },
     });
   }
