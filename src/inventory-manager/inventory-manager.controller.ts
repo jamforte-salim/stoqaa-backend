@@ -216,9 +216,9 @@ export class InventoryManagerController {
   @Post('adjust')
   @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({
-    summary: 'Confirm stock adjustment with verification code',
+    summary: 'Submit a stock adjustment for approval',
     description:
-      'Managers and store owners bypass the verification code and the adjustment is approved immediately. Inventory officers require a valid 6-digit code and the adjustment is created as PENDING pending manager approval.',
+      'Submits a stock adjustment as PENDING. A manager or store owner then approves or rejects it via POST /manager/inventory/adjustments/:id/approve or /reject. No verification code is required.',
   })
   @ApiOkResponse({ type: InvManagerStockAdjustedResponseDto })
   adjustStock(@CurrentUser() user: AuthUser, @Body() dto: AdjustStockDto) {

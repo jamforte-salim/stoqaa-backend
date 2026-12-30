@@ -18,7 +18,6 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 
 import {
@@ -153,44 +152,8 @@ export class InventoryService {
     return bcrypt.default.hash(code, 10);
   }
 
-  private async verifyCode(
-    storeId: string,
-    userId: string,
-    productId: string,
-    code: string,
-  ): Promise<boolean> {
-    const record =
-      await this.prisma.inventoryAdjustmentVerificationCode.findFirst({
-        where: {
-          storeId,
-          userId,
-          productId,
-          usedAt: null,
-          expiresAt: { gt: new Date() },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-    if (!record) return false;
-
-    const bcrypt = await import('bcrypt');
-    const ok = await bcrypt.default.compare(code, record.codeHash);
-    if (!ok) return false;
-
-    // Mark as used
-    await this.prisma.inventoryAdjustmentVerificationCode.update({
-      where: { id: record.id },
-      data: { usedAt: new Date() },
-    });
-    return true;
-  }
-
   async adjust(user: AuthUser, data: AdjustStockDto) {
     const storeId = this.storeId(user);
-
-    // Managers, store owners, and platform admins bypass the verification code.
-    const bypassCode =
-      isAdminOrRole(user, UserRole.MANAGER) ||
-      user.role === UserRole.STORE_OWNER;
 
     // Gate: inventory adjustment level from plan features
     const level = await this.subscriptions.getInventoryAdjustmentLevel(storeId);
@@ -242,41 +205,11 @@ export class InventoryService {
     const defaultReason =
       data.type === 'SET' ? 'PHYSICAL_COUNT' : 'MANUAL_CORRECTION';
 
-    // Inventory officers must verify with a 6-digit code; their adjustment
-    // is created as PENDING and only takes effect once a manager approves it.
-    if (!bypassCode) {
-      if (!data.verificationCode) {
-        throw new UnauthorizedException(
-          'Verification code required. Request a code first via POST /inventory-manager/adjustment-code.',
-        );
-      }
-      const codeOk = await this.verifyCode(
-        storeId,
-        user.id,
-        data.productId,
-        data.verificationCode,
-      );
-      if (!codeOk) {
-        throw new UnauthorizedException(
-          'Invalid or expired verification code. Request a new code.',
-        );
-      }
-    }
-
-    const status = bypassCode
-      ? InventoryAdjustmentStatus.APPROVED
-      : InventoryAdjustmentStatus.PENDING;
+    // All adjustments are submitted as PENDING for a manager or store owner
+    // to approve or reject. Stock is only applied once approved.
+    const status = InventoryAdjustmentStatus.PENDING;
 
     const adjustment = await this.prisma.$transaction(async (tx) => {
-      // Stock is only mutated when the adjustment is APPROVED. PENDING
-      // requests (inventory officers) await manager approval before stock moves.
-      if (bypassCode) {
-        await tx.inventory.upsert({
-          where: { productId: product.id },
-          update: { quantity: newQuantity },
-          create: { productId: product.id, storeId, quantity: newQuantity },
-        });
-      }
       return tx.inventoryAdjustment.create({
         data: {
           storeId,
@@ -295,8 +228,8 @@ export class InventoryService {
       });
     });
 
-    // Mirror into the store's isolated database. Stock is mirrored only when
-    // approved; the adjustment record is mirrored in both cases.
+    // Mirror the adjustment record into the store's isolated database. Stock
+    // is mirrored only when the adjustment is approved.
     await this.dual.create(storeId, 'inventoryAdjustment', {
       id: adjustment.id,
       storeId,
@@ -312,22 +245,13 @@ export class InventoryService {
           ? `Physical count: ${current} → ${newQuantity}`
           : undefined),
     });
-    if (bypassCode) {
-      await this.dual.upsert(storeId, 'inventory', {
-        where: { productId: product.id },
-        update: { quantity: newQuantity },
-        create: { productId: product.id, storeId, quantity: newQuantity },
-      });
-    }
 
     return serviceResponse({
-      message: bypassCode
-        ? 'Stock adjusted'
-        : 'Adjustment request submitted for approval',
+      message: 'Adjustment request submitted for approval',
       data: {
         ...adjustment,
         previousQuantity: current,
-        newQuantity: bypassCode ? newQuantity : current,
+        newQuantity: current,
         status,
       },
     });

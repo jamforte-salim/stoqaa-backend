@@ -41,7 +41,9 @@ class InitializePaymentDto {
 }
 
 class VerifyPaymentDto {
-  @ApiProperty({ example: 'stoq_1234567890_abc123' })
+  @ApiProperty({ example: 'stoq_pay_1234567890_abc123' })
+  @IsString()
+  @IsNotEmpty()
   reference: string;
 }
 
@@ -247,28 +249,45 @@ export class PaymentsController {
     let tx: any = null;
     let verifyError: string | null = null;
 
-    // Try PayStack transaction verify API
-    try {
-      const res = await fetch(
-        `https://api.paystack.co/transaction/verify/${dto.reference}`,
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+    // Try PayStack transaction verify API with retries. Bank transfer
+    // transactions can take a while to be indexed by Paystack, so a single
+    // call may return "Transaction reference not found" even though the
+    // payment succeeded. Retry with increasing delays up to ~30 seconds.
+    const maxAttempts = 6;
+    const baseDelayMs = 2000;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch(
+          `https://api.paystack.co/transaction/verify/${encodeURIComponent(dto.reference.trim())}`,
+          {
+            headers: {
+              Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+            },
           },
-        },
-      );
-      const data = (await res.json()) as any;
-      this.logger.log(
-        `PayStack verify API: res.ok=${res.ok}, data.status=${data.status}, data.message=${data.message}`,
-      );
-      if (res.ok && data.status) {
-        tx = data.data;
-      } else {
+        );
+        const data = (await res.json()) as any;
+        this.logger.log(
+          `PayStack verify API: attempt=${attempt} res.ok=${res.ok}, data.status=${data.status}, data.message=${data.message}`,
+        );
+        if (res.ok && data.status) {
+          tx = data.data;
+          break;
+        }
         verifyError = data.message ?? 'Unknown error';
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, baseDelayMs * attempt),
+          );
+        }
+      } catch (error) {
+        verifyError = error instanceof Error ? error.message : String(error);
+        this.logger.error('PayStack verify fetch error', verifyError);
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, baseDelayMs * attempt),
+          );
+        }
       }
-    } catch (error) {
-      verifyError = error instanceof Error ? error.message : String(error);
-      this.logger.error('PayStack verify fetch error', verifyError);
     }
 
     this.logger.log(

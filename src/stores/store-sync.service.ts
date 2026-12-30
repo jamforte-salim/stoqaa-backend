@@ -116,19 +116,74 @@ export class StoreSyncService implements OnModuleInit {
       });
     } else if (model === 'settings') {
       rows = await source.findMany({ where: { storeId } });
+    } else if (model === 'saleItem') {
+      // SaleItem has no direct storeId; scope through its parent Sale.
+      const sales = await this.prisma.sale.findMany({
+        where: { storeId },
+        select: { id: true },
+      });
+      const saleIds = sales.map((s: any) => s.id);
+      rows = await source.saleItem.findMany({
+        where: { saleId: { in: saleIds } },
+      });
     } else {
       rows = await source.findMany({ where: { storeId } });
     }
 
     if (!rows.length) return;
 
+    // Only upsert fields that exist on the target store DB table. Store DB
+    // schemas can drift behind the primary schema (e.g. after `prisma db push`
+    // hasn't been re-run), so passing unknown columns causes upsert failures.
+    // We introspect the target table's columns via raw SQL (Prisma's findFirst
+    // would itself fail on a drifted schema) and filter out missing fields.
+    const targetColumns = await this.getTargetColumns(client, model);
+
     for (const row of rows) {
       const { id, ...data } = row;
+      const filteredData = targetColumns.size
+        ? Object.fromEntries(
+            Object.entries(data).filter(([key]) =>
+              targetColumns.has(this.toSnakeCase(key)),
+            ),
+          )
+        : data;
       await target.upsert({
         where: { id },
-        update: data,
-        create: { id, ...data },
+        update: filteredData,
+        create: { id, ...filteredData },
       });
     }
+  }
+
+  private static readonly TABLE_NAMES: Record<string, string> = {
+    user: 'users',
+    settings: 'settings',
+    product: 'products',
+    inventory: 'inventory',
+    sale: 'sales',
+    saleItem: 'sale_items',
+    expense: 'expenses',
+  };
+
+  private async getTargetColumns(
+    client: any,
+    model: string,
+  ): Promise<Set<string>> {
+    const table = StoreSyncService.TABLE_NAMES[model];
+    if (!table) return new Set();
+    try {
+      const rows = await client.$queryRawUnsafe(
+        `SELECT column_name FROM information_schema.columns WHERE table_name = $1`,
+        table,
+      );
+      return new Set(rows.map((r: any) => r.column_name));
+    } catch {
+      return new Set();
+    }
+  }
+
+  private toSnakeCase(s: string): string {
+    return s.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   }
 }

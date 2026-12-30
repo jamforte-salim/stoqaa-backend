@@ -184,17 +184,30 @@ export class AuthService {
         }));
     }
 
+    const onboarding = await this.onboardingStep(user);
+    const isObject = (v: any): v is { step: string; planDetails: any } =>
+      v !== null && typeof v === 'object' && !Array.isArray(v);
+    const loginData = isObject(onboarding)
+      ? { onboardingStep: onboarding.step, ...onboarding.planDetails }
+      : { onboardingStep: onboarding };
+
     return serviceResponse({
       message: 'Login successful',
       data: {
         ...tokens,
-        onboardingStep: await this.onboardingStep(user),
+        ...loginData,
         ...(stores.length > 0 ? { stores } : {}),
       },
     });
   }
 
-  private async onboardingStep(user: User): Promise<string> {
+  /**
+   * Determine the user's onboarding step. When the step is CREATE_BUSINESS,
+   * also return the selected plan details so the frontend can pre-fill the
+   * business creation form (plan name, description, billing cycle, amount,
+   * tier, payment reference, next billing date).
+   */
+  private async onboardingStep(user: User) {
     if (user.role !== UserRole.STORE_OWNER) return 'COMPLETED';
 
     const subscription = await this.subscriptions.getSubscription(user.id);
@@ -204,7 +217,28 @@ export class AuthService {
       where: { ownerId: user.id },
       select: { _count: { select: { stores: true } } },
     });
-    if (businesses.length === 0) return 'CREATE_BUSINESS';
+    if (businesses.length === 0) {
+      const plan = subscription.plan as any;
+      const billingCycle = subscription.billingCycle;
+      const billingAmount =
+        billingCycle === 'ANNUAL' && plan?.priceAnnual
+          ? Number(plan.priceAnnual)
+          : plan?.priceMonthly
+            ? Number(plan.priceMonthly)
+            : null;
+      return {
+        step: 'CREATE_BUSINESS',
+        planDetails: {
+          planName: plan?.name ?? null,
+          planDescription: plan?.description ?? null,
+          billingCycle,
+          billingAmount,
+          tier: subscription.tier,
+          paymentReference: subscription.paystackSubscriptionId ?? null,
+          nextBillingDate: subscription.currentPeriodEnd ?? null,
+        },
+      };
+    }
 
     const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
     if (storeCount === 0) return 'CREATE_STORE';

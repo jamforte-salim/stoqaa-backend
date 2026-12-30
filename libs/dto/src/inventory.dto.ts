@@ -11,8 +11,6 @@ import {
   IsString,
   Min,
   ValidateIf,
-  Length,
-  Matches,
 } from 'class-validator';
 
 export class AdjustStockDto {
@@ -59,17 +57,6 @@ export class AdjustStockDto {
   reason?: InventoryAdjustmentReason;
 
   @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
-
-  @ApiPropertyOptional({
-    description:
-      '6-digit verification code sent to the inventory manager to confirm the adjustment.',
-    example: '482917',
-  })
-  @IsOptional()
-  @IsString()
-  @Length(6, 6)
-  @Matches(/^\d{6}$/)
-  verificationCode?: string;
 }
 
 export class LowStockQueryDto {
