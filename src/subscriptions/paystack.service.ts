@@ -80,6 +80,7 @@ export class PaystackService {
       metadata: params.metadata,
       plan: params.plan,
       channels: params.channels ?? [
+        'card',
         'bank',
         'ussd',
         'qr',
