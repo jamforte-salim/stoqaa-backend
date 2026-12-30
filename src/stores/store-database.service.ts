@@ -56,10 +56,17 @@ export class StoreDatabaseService implements OnModuleDestroy {
       try {
         await execFileAsync(
           'npx',
-          ['prisma', 'db', 'push', '--accept-data-loss'],
+          [
+            'prisma',
+            'db',
+            'push',
+            '--accept-data-loss',
+            '--url',
+            connectionString,
+          ],
           {
             cwd: process.cwd(),
-            env: { ...process.env, DATABASE_URL: connectionString },
+            env: { ...process.env },
             maxBuffer: 10 * 1024 * 1024,
           },
         );
