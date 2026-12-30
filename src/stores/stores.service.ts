@@ -237,8 +237,9 @@ export class StoresService {
    * Verify a store's emailed code and provision its isolated Neon database.
    */
   async verifyStore(actor: AuthUser, dto: VerifyStoreDto) {
-    const store = await this.prisma.store.findUnique({
-      where: { id: dto.storeId },
+    // Accept either the internal store UUID or the human storeId.
+    const store = await this.prisma.store.findFirst({
+      where: { OR: [{ id: dto.storeId }, { storeId: dto.storeId }] },
       include: { business: { select: { ownerId: true } } },
     });
     if (!store) throw new NotFoundException('Store not found');
@@ -357,8 +358,8 @@ export class StoresService {
    * Requires the store to already be verified.
    */
   async reprovisionStoreDatabase(actor: AuthUser, storeId: string) {
-    const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
+    const store = await this.prisma.store.findFirst({
+      where: { OR: [{ id: storeId }, { storeId }] },
       include: { business: { select: { ownerId: true } } },
     });
     if (!store) throw new NotFoundException('Store not found');
@@ -392,7 +393,7 @@ export class StoresService {
     }
 
     const updated = await this.prisma.store.update({
-      where: { storeId },
+      where: { id: store.id },
       data: {
         ...(neonConnectionString
           ? {
