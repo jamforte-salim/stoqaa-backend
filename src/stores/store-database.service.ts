@@ -50,21 +50,34 @@ export class StoreDatabaseService implements OnModuleDestroy {
 
   /** Create the schema in a store database using the Prisma CLI. */
   async syncSchema(connectionString: string): Promise<void> {
-    try {
-      await execFileAsync(
-        'npx',
-        ['prisma', 'db', 'push', '--accept-data-loss'],
-        {
-          cwd: process.cwd(),
-          env: { ...process.env, DATABASE_URL: connectionString },
-          maxBuffer: 10 * 1024 * 1024,
-        },
-      );
-    } catch (error: any) {
-      const detail = error?.stderr || error?.message || String(error);
-      this.logger.error(`Schema sync failed for store database: ${detail}`);
-      throw error;
+    const maxAttempts = 3;
+    let lastError: any;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await execFileAsync(
+          'npx',
+          ['prisma', 'db', 'push', '--accept-data-loss'],
+          {
+            cwd: process.cwd(),
+            env: { ...process.env, DATABASE_URL: connectionString },
+            maxBuffer: 10 * 1024 * 1024,
+          },
+        );
+        return;
+      } catch (error: any) {
+        lastError = error;
+        const detail = error?.stderr || error?.message || String(error);
+        this.logger.warn(
+          `Schema sync attempt ${attempt}/${maxAttempts} failed: ${detail}`,
+        );
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 3000 * attempt));
+        }
+      }
     }
+    const detail = lastError?.stderr || lastError?.message || String(lastError);
+    this.logger.error(`Schema sync failed for store database: ${detail}`);
+    throw lastError;
   }
 
   /** Drop every foreign key in the store database (they point at global tables). */
