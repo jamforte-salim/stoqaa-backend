@@ -79,14 +79,7 @@ export class PaystackService {
       callback_url: params.callbackUrl,
       metadata: params.metadata,
       plan: params.plan,
-      channels: params.channels ?? [
-        'card',
-        'bank',
-        'ussd',
-        'qr',
-        'mobile_money',
-        'bank_transfer',
-      ],
+      channels: params.channels ?? ['card'],
     };
     try {
       const res = await fetch(`${this.baseUrl}/transaction/initialize`, {
