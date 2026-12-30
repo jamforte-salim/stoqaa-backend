@@ -32,12 +32,16 @@ import {
   StoreDetailResponseDto,
 } from '@app/dto';
 import { StoresService } from './stores.service';
+import { StoreSyncService } from './store-sync.service';
 
 @ApiBearerAuth('access-token')
 @ApiTags('Stores (Manager / Admin)')
 @Controller('stores')
 export class StoresController {
-  constructor(private readonly stores: StoresService) {}
+  constructor(
+    private readonly stores: StoresService,
+    private readonly sync: StoreSyncService,
+  ) {}
 
   @Get('roles')
   @ApiOperation({ summary: 'Assignable staff roles for a location' })
@@ -184,5 +188,59 @@ export class StoresController {
     @Param('storeId') storeId: string,
   ) {
     return this.stores.reprovisionStoreDatabase(user, storeId);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post('sync')
+  @ApiOperation({
+    summary: 'Sync all verified store databases (manual trigger)',
+    description:
+      'Runs an on-demand reconciliation of every verified store’s isolated Neon database with the primary database. Normally runs every 15 minutes via cron.',
+  })
+  @ApiOkResponse({
+    description: 'Sync result',
+    schema: { example: { message: 'Store databases synced', synced: 3 } },
+  })
+  async syncAll() {
+    const result = await this.sync.syncAllStores();
+    return {
+      message: 'Store databases synced',
+      ...result,
+    };
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STORE_OWNER)
+  @Post(':storeId/sync')
+  @ApiOperation({
+    summary: 'Sync a single store database (manual trigger)',
+    description:
+      'Reconciles the given store’s isolated Neon database with the primary database. Normally runs every 15 minutes via cron.',
+  })
+  @ApiOkResponse({
+    description: 'Sync result',
+    schema: {
+      example: {
+        message: 'Store database synced',
+        synced: 1,
+        storeId: 'BLELAG4821',
+      },
+    },
+  })
+  @ApiParam({
+    name: 'storeId',
+    description: 'Store organization id (BBB+LLL+####)',
+    example: 'BLELAG4821',
+  })
+  async syncStore(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+  ) {
+    const store = await this.stores.findByStoreId(user, storeId);
+    await this.sync.syncStoreById(store.data.id);
+    return {
+      message: 'Store database synced',
+      synced: 1,
+      storeId: store.data.storeId,
+    };
   }
 }
