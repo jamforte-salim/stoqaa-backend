@@ -27,7 +27,9 @@ export class StoreOwnerDashboardQueryDto {
   @IsString()
   businessId?: string;
 
-  @ApiPropertyOptional({ description: 'Store id (UUID or storeId) to filter to a single store' })
+  @ApiPropertyOptional({
+    description: 'Store id (UUID or storeId) to filter to a single store',
+  })
   @IsOptional()
   @IsString()
   storeId?: string;
@@ -198,11 +200,22 @@ export class UpdateOwnerNotificationsDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  notifyOutOfStock?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   notifyStaffLogin?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
   notifyDailySummary?: boolean;
+
+  @ApiPropertyOptional({ example: 5 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  lowStockAlert?: number;
 }
 
 export class UpdateBusinessSubscriptionDto {

@@ -167,19 +167,23 @@ export class StoreOwnerController {
     return this.owner.updateProfile(user, dto);
   }
 
-  @Get('notifications')
+  @Get('stores/:storeId/notifications')
   @ApiOperation({ summary: 'Notification preferences' })
-  getNotifications(@CurrentUser() user: AuthUser) {
-    return this.owner.getNotifications(user);
+  getNotifications(
+    @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
+  ) {
+    return this.owner.getNotifications(user, storeId);
   }
 
-  @Patch('notifications')
+  @Patch('stores/:storeId/notifications')
   @ApiOperation({ summary: 'Update notification preferences' })
   updateNotifications(
     @CurrentUser() user: AuthUser,
+    @Param('storeId') storeId: string,
     @Body() dto: UpdateOwnerNotificationsDto,
   ) {
-    return this.owner.updateNotifications(user, dto);
+    return this.owner.updateNotifications(user, storeId, dto);
   }
 
   @Get('dashboard')

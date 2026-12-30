@@ -44,12 +44,35 @@ export class UpdateSettingsDto {
   @IsString()
   bankAccountName?: string;
 
-  @ApiPropertyOptional({
-    example: 'https://example.com/logo.png',
-    description:
-      'Receipt logo image URL. Blocked on Basic plans; allowed on Pro/Enterprise.',
-  })
+  @ApiPropertyOptional({ example: 'https://example.com/logo.png' })
   @IsOptional()
   @IsString()
   receiptLogoUrl?: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @Type(() => Boolean)
+  autoPrintReceipt?: boolean;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @Type(() => Boolean)
+  requirePinToCompleteSales?: boolean;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @Type(() => Boolean)
+  requirePinForDiscount?: boolean;
+
+  @ApiPropertyOptional({ example: 'CASH' })
+  @IsOptional()
+  @IsString()
+  defaultPaymentMethod?: string;
+
+  @ApiPropertyOptional({ example: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  discountLimit?: number;
 }

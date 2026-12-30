@@ -353,38 +353,75 @@ export class StoreOwnerService {
     return serviceResponse({ message: 'Profile updated', data: updated });
   }
 
-  async getNotifications(user: AuthUser) {
+  async getNotifications(user: AuthUser, storeId: string) {
     this.assertOwner(user);
+    await this.assertOwnsStore(user, storeId);
+    const settings = await this.prisma.settings.findUnique({
+      where: { storeId },
+    });
     const prefs = await this.prisma.user.findUnique({
       where: { id: user.id },
       select: {
         notifyNewSale: true,
         notifyLowStock: true,
+        notifyOutOfStock: true,
         notifyStaffLogin: true,
         notifyDailySummary: true,
       },
     });
     return serviceResponse({
       message: 'Notification preferences retrieved',
-      data: prefs,
+      data: {
+        ...prefs,
+        lowStockAlert: settings?.lowStockAlert ?? 5,
+      },
     });
   }
 
-  async updateNotifications(user: AuthUser, dto: UpdateOwnerNotificationsDto) {
+  async updateNotifications(
+    user: AuthUser,
+    storeId: string,
+    dto: UpdateOwnerNotificationsDto,
+  ) {
     this.assertOwner(user);
+    await this.assertOwnsStore(user, storeId);
+
+    // Update user notification prefs
+    const { lowStockAlert, ...userPrefs } = dto;
     const updated = await this.prisma.user.update({
       where: { id: user.id },
-      data: dto,
+      data: userPrefs,
       select: {
         notifyNewSale: true,
         notifyLowStock: true,
+        notifyOutOfStock: true,
         notifyStaffLogin: true,
         notifyDailySummary: true,
       },
     });
+
+    // Update store low stock alert if provided
+    let storeLowStockAlert: number | undefined;
+    if (lowStockAlert !== undefined) {
+      const settings = await this.prisma.settings.upsert({
+        where: { storeId },
+        update: { lowStockAlert },
+        create: { storeId, lowStockAlert },
+      });
+      storeLowStockAlert = settings.lowStockAlert;
+    } else {
+      const settings = await this.prisma.settings.findUnique({
+        where: { storeId },
+      });
+      storeLowStockAlert = settings?.lowStockAlert ?? 5;
+    }
+
     return serviceResponse({
       message: 'Notification preferences updated',
-      data: updated,
+      data: {
+        ...updated,
+        lowStockAlert: storeLowStockAlert,
+      },
     });
   }
 
