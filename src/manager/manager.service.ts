@@ -13,6 +13,7 @@ import {
 import { AuthUser } from '@app/decorator';
 import {
   AdjustStockDto,
+  AdjustmentActionDto,
   BulkCreateStaffDto,
   CreateProductDto,
   CreateStaffDto,
@@ -81,6 +82,23 @@ export class ManagerService {
   }
   hasPendingAdjustment(user: AuthUser) {
     return this.inventory.hasPendingAdjustment(user);
+  }
+  approveAdjustment(user: AuthUser, id: string, dto: AdjustmentActionDto) {
+    if (dto.action !== 'APPROVE') {
+      throw new BadRequestException("Use the reject endpoint for 'REJECT'.");
+    }
+    return this.inventory.approveRejectAdjustment(user, id, 'APPROVE');
+  }
+  rejectAdjustment(user: AuthUser, id: string, dto: AdjustmentActionDto) {
+    if (dto.action !== 'REJECT') {
+      throw new BadRequestException("Use the approve endpoint for 'APPROVE'.");
+    }
+    return this.inventory.approveRejectAdjustment(
+      user,
+      id,
+      'REJECT',
+      dto.rejectionReason,
+    );
   }
   async getCashierSalesPerformance(
     user: AuthUser,
@@ -363,7 +381,7 @@ export class ManagerService {
           id: s.id,
           receiptNumber: s.receiptNumber,
           totalAmount: Number(s.totalAmount),
-          cashierName: s.user.name,
+          cashierName: s.user?.name ?? 'Unknown',
           storeName: store.name,
           storeId: store.storeId,
           paymentMethod: s.paymentMethod,
@@ -410,7 +428,7 @@ export class ManagerService {
           description: e.description,
           storeName: store.name,
           storeId: store.storeId,
-          recordedBy: e.user.name,
+          recordedBy: e.user?.name ?? 'Unknown',
           createdAt: e.createdAt,
         })),
         salesTrend,
@@ -419,7 +437,7 @@ export class ManagerService {
           id: s.id,
           receiptNumber: s.receiptNumber,
           totalAmount: Number(s.totalAmount),
-          cashierName: s.user.name,
+          cashierName: s.user?.name ?? 'Unknown',
           storeName: store.name,
           storeId: store.storeId,
           paymentMethod: s.paymentMethod,

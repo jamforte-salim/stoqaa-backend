@@ -12,7 +12,6 @@ import {
   Query,
   UploadedFiles,
   UseInterceptors,
-  BadRequestException,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -29,7 +28,6 @@ import { InventoryAdjustmentType, UserRole } from '@prisma/client';
 import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   AdjustStockDto,
-  AdjustmentActionDto,
   CreateProductDto,
   InventoryManagerProductQueryDto,
   RequestAdjustmentCodeDto,
@@ -261,48 +259,5 @@ export class InventoryManagerController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.inv.getAdjustmentById(user, id);
-  }
-
-  @Post('adjustments/:id/approve')
-  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
-  @ApiOperation({
-    summary: 'Approve a pending inventory adjustment',
-    description:
-      'Only a manager or store owner can approve. Approving applies the stock change.',
-  })
-  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
-  approveAdjustment(
-    @CurrentUser() user: AuthUser,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AdjustmentActionDto,
-  ) {
-    if (dto.action !== 'APPROVE') {
-      throw new BadRequestException("Use the reject endpoint for 'REJECT'.");
-    }
-    return this.inv.approveRejectAdjustment(user, id, 'APPROVE');
-  }
-
-  @Post('adjustments/:id/reject')
-  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
-  @ApiOperation({
-    summary: 'Reject a pending inventory adjustment',
-    description:
-      'Only a manager or store owner can reject. Provide a rejection reason.',
-  })
-  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
-  rejectAdjustment(
-    @CurrentUser() user: AuthUser,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AdjustmentActionDto,
-  ) {
-    if (dto.action !== 'REJECT') {
-      throw new BadRequestException("Use the approve endpoint for 'APPROVE'.");
-    }
-    return this.inv.approveRejectAdjustment(
-      user,
-      id,
-      'REJECT',
-      dto.rejectionReason,
-    );
   }
 }

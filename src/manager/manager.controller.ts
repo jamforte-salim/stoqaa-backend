@@ -28,6 +28,7 @@ import { InventoryAdjustmentType, UserRole } from '@prisma/client';
 import { CurrentUser, AuthUser, Roles } from '@app/decorator';
 import {
   AdjustStockDto,
+  AdjustmentActionDto,
   BulkCreateStaffDto,
   CreateProductDto,
   CreateStaffDto,
@@ -115,6 +116,30 @@ export class ManagerController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.manager.getAdjustmentById(user, id);
+  }
+
+  @Post('inventory/adjustments/:id/approve')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({ summary: 'Approve a pending inventory adjustment' })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  approveAdjustment(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustmentActionDto,
+  ) {
+    return this.manager.approveAdjustment(user, id, dto);
+  }
+
+  @Post('inventory/adjustments/:id/reject')
+  @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
+  @ApiOperation({ summary: 'Reject a pending inventory adjustment' })
+  @ApiParam({ name: 'id', example: '550e8400-e29b-41d4-a716-446655440000' })
+  rejectAdjustment(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustmentActionDto,
+  ) {
+    return this.manager.rejectAdjustment(user, id, dto);
   }
 
   @Get('dashboard')

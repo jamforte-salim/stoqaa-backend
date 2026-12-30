@@ -313,20 +313,6 @@ export class InventoryManagerService {
     return this.inventory.getAdjustmentById(user, adjustmentId);
   }
 
-  async approveRejectAdjustment(
-    actor: AuthUser,
-    adjustmentId: string,
-    action: 'APPROVE' | 'REJECT',
-    rejectionReason?: string,
-  ) {
-    return this.inventory.approveRejectAdjustment(
-      actor,
-      adjustmentId,
-      action,
-      rejectionReason,
-    );
-  }
-
   async hasPendingAdjustment(user: AuthUser) {
     return this.inventory.hasPendingAdjustment(user);
   }
