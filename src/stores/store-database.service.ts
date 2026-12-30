@@ -114,6 +114,12 @@ export class StoreDatabaseService implements OnModuleDestroy {
     return client;
   }
 
+  /** Invalidate a cached client so the next getClientForWrite creates a fresh one. */
+  invalidateClient(storeId: string): void {
+    this.clients.delete(storeId);
+    this.noDb.delete(storeId);
+  }
+
   async onModuleDestroy() {
     for (const client of this.clients.values()) {
       await client.$disconnect().catch(() => undefined);

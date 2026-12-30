@@ -77,6 +77,27 @@ export class StoreSyncService implements OnModuleInit {
   }
 
   private async syncStore(storeId: string, storeLabel: string) {
+    // Look up the store to get the connection string for schema sync.
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: { neonConnectionString: true },
+    });
+
+    // Re-push the schema to the store DB so it stays in sync with the primary
+    // schema (adds any columns/tables added since provisioning). Best-effort.
+    if (store?.neonConnectionString) {
+      try {
+        await this.storeDb.syncSchema(store.neonConnectionString);
+        this.storeDb.invalidateClient(storeId);
+      } catch (error) {
+        this.logger.warn(
+          `Schema sync failed for store ${storeLabel}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
     const client = await this.storeDb.getClientForWrite(storeId);
     if (!client) {
       this.logger.warn(
