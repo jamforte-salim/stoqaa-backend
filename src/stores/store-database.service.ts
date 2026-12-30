@@ -68,7 +68,7 @@ export class StoreDatabaseService implements OnModuleDestroy {
   }
 
   /** Drop every foreign key in the store database (they point at global tables). */
-  private async dropForeignKeys(client: PrismaClient): Promise<void> {
+  async dropForeignKeys(client: PrismaClient): Promise<void> {
     await client.$executeRawUnsafe(`
       DO $$
       DECLARE r RECORD;

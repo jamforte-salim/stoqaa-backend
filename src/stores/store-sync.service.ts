@@ -84,11 +84,17 @@ export class StoreSyncService implements OnModuleInit {
     });
 
     // Re-push the schema to the store DB so it stays in sync with the primary
-    // schema (adds any columns/tables added since provisioning). Best-effort.
+    // schema (adds any columns/tables added since provisioning). Drop FKs
+    // before and after so schema push doesn't fail on FK constraint violations
+    // from existing store-scoped data. Best-effort.
     if (store?.neonConnectionString) {
+      let fkClient = await this.storeDb.getClientForWrite(storeId);
+      if (fkClient) {
+        await this.storeDb.dropForeignKeys(fkClient).catch(() => undefined);
+      }
+
       try {
         await this.storeDb.syncSchema(store.neonConnectionString);
-        this.storeDb.invalidateClient(storeId);
       } catch (error) {
         this.logger.warn(
           `Schema sync failed for store ${storeLabel}: ${
@@ -96,6 +102,13 @@ export class StoreSyncService implements OnModuleInit {
           }`,
         );
       }
+
+      fkClient = await this.storeDb.getClientForWrite(storeId);
+      if (fkClient) {
+        await this.storeDb.dropForeignKeys(fkClient).catch(() => undefined);
+      }
+
+      this.storeDb.invalidateClient(storeId);
     }
 
     const client = await this.storeDb.getClientForWrite(storeId);
@@ -144,7 +157,7 @@ export class StoreSyncService implements OnModuleInit {
         select: { id: true },
       });
       const saleIds = sales.map((s: any) => s.id);
-      rows = await source.saleItem.findMany({
+      rows = await source.findMany({
         where: { saleId: { in: saleIds } },
       });
     } else {
