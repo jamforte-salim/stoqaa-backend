@@ -153,27 +153,33 @@ export class StoreSyncService implements OnModuleInit {
 
     if (!rows.length) return;
 
-    // Only upsert fields that exist on the target store DB table. Store DB
-    // schemas can drift behind the primary schema (e.g. after `prisma db push`
-    // hasn't been re-run), so passing unknown columns causes upsert failures.
-    // We introspect the target table's columns via raw SQL (Prisma's findFirst
-    // would itself fail on a drifted schema) and filter out missing fields.
+    // Upsert into the store DB via raw SQL to bypass Prisma client-side
+    // schema validation. Store DB schemas can drift behind the primary schema
+    // (columns added since provisioning), so Prisma's upsert would reject
+    // required fields missing from the input even when the DB column exists.
     const targetColumns = await this.getTargetColumns(client, model);
 
     for (const row of rows) {
       const { id, ...data } = row;
-      const filteredData = targetColumns.size
-        ? Object.fromEntries(
-            Object.entries(data).filter(([key]) =>
-              targetColumns.has(this.toSnakeCase(key)),
-            ),
-          )
-        : data;
-      await target.upsert({
-        where: { id },
-        update: filteredData,
-        create: { id, ...filteredData },
-      });
+      const cols: string[] = [];
+      const vals: any[] = [id];
+
+      for (const [key, value] of Object.entries(data)) {
+        const col = this.toSnakeCase(key);
+        if (targetColumns.size && !targetColumns.has(col)) continue;
+        cols.push(`"${col}"`);
+        vals.push(value);
+      }
+
+      const colList = cols.join(', ');
+      const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
+      const updateList = cols.map((c, i) => `${c} = $${i + 2}`).join(', ');
+
+      await client.$executeRawUnsafe(
+        `INSERT INTO "${StoreSyncService.TABLE_NAMES[model]}" (id, ${colList}) VALUES (${placeholders})
+         ON CONFLICT (id) DO UPDATE SET ${updateList}`,
+        ...vals,
+      );
     }
   }
 
