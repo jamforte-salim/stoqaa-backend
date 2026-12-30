@@ -387,7 +387,7 @@ export class ManagerService {
           paymentMethod: s.paymentMethod,
           itemCount: s.itemCount,
           date: s.soldAt,
-          time: formatTime(s.createdAt),
+          time: formatTime(s.soldAt),
           receiptLogoUrl: store.settings?.receiptLogoUrl ?? null,
           items: s.items.map((item: any) => ({
             productId: item.productId,
@@ -443,7 +443,7 @@ export class ManagerService {
           paymentMethod: s.paymentMethod,
           itemCount: s.itemCount,
           date: s.soldAt,
-          time: formatTime(s.createdAt),
+          time: formatTime(s.soldAt),
           receiptLogoUrl: store.settings?.receiptLogoUrl ?? null,
           items: s.items.map((item: any) => ({
             productId: item.productId,
@@ -1041,7 +1041,7 @@ export class ManagerService {
           id: sale.id,
           receiptNumber: sale.receiptNumber,
           soldAt: sale.createdAt,
-          time: formatTime(sale.createdAt),
+          time: formatTime(sale.soldAt),
           cashierName: sale.user.name,
           items: sale.items.map((item) => ({
             productName: item.productName,
