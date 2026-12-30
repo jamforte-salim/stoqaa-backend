@@ -363,9 +363,9 @@ export class StoreOwnerService {
 
   async getNotifications(user: AuthUser, storeId: string) {
     this.assertOwner(user);
-    await this.assertOwnsStore(user, storeId);
+    const store = await this.assertOwnsStore(user, storeId);
     const settings = await this.prisma.settings.findUnique({
-      where: { storeId },
+      where: { storeId: store.id },
     });
     const prefs = await this.prisma.user.findUnique({
       where: { id: user.id },
@@ -392,7 +392,8 @@ export class StoreOwnerService {
     dto: UpdateOwnerNotificationsDto,
   ) {
     this.assertOwner(user);
-    await this.assertOwnsStore(user, storeId);
+    const store = await this.assertOwnsStore(user, storeId);
+    const internalStoreId = store.id;
 
     // Update user notification prefs
     const { lowStockAlert, ...userPrefs } = dto;
@@ -408,18 +409,18 @@ export class StoreOwnerService {
       },
     });
 
-    // Update store low stock alert if provided
+    // Update store low stock alert if provided (settings keyed by internal store id)
     let storeLowStockAlert: number | undefined;
     if (lowStockAlert !== undefined) {
       const settings = await this.prisma.settings.upsert({
-        where: { storeId },
+        where: { storeId: internalStoreId },
         update: { lowStockAlert },
-        create: { storeId, lowStockAlert },
+        create: { storeId: internalStoreId, lowStockAlert },
       });
       storeLowStockAlert = settings.lowStockAlert;
     } else {
       const settings = await this.prisma.settings.findUnique({
-        where: { storeId },
+        where: { storeId: internalStoreId },
       });
       storeLowStockAlert = settings?.lowStockAlert ?? 5;
     }
