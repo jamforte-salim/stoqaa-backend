@@ -165,21 +165,43 @@ export class StoreSyncService implements OnModuleInit {
       const vals: any[] = [id];
 
       for (const [key, value] of Object.entries(data)) {
-        const col = this.toSnakeCase(key);
-        if (targetColumns.size && !targetColumns.has(col)) continue;
+        // Match source key against target columns case-insensitively.
+        // Store DB columns may be camelCase or snake_case depending on how
+        // the DB was provisioned, so try both the original key and its
+        // snake_case form.
+        let col: string | null = null;
+        if (targetColumns.size) {
+          if (targetColumns.has(key)) col = key;
+          else if (targetColumns.has(this.toSnakeCase(key)))
+            col = this.toSnakeCase(key);
+          if (!col) continue;
+        } else {
+          col = key;
+        }
+        if (value == null) continue;
         cols.push(`"${col}"`);
         vals.push(value);
       }
+
+      if (!cols.length) continue;
 
       const colList = cols.join(', ');
       const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
       const updateList = cols.map((c, i) => `${c} = $${i + 2}`).join(', ');
 
-      await client.$executeRawUnsafe(
-        `INSERT INTO "${StoreSyncService.TABLE_NAMES[model]}" (id, ${colList}) VALUES (${placeholders})
-         ON CONFLICT (id) DO UPDATE SET ${updateList}`,
-        ...vals,
-      );
+      try {
+        await client.$executeRawUnsafe(
+          `INSERT INTO "${StoreSyncService.TABLE_NAMES[model]}" (id, ${colList}) VALUES (${placeholders})
+           ON CONFLICT (id) DO UPDATE SET ${updateList}`,
+          ...vals,
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Sync row ${id} for ${model} failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     }
   }
 
