@@ -83,31 +83,18 @@ export class StoreSyncService implements OnModuleInit {
       select: { neonConnectionString: true },
     });
 
-    // Re-push the schema to the store DB so it stays in sync with the primary
-    // schema (adds any columns/tables added since provisioning). Drop FKs
-    // before and after so schema push doesn't fail on FK constraint violations
-    // from existing store-scoped data. Best-effort.
+    // Sync missing columns from the primary DB schema to the store DB via raw
+    // SQL (avoids prisma db push which fails on FK constraint violations from
+    // existing store-scoped data). Best-effort.
     if (store?.neonConnectionString) {
-      let fkClient = await this.storeDb.getClientForWrite(storeId);
+      const fkClient = await this.storeDb.getClientForWrite(storeId);
       if (fkClient) {
         await this.storeDb.dropForeignKeys(fkClient).catch(() => undefined);
-      }
-
-      try {
-        await this.storeDb.syncSchema(store.neonConnectionString);
-      } catch (error) {
-        this.logger.warn(
-          `Schema sync failed for store ${storeLabel}: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        );
-      }
-
-      fkClient = await this.storeDb.getClientForWrite(storeId);
-      if (fkClient) {
+        for (const model of SYNC_MODELS) {
+          await this.syncMissingColumns(fkClient, model).catch(() => undefined);
+        }
         await this.storeDb.dropForeignKeys(fkClient).catch(() => undefined);
       }
-
       this.storeDb.invalidateClient(storeId);
     }
 
@@ -214,6 +201,62 @@ export class StoreSyncService implements OnModuleInit {
       return new Set(rows.map((r: any) => r.column_name));
     } catch {
       return new Set();
+    }
+  }
+
+  private async syncMissingColumns(client: any, model: string): Promise<void> {
+    const table = StoreSyncService.TABLE_NAMES[model];
+    if (!table) return;
+
+    // Get columns from primary DB
+    const primaryCols: any[] = await this.prisma.$queryRawUnsafe(
+      `SELECT column_name, data_type, is_nullable, column_default
+       FROM information_schema.columns
+       WHERE table_name = $1 AND table_schema = 'public'`,
+      table,
+    );
+
+    // Get columns from store DB
+    const storeCols: any[] = await client.$queryRawUnsafe(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_name = $1 AND table_schema = 'public'`,
+      table,
+    );
+    const storeColNames = new Set(storeCols.map((r: any) => r.column_name));
+
+    for (const col of primaryCols) {
+      if (storeColNames.has(col.column_name)) continue;
+
+      let sql = `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${col.column_name}" ${col.data_type}`;
+      if (col.is_nullable === 'NO') {
+        sql += ` NOT NULL`;
+        if (col.column_default) {
+          sql += ` DEFAULT ${col.column_default}`;
+        } else if (col.data_type === 'boolean') {
+          sql += ` DEFAULT false`;
+        } else if (col.data_type === 'integer' || col.data_type === 'bigint') {
+          sql += ` DEFAULT 0`;
+        } else if (
+          col.data_type === 'timestamp with time zone' ||
+          col.data_type === 'timestamp without time zone'
+        ) {
+          sql += ` DEFAULT now()`;
+        } else {
+          sql += ` DEFAULT ''`;
+        }
+      } else if (col.column_default) {
+        sql += ` DEFAULT ${col.column_default}`;
+      }
+
+      try {
+        await client.$executeRawUnsafe(sql);
+      } catch (error) {
+        this.logger.warn(
+          `Failed to add column ${col.column_name} to ${table}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     }
   }
 
