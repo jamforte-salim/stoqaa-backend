@@ -184,11 +184,19 @@ export class AuthService {
         }));
     }
 
-    const onboarding = await this.onboardingStep(user);
-    const isObject = (v: any): v is { step: string; planDetails: any } =>
+    const onboarding: any = await this.onboardingStep(user);
+    const isObject = (
+      v: any,
+    ): v is { step: string; planDetails: any; businessId?: string } =>
       v !== null && typeof v === 'object' && !Array.isArray(v);
     const loginData = isObject(onboarding)
-      ? { onboardingStep: onboarding.step, planDetails: onboarding.planDetails }
+      ? {
+          onboardingStep: onboarding.step,
+          planDetails: onboarding.planDetails,
+          ...(onboarding.businessId
+            ? { businessId: onboarding.businessId }
+            : {}),
+        }
       : { onboardingStep: onboarding };
 
     return serviceResponse({
@@ -225,7 +233,7 @@ export class AuthService {
 
     const businesses = await this.prisma.business.findMany({
       where: { ownerId: user.id },
-      select: { _count: { select: { stores: true } } },
+      select: { id: true, _count: { select: { stores: true } } },
     });
     if (businesses.length === 0) {
       const plan = subscription.plan as any;
@@ -244,14 +252,19 @@ export class AuthService {
           billingCycle,
           billingAmount,
           tier: subscription.tier,
-          paymentReference: subscription.paystackSubscriptionId ?? null,
-          nextBillingDate: subscription.currentPeriodEnd ?? null,
+          paymentReference:
+            subscription.paystackSubscriptionId ??
+            subscription.paystackCustomerId ??
+            null,
+          nextBillingDate:
+            subscription.currentPeriodEnd ?? subscription.trialEndsAt ?? null,
         },
       };
     }
 
     const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
-    if (storeCount === 0) return 'CREATE_STORE';
+    if (storeCount === 0)
+      return { step: 'CREATE_STORE', businessId: businesses[0].id };
     return 'COMPLETED';
   }
 

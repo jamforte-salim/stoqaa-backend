@@ -4,6 +4,14 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '@app/service';
 import { StoreDatabaseService } from './store-database.service';
 
+/** Plain objects/arrays (Prisma Json columns); class instances like Decimal are excluded. */
+function isJsonValue(value: unknown): boolean {
+  if (value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return true;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 const SYNC_MODELS = [
   'user',
   'settings',
@@ -12,6 +20,11 @@ const SYNC_MODELS = [
   'sale',
   'saleItem',
   'expense',
+  'store',
+  'business',
+  'subscription',
+  'plan',
+  'inventoryAdjustment',
 ] as const;
 
 /**
@@ -106,9 +119,13 @@ export class StoreSyncService implements OnModuleInit {
       return;
     }
 
+    // Resolve the owning business + its owner so global-ish models
+    // (business, subscription, plan) can be scoped to this store.
+    const ctx = await this.resolveStoreContext(storeId);
+
     for (const model of SYNC_MODELS) {
       try {
-        await this.syncModel(client, storeId, model);
+        await this.syncModel(client, storeId, model, ctx);
       } catch (error) {
         this.logger.error(
           `Sync ${model} failed for store ${storeLabel}: ${
@@ -121,34 +138,74 @@ export class StoreSyncService implements OnModuleInit {
     this.logger.log(`Synced store ${storeLabel}`);
   }
 
+  private async resolveStoreContext(storeId: string) {
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: {
+        businessId: true,
+        business: { select: { ownerId: true } },
+      },
+    });
+    return {
+      businessId: store?.businessId ?? null,
+      ownerId: store?.business?.ownerId ?? null,
+    };
+  }
+
   private async syncModel(
     client: any,
     storeId: string,
     model: (typeof SYNC_MODELS)[number],
+    ctx: { businessId: string | null; ownerId: string | null },
   ) {
     const source = (this.prisma as any)[model];
     const target = client[model];
     if (!source || !target) return;
 
     let rows: any[];
-    if (model === 'user') {
-      rows = await source.findMany({
-        where: { storeId, role: { notIn: ['STORE_OWNER', 'ADMIN'] } },
-      });
-    } else if (model === 'settings') {
-      rows = await source.findMany({ where: { storeId } });
-    } else if (model === 'saleItem') {
-      // SaleItem has no direct storeId; scope through its parent Sale.
-      const sales = await this.prisma.sale.findMany({
-        where: { storeId },
-        select: { id: true },
-      });
-      const saleIds = sales.map((s: any) => s.id);
-      rows = await source.findMany({
-        where: { saleId: { in: saleIds } },
-      });
-    } else {
-      rows = await source.findMany({ where: { storeId } });
+    switch (model) {
+      case 'user':
+        rows = await source.findMany({
+          where: { storeId, role: { notIn: ['STORE_OWNER', 'ADMIN'] } },
+        });
+        break;
+      case 'settings':
+        rows = await source.findMany({ where: { storeId } });
+        break;
+      case 'saleItem':
+        // SaleItem has no direct storeId; scope through its parent Sale.
+        const sales = await this.prisma.sale.findMany({
+          where: { storeId },
+          select: { id: true },
+        });
+        const saleIds = sales.map((s: any) => s.id);
+        rows = await source.findMany({
+          where: { saleId: { in: saleIds } },
+        });
+        break;
+      case 'store':
+        // The store row itself, keyed by its internal id (not the human storeId).
+        rows = await source.findMany({ where: { id: storeId } });
+        break;
+      case 'business':
+        // The business that owns this store.
+        rows = ctx.businessId
+          ? await source.findMany({ where: { id: ctx.businessId } })
+          : [];
+        break;
+      case 'subscription':
+        // The business owner's subscription (one per user).
+        rows = ctx.ownerId
+          ? await source.findMany({ where: { userId: ctx.ownerId } })
+          : [];
+        break;
+      case 'plan':
+        // Global plan catalog — sync the full set so subscriptions resolve.
+        rows = await source.findMany();
+        break;
+      default:
+        // inventoryAdjustment (and any future store-scoped model) by storeId.
+        rows = await source.findMany({ where: { storeId } });
     }
 
     if (!rows.length) return;
@@ -158,10 +215,11 @@ export class StoreSyncService implements OnModuleInit {
     // (columns added since provisioning), so Prisma's upsert would reject
     // required fields missing from the input even when the DB column exists.
     const targetColumns = await this.getTargetColumns(client, model);
+    const requiredColumns = await this.getRequiredColumns(client, model);
 
     for (const row of rows) {
       const { id, ...data } = row;
-      const cols: string[] = [];
+      const resolvedCols: string[] = [];
       const vals: any[] = [id];
 
       for (const [key, value] of Object.entries(data)) {
@@ -179,15 +237,43 @@ export class StoreSyncService implements OnModuleInit {
           col = key;
         }
         if (value == null) continue;
-        cols.push(`"${col}"`);
-        vals.push(value);
+        // Json columns come back as plain objects/arrays from Prisma; raw SQL needs
+        // them serialized. Dates, Decimals and Buffers are passed through
+        // unchanged (the driver handles them natively).
+        const param =
+          value instanceof Date || Buffer.isBuffer(value)
+            ? value
+            : isJsonValue(value)
+              ? JSON.stringify(value)
+              : value;
+        resolvedCols.push(col);
+        vals.push(param);
       }
 
-      if (!cols.length) continue;
+      // Skip rows that would violate a NOT NULL column with no default
+      // (source data is incomplete) instead of letting the raw INSERT fail
+      // with a 23502 and dropping the row silently.
+      if (requiredColumns.size) {
+        const missing = [...requiredColumns].filter(
+          (c) => c !== 'id' && !resolvedCols.includes(c),
+        );
+        if (missing.length) {
+          this.logger.warn(
+            `Sync skipped ${model} row ${id}: missing required column(s) ${missing.join(
+              ', ',
+            )}`,
+          );
+          continue;
+        }
+      }
 
-      const colList = cols.join(', ');
+      if (!resolvedCols.length) continue;
+
+      const colList = resolvedCols.map((c) => `"${c}"`).join(', ');
       const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
-      const updateList = cols.map((c, i) => `${c} = $${i + 2}`).join(', ');
+      const updateList = resolvedCols
+        .map((c, i) => `"${c}" = $${i + 2}`)
+        .join(', ');
 
       try {
         await client.$executeRawUnsafe(
@@ -205,6 +291,25 @@ export class StoreSyncService implements OnModuleInit {
     }
   }
 
+  /** NOT NULL columns with no default (must be supplied on INSERT). */
+  private async getRequiredColumns(
+    client: any,
+    model: string,
+  ): Promise<Set<string>> {
+    const table = StoreSyncService.TABLE_NAMES[model];
+    if (!table) return new Set();
+    try {
+      const rows = await client.$queryRawUnsafe(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_name = $1 AND is_nullable = 'NO' AND column_default IS NULL`,
+        table,
+      );
+      return new Set(rows.map((r: any) => r.column_name));
+    } catch {
+      return new Set();
+    }
+  }
+
   private static readonly TABLE_NAMES: Record<string, string> = {
     user: 'users',
     settings: 'settings',
@@ -213,6 +318,11 @@ export class StoreSyncService implements OnModuleInit {
     sale: 'sales',
     saleItem: 'sale_items',
     expense: 'expenses',
+    store: 'stores',
+    business: 'businesses',
+    subscription: 'subscriptions',
+    plan: 'plans',
+    inventoryAdjustment: 'inventory_adjustments',
   };
 
   private async getTargetColumns(
