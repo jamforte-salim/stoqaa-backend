@@ -218,6 +218,17 @@ export class AuthService {
   private async onboardingStep(user: User) {
     if (user.role !== UserRole.STORE_OWNER) return 'COMPLETED';
 
+    const businesses = await this.prisma.business.findMany({
+      where: { ownerId: user.id },
+      select: { id: true, _count: { select: { stores: true } } },
+    });
+
+    const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
+
+    // Already created a store → onboarding is complete regardless of billing
+    // state (payment/enforcement is a separate concern).
+    if (storeCount > 0) return 'COMPLETED';
+
     const subscription = await this.subscriptions.getSubscription(user.id);
     if (!subscription) return 'SUBSCRIBE';
 
@@ -231,10 +242,6 @@ export class AuthService {
 
     if (!isFreeTrialActive && !isPaid) return 'SUBSCRIBE';
 
-    const businesses = await this.prisma.business.findMany({
-      where: { ownerId: user.id },
-      select: { id: true, _count: { select: { stores: true } } },
-    });
     if (businesses.length === 0) {
       const plan = subscription.plan as any;
       const billingCycle = subscription.billingCycle;
@@ -262,10 +269,8 @@ export class AuthService {
       };
     }
 
-    const storeCount = businesses.reduce((n, b) => n + b._count.stores, 0);
-    if (storeCount === 0)
-      return { step: 'CREATE_STORE', businessId: businesses[0].id };
-    return 'COMPLETED';
+    // Has a business but no store yet → offer to create the first store.
+    return { step: 'CREATE_STORE', businessId: businesses[0].id };
   }
 
   async forgotPassword(data: ForgotPasswordDto) {
