@@ -303,16 +303,15 @@ export class PaymentsController {
       const planId = meta?.planId as string | undefined;
       if (planId) {
         const plan = await this.subscriptions.getPlan(planId);
-        if (plan?.planCode) {
-          await this.subscriptions.activateSubscriptionFromPaystackCharge({
-            userId: user.id,
-            planCode: plan.planCode,
-            customerCode: tx.customer?.customer_code,
-            subscriptionCode:
-              tx.subscription?.subscription_code ?? tx.subscription_code,
-            status: SubscriptionStatus.ACTIVE,
-          });
-        }
+        await this.subscriptions.activateSubscriptionFromPaystackCharge({
+          userId: user.id,
+          planId,
+          planCode: plan?.planCode ?? undefined,
+          customerCode: tx.customer?.customer_code,
+          subscriptionCode:
+            tx.subscription?.subscription_code ?? tx.subscription_code,
+          status: SubscriptionStatus.ACTIVE,
+        });
       }
       return {
         message: 'Payment verified',
@@ -416,16 +415,15 @@ export class PaymentsController {
 
       if (planId && userId) {
         const plan = await this.subscriptions.getPlan(planId);
-        if (plan?.planCode) {
-          await this.subscriptions.activateSubscriptionFromPaystackCharge({
-            userId,
-            planCode: plan.planCode,
-            customerCode: tx.customer?.customer_code,
-            subscriptionCode:
-              tx.subscription?.subscription_code ?? tx.subscription_code,
-            status: SubscriptionStatus.ACTIVE,
-          });
-        }
+        await this.subscriptions.activateSubscriptionFromPaystackCharge({
+          userId,
+          planId,
+          planCode: plan?.planCode ?? undefined,
+          customerCode: tx.customer?.customer_code,
+          subscriptionCode:
+            tx.subscription?.subscription_code ?? tx.subscription_code,
+          status: SubscriptionStatus.ACTIVE,
+        });
       }
 
       // Redirect to frontend success page
@@ -483,17 +481,13 @@ export class PaymentsController {
         // initializeTransaction so PayStack shows all channels incl. card).
         const userId = metadata?.userId as string | undefined;
         if (userId) {
-          let planCode = plan?.plan_code as string | undefined;
-          if (!planCode && metadata?.planId) {
-            const p = await this.subscriptions.getPlan(
-              metadata.planId as string,
-            );
-            planCode = p?.planCode;
-          }
-          if (planCode) {
+          const planId = metadata?.planId as string | undefined;
+          if (planId) {
+            const p = await this.subscriptions.getPlan(planId);
             await this.subscriptions.activateSubscriptionFromPaystackCharge({
               userId,
-              planCode,
+              planId,
+              planCode: p?.planCode ?? plan?.plan_code ?? undefined,
               customerCode: customer?.customer_code,
               subscriptionCode:
                 data.subscription?.subscription_code ?? data.subscription_code,

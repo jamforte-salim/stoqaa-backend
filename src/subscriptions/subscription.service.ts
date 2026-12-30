@@ -857,17 +857,25 @@ export class SubscriptionService {
    */
   async activateSubscriptionFromPaystackCharge(params: {
     userId: string;
-    planCode: string;
+    planCode?: string;
+    planId?: string;
     customerCode: string;
     subscriptionCode?: string;
     status?: SubscriptionStatus;
   }) {
-    const plan = await this.prisma.plan.findFirst({
-      where: { planCode: params.planCode },
-    });
+    let plan: any = null;
+    if (params.planId) {
+      plan = await this.prisma.plan.findUnique({
+        where: { id: params.planId },
+      });
+    } else if (params.planCode) {
+      plan = await this.prisma.plan.findFirst({
+        where: { planCode: params.planCode },
+      });
+    }
     if (!plan) {
       this.logger.warn(
-        `No plan found for Paystack planCode ${params.planCode}`,
+        `No plan found for Paystack charge (planId=${params.planId}, planCode=${params.planCode})`,
       );
       return null;
     }
