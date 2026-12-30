@@ -318,7 +318,7 @@ export class StoresService {
         to: actor.email,
         storeName: store.name,
         ownerName: actor.email?.split('@')[0] ?? 'Store Owner',
-        storeId: store.id,
+        storeId: store.storeId,
       })
       .catch((error) =>
         this.logger.error(
@@ -569,7 +569,7 @@ export class StoresService {
         signInPinHash,
         passwordHash,
         stockPinHash: null,
-        storeId: store.id,
+        storeId: store.storeId,
       },
       select: this.memberSelect(),
     });
