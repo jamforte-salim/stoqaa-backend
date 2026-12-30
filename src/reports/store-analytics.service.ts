@@ -195,12 +195,18 @@ export class StoreAnalyticsService {
       take: limit,
     });
 
+    // Resolve cashier names: fetch all users as a fallback
+    const storeUsers = await this.prisma.user.findMany({
+      select: { id: true, name: true },
+    });
+    const userMap = new Map(storeUsers.map((u) => [u.id, u.name]));
     return sales.map((sale) => ({
       id: sale.id,
       receiptNumber: sale.receiptNumber,
       totalAmount: Number(sale.totalAmount),
       itemCount: sale.items.length,
-      cashierName: sale.user.name,
+      cashierName: sale.user?.name ?? userMap.get(sale.userId) ?? 'Unknown',
+      userId: sale.userId,
       paymentMethod: sale.paymentMethod,
       time: formatTime(sale.createdAt),
       soldAt: sale.createdAt,
