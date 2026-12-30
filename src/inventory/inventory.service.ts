@@ -372,7 +372,6 @@ export class InventoryService {
       message: `Adjustment ${action.toLowerCase()}d`,
       data: {
         ...adjustment,
-        status,
         ...(action === 'REJECT' ? { rejectionReason } : {}),
       },
     });
