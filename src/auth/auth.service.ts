@@ -188,7 +188,7 @@ export class AuthService {
     const isObject = (v: any): v is { step: string; planDetails: any } =>
       v !== null && typeof v === 'object' && !Array.isArray(v);
     const loginData = isObject(onboarding)
-      ? { onboardingStep: onboarding.step, ...onboarding.planDetails }
+      ? { onboardingStep: onboarding.step, planDetails: onboarding.planDetails }
       : { onboardingStep: onboarding };
 
     return serviceResponse({
