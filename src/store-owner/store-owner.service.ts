@@ -349,7 +349,14 @@ export class StoreOwnerService {
     const updated = await this.prisma.user.update({
       where: { id: user.id },
       data: { name: dto.name, phone: dto.phone },
-      select: { id: true, name: true, email: true, phone: true, role: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isOnline: true,
+      },
     });
     return serviceResponse({ message: 'Profile updated', data: updated });
   }
@@ -1632,6 +1639,23 @@ export class StoreOwnerService {
     return serviceResponse({
       message: 'Free trial started (14 days). No payment required.',
     });
+  }
+
+  async getCurrentSubscription(user: AuthUser) {
+    this.assertOwner(user);
+    return this.subscriptions.getCurrentSubscription(user.id);
+  }
+
+  async getBillingHistory(
+    user: AuthUser,
+    query: { page?: number; limit?: number },
+  ) {
+    this.assertOwner(user);
+    return this.subscriptions.getBillingHistory(
+      user.id,
+      query.page,
+      query.limit,
+    );
   }
 
   listBusinesses(user: AuthUser, query: PaginationDto) {

@@ -215,6 +215,65 @@ export class SubscriptionService {
     });
   }
 
+  /**
+   * Get the store owner's current subscription with the next billing date.
+   * Next billing date = currentPeriodEnd (paid) or trialEndsAt (trialing).
+   */
+  async getCurrentSubscription(userId: string) {
+    const sub = await this.getSubscription(userId);
+    if (!sub) {
+      return serviceResponse({
+        message: 'No subscription found',
+        data: null,
+      });
+    }
+
+    const nextBillingDate = sub.currentPeriodEnd ?? sub.trialEndsAt ?? null;
+
+    return serviceResponse({
+      message: 'Current subscription retrieved',
+      data: {
+        id: sub.id,
+        tier: sub.tier,
+        billingCycle: sub.billingCycle,
+        status: sub.status,
+        currentPeriodStart: sub.currentPeriodStart,
+        currentPeriodEnd: sub.currentPeriodEnd,
+        nextBillingDate,
+        trialEndsAt: sub.trialEndsAt,
+        gracePeriodEndsAt: sub.gracePeriodEndsAt,
+        planId: sub.planId,
+        currency: sub.plan?.currency ?? null,
+        createdAt: sub.createdAt,
+        updatedAt: sub.updatedAt,
+      },
+    });
+  }
+
+  /**
+   * Paginated billing history for the store owner's subscription.
+   */
+  async getBillingHistory(userId: string, page = 1, limit = 20) {
+    const skip = (page - 1) * limit;
+    const [items, total] = await Promise.all([
+      this.prisma.billingRecord.findMany({
+        where: { userId },
+        orderBy: { billedAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.billingRecord.count({ where: { userId } }),
+    ]);
+
+    return paginatedServiceResponse({
+      message: 'Billing history retrieved',
+      data: items,
+      total,
+      page,
+      limit,
+    });
+  }
+
   // ---------- Admin: plan CRUD ----------
 
   async createPlan(dto: CreatePlanDto) {

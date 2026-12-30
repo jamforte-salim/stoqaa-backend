@@ -97,6 +97,13 @@ enum SubscriptionStatus {
   CANCELED
 }
 
+enum BillingRecordStatus {
+  PAID
+  FAILED
+  REFUNDED
+  PENDING
+}
+
 // ---------- Business (retail brand / company owned by store owner) ----------
 
 model Business {
@@ -210,6 +217,7 @@ model User {
   refreshTokens RefreshToken[]
   passwordResets PasswordResetToken[]
   subscription Subscription?
+  billingRecords BillingRecord[]
 
   @@index([storeId])
   @@index([role])
@@ -518,8 +526,36 @@ model Subscription {
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan  Plan  @relation(fields: [planId], references: [id])
+  billingRecords BillingRecord[]
 
   @@index([userId])
   @@index([deletedAt])
   @@map("subscriptions")
+}
+
+// ---------- Billing history ----------
+
+// Per-billing-event record for the store owner's subscription (created from
+// Paystack invoice/charge events and from local subscription renewals).
+model BillingRecord {
+  id             String             @id @default(uuid())
+  userId         String
+  subscriptionId String?
+  amount         Decimal            @db.Decimal(12, 2)
+  currency       String             @default("NGN")
+  status         BillingRecordStatus @default(PAID)
+  invoiceId      String?
+  description    String?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  billedAt       DateTime           @default(now())
+  createdAt      DateTime           @default(now())
+
+  user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription  Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([subscriptionId])
+  @@index([billedAt])
+  @@map("billing_records")
 }

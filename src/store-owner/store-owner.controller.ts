@@ -42,6 +42,9 @@ import {
   InventoryProductsResponseDto,
   InventoryProductDetailResponseDto,
   StockAdjustPreviewResponseDto,
+  SubscriptionCurrentResponseDto,
+  BillingHistoryQueryDto,
+  BillingHistoryResponseDto,
 } from '@app/dto';
 
 import {
@@ -126,6 +129,31 @@ export class StoreOwnerController {
   })
   async subscribe(@CurrentUser() user: AuthUser) {
     return this.owner.subscribe(user);
+  }
+
+  @Get('subscription')
+  @ApiOperation({
+    summary: 'Get current subscription with next billing date',
+    description:
+      "Returns the store owner's current subscription tier, billing cycle, status, current period, and the next billing date.",
+  })
+  @ApiOkResponse({ type: SubscriptionCurrentResponseDto })
+  async currentSubscription(@CurrentUser() user: AuthUser) {
+    return this.owner.getCurrentSubscription(user);
+  }
+
+  @Get('billing-history')
+  @ApiOperation({
+    summary: 'Billing history',
+    description:
+      "Returns paginated billing events (payments, renewals, failures) for the store owner's subscription.",
+  })
+  @ApiOkResponse({ type: BillingHistoryResponseDto })
+  async billingHistory(
+    @CurrentUser() user: AuthUser,
+    @Query() query: BillingHistoryQueryDto,
+  ) {
+    return this.owner.getBillingHistory(user, query);
   }
 
   // ─── Session & dashboard ─────────────────────────────────────────────────

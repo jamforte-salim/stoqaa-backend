@@ -381,3 +381,121 @@ export class SubscriptionResponseDto {
   @ApiPropertyOptional({ description: 'Days remaining in grace period' })
   graceDaysRemaining?: number;
 }
+
+/** Current store-owner subscription with the next billing date. */
+export class SubscriptionCurrentResponseDto {
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+
+  @ApiProperty({ example: 'PRO' })
+  tier: SubscriptionTier;
+
+  @ApiProperty({ example: 'MONTHLY' })
+  billingCycle: BillingCycle;
+
+  @ApiProperty({ example: 'ACTIVE' })
+  status: SubscriptionStatus;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  currentPeriodStart?: Date;
+
+  @ApiPropertyOptional({
+    description: 'Next billing date (end of the current billing period, or trial end for trials).',
+    example: '2026-12-26T00:00:00Z',
+  })
+  nextBillingDate?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  trialEndsAt?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  gracePeriodEndsAt?: Date;
+
+  @ApiPropertyOptional()
+  planId?: string;
+
+  @ApiPropertyOptional({ example: 'NGN' })
+  currency?: string;
+
+  @ApiPropertyOptional()
+  createdAt?: Date;
+
+  @ApiPropertyOptional()
+  updatedAt?: Date;
+}
+
+export enum BillingRecordStatus {
+  PAID = 'PAID',
+  FAILED = 'FAILED',
+  REFUNDED = 'REFUNDED',
+  PENDING = 'PENDING',
+}
+
+export class BillingHistoryItemDto {
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  id: string;
+
+  @ApiProperty({ example: 4900 })
+  amount: number;
+
+  @ApiProperty({ example: 'NGN' })
+  currency: string;
+
+  @ApiProperty({ enum: BillingRecordStatus, example: BillingRecordStatus.PAID })
+  status: BillingRecordStatus;
+
+  @ApiPropertyOptional({ example: 'inv_1234567890' })
+  invoiceId?: string;
+
+  @ApiPropertyOptional({ example: 'Monthly subscription renewal' })
+  description?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-27T00:00:00Z' })
+  periodStart?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  periodEnd?: Date;
+
+  @ApiPropertyOptional({ example: '2026-12-26T00:00:00Z' })
+  billedAt?: Date;
+
+  @ApiPropertyOptional()
+  createdAt?: Date;
+}
+
+export class BillingHistoryQueryDto {
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 20;
+}
+
+export class BillingHistoryResponseDto {
+  @ApiProperty({ example: 'Billing history retrieved' })
+  message: string;
+
+  @ApiProperty({ type: [BillingHistoryItemDto] })
+  data: BillingHistoryItemDto[];
+
+  @ApiProperty()
+  total: number;
+
+  @ApiProperty()
+  page: number;
+
+  @ApiProperty()
+  limit: number;
+
+  @ApiPropertyOptional()
+  metadata?: Record<string, unknown>;
+}
