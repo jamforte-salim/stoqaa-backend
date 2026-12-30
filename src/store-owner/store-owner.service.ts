@@ -334,6 +334,7 @@ export class StoreOwnerService {
         email: true,
         phone: true,
         role: true,
+        isOnline: true,
         notifyNewSale: true,
         notifyLowStock: true,
         notifyStaffLogin: true,

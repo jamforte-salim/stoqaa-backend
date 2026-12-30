@@ -454,8 +454,9 @@ export class AdminService {
               id: true,
               name: true,
               email: true,
-              phone: true,
-              active: true,
+              role: true,
+              isOnline: true,
+              lastLoginAt: true,
             },
           },
           stores: {
