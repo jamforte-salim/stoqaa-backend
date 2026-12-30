@@ -205,11 +205,27 @@ export class InventoryService {
     const defaultReason =
       data.type === 'SET' ? 'PHYSICAL_COUNT' : 'MANUAL_CORRECTION';
 
-    // All adjustments are submitted as PENDING for a manager or store owner
-    // to approve or reject. Stock is only applied once approved.
-    const status = InventoryAdjustmentStatus.PENDING;
+    // Store owners, managers, and admins adjust immediately (APPROVED, stock
+    // applied instantly). Inventory managers submit for approval (PENDING).
+    const bypassCode =
+      user.role === UserRole.STORE_OWNER ||
+      user.role === UserRole.MANAGER ||
+      isAdminOrRole(user, UserRole.ADMIN);
+
+    const status = bypassCode
+      ? InventoryAdjustmentStatus.APPROVED
+      : InventoryAdjustmentStatus.PENDING;
 
     const adjustment = await this.prisma.$transaction(async (tx) => {
+      // Stock is applied immediately for bypassing roles; PENDING
+      // adjustments await manager/store-owner approval before stock moves.
+      if (bypassCode) {
+        await tx.inventory.upsert({
+          where: { productId: product.id },
+          update: { quantity: newQuantity },
+          create: { productId: product.id, storeId, quantity: newQuantity },
+        });
+      }
       return tx.inventoryAdjustment.create({
         data: {
           storeId,
@@ -229,7 +245,8 @@ export class InventoryService {
     });
 
     // Mirror the adjustment record into the store's isolated database. Stock
-    // is mirrored only when the adjustment is approved.
+    // is mirrored immediately for bypassing roles; pending adjustments are
+    // mirrored only once approved.
     await this.dual.create(storeId, 'inventoryAdjustment', {
       id: adjustment.id,
       storeId,
@@ -245,13 +262,22 @@ export class InventoryService {
           ? `Physical count: ${current} → ${newQuantity}`
           : undefined),
     });
+    if (bypassCode) {
+      await this.dual.upsert(storeId, 'inventory', {
+        where: { productId: product.id },
+        update: { quantity: newQuantity },
+        create: { productId: product.id, storeId, quantity: newQuantity },
+      });
+    }
 
     return serviceResponse({
-      message: 'Adjustment request submitted for approval',
+      message: bypassCode
+        ? 'Stock adjusted'
+        : 'Adjustment request submitted for approval',
       data: {
         ...adjustment,
         previousQuantity: current,
-        newQuantity: current,
+        newQuantity: bypassCode ? newQuantity : current,
         status,
       },
     });
