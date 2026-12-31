@@ -287,7 +287,10 @@ export class ManagerService {
     });
   }
 
-  async getDashboard(user: AuthUser) {
+  async getDashboard(
+    user: AuthUser,
+    period: ManagerReportPeriod = ManagerReportPeriod.TODAY,
+  ) {
     const storeId = this.storeId(user);
     const store = await this.prisma.store.findUnique({
       where: { id: storeId },
@@ -295,7 +298,6 @@ export class ManagerService {
     });
     if (!store) throw new NotFoundException('Store not found');
 
-    const period = ManagerReportPeriod.TODAY;
     const range = this.analytics.resolvePeriod(period);
     const end = new Date();
 

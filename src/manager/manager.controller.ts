@@ -149,8 +149,13 @@ export class ManagerController {
       'Store header, online status, today KPIs (sales, orders, products, staff), weekly sales chart, top products, and recent transactions.',
   })
   @ApiOkResponse({ type: ManagerDashboardResponseDto })
-  dashboard(@CurrentUser() user: AuthUser) {
-    return this.manager.getDashboard(user);
+  @ApiQuery({ name: 'period', enum: ManagerReportPeriod, required: false })
+  dashboard(
+    @CurrentUser() user: AuthUser,
+    @Query('period', new ParseEnumPipe(ManagerReportPeriod, { optional: true }))
+    period?: ManagerReportPeriod,
+  ) {
+    return this.manager.getDashboard(user, period ?? ManagerReportPeriod.TODAY);
   }
 
   @Post('clock-in')
