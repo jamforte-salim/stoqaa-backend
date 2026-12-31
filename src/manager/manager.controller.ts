@@ -38,6 +38,7 @@ import {
   ManagerStaffQueryDto,
   ManagerTopProductsQueryDto,
   ManagerTransactionsQueryDto,
+  PaginationDto,
   RefundSaleDto,
   UpdateProductDto,
   UpdateStaffDto,
@@ -83,13 +84,18 @@ export class ManagerController {
   @Get('inventory/adjustments')
   @Roles(UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Recent stock adjustment history' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'productId', required: false, type: String })
   @ApiQuery({
     name: 'status',
     required: false,
     enum: ['PENDING', 'APPROVED', 'REJECTED'],
   })
-  managerAdjustments(@CurrentUser() user: AuthUser, @Query() query: any) {
+  managerAdjustments(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationDto & { productId?: string; status?: string },
+  ) {
     return this.manager.listAdjustments(
       user,
       query.productId,

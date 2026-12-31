@@ -229,6 +229,8 @@ export class InventoryManagerController {
   @Roles(UserRole.INVENTORY_MANAGER, UserRole.MANAGER, UserRole.STORE_OWNER)
   @ApiOperation({ summary: 'Recent stock adjustment history' })
   @ApiQuery({ name: 'productId', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({
     name: 'status',
     required: false,
