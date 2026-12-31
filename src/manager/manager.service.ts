@@ -289,7 +289,7 @@ export class ManagerService {
 
   async getDashboard(
     user: AuthUser,
-    period: ManagerReportPeriod = ManagerReportPeriod.TODAY,
+    period: ManagerReportPeriod = ManagerReportPeriod.ALL,
   ) {
     const storeId = this.storeId(user);
     const store = await this.prisma.store.findUnique({

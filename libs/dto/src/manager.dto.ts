@@ -15,6 +15,7 @@ export enum ManagerReportPeriod {
   TODAY = 'today',
   WEEKLY = 'weekly',
   MONTHLY = 'monthly',
+  ALL = 'all',
 }
 
 export class ManagerReportQueryDto {

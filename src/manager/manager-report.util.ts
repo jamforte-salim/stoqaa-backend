@@ -21,6 +21,13 @@ export function resolvePeriodRange(
   let label: string;
 
   switch (period) {
+    case ManagerReportPeriod.ALL: {
+      start = new Date(0);
+      previousStart = new Date(0);
+      previousEnd = new Date(end);
+      label = 'All time';
+      break;
+    }
     case ManagerReportPeriod.WEEKLY: {
       start = startOfWeek(end);
       previousEnd = new Date(start);
@@ -51,6 +58,8 @@ export function resolvePeriodRange(
 
 export function periodToDays(period: ManagerReportPeriod): number {
   switch (period) {
+    case ManagerReportPeriod.ALL:
+      return 365;
     case ManagerReportPeriod.WEEKLY:
       return 7;
     case ManagerReportPeriod.MONTHLY:

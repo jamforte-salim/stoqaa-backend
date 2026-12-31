@@ -155,7 +155,7 @@ export class ManagerController {
     @Query('period', new ParseEnumPipe(ManagerReportPeriod, { optional: true }))
     period?: ManagerReportPeriod,
   ) {
-    return this.manager.getDashboard(user, period ?? ManagerReportPeriod.TODAY);
+    return this.manager.getDashboard(user, period ?? ManagerReportPeriod.ALL);
   }
 
   @Post('clock-in')

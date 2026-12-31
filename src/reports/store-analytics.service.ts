@@ -65,7 +65,10 @@ export class StoreAnalyticsService {
     const points: { label: string; value: number }[] = [];
     const now = new Date();
 
-    if (period === ManagerReportPeriod.MONTHLY) {
+    if (
+      period === ManagerReportPeriod.MONTHLY ||
+      period === ManagerReportPeriod.ALL
+    ) {
       const start = new Date(now.getFullYear(), now.getMonth(), 1);
       const daysInMonth = new Date(
         now.getFullYear(),
