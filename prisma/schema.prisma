@@ -306,6 +306,8 @@ model InventoryAdjustment {
   status    InventoryAdjustmentStatus    @default(PENDING)
   reason    InventoryAdjustmentReason    @default(MANUAL_CORRECTION)
   quantity  Int
+  currentStockQuantity Int?
+  requestedStockQuantity Int?
   note      String?
   rejectionReason String?
   approvedAt DateTime?

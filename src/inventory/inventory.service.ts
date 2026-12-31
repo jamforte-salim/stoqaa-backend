@@ -233,6 +233,8 @@ export class InventoryService {
           userId: user.id,
           type: data.type,
           quantity: recordedQuantity,
+          currentStockQuantity: current,
+          requestedStockQuantity: newQuantity,
           status,
           reason: data.reason ?? defaultReason,
           note:
@@ -394,12 +396,27 @@ export class InventoryService {
       });
     }
 
+    const mapped = {
+      ...adjustment,
+      requestedAt: adjustment.createdAt,
+      product: existing.product
+        ? {
+            ...existing.product,
+            costPrice:
+              existing.product.costPrice != null
+                ? Number(existing.product.costPrice)
+                : null,
+            sellingPrice:
+              existing.product.sellingPrice != null
+                ? Number(existing.product.sellingPrice)
+                : null,
+          }
+        : null,
+      ...(action === 'REJECT' ? { rejectionReason } : {}),
+    };
     return serviceResponse({
       message: `Adjustment ${action.toLowerCase()}d`,
-      data: {
-        ...adjustment,
-        ...(action === 'REJECT' ? { rejectionReason } : {}),
-      },
+      data: mapped,
     });
   }
 
@@ -427,9 +444,26 @@ export class InventoryService {
       },
     });
     if (!adjustment) throw new NotFoundException('Adjustment not found');
+    const mapped = {
+      ...adjustment,
+      requestedAt: adjustment.createdAt,
+      product: adjustment.product
+        ? {
+            ...adjustment.product,
+            costPrice:
+              adjustment.product.costPrice != null
+                ? Number(adjustment.product.costPrice)
+                : null,
+            sellingPrice:
+              adjustment.product.sellingPrice != null
+                ? Number(adjustment.product.sellingPrice)
+                : null,
+          }
+        : adjustment.product,
+    };
     return serviceResponse({
       message: 'Adjustment retrieved',
-      data: adjustment,
+      data: mapped,
     });
   }
 
@@ -459,9 +493,24 @@ export class InventoryService {
       }),
       this.prisma.inventoryAdjustment.count({ where }),
     ]);
+    const mapped = data.map((a: any) => ({
+      ...a,
+      requestedAt: a.createdAt,
+      product: a.product
+        ? {
+            ...a.product,
+            costPrice:
+              a.product.costPrice != null ? Number(a.product.costPrice) : null,
+            sellingPrice:
+              a.product.sellingPrice != null
+                ? Number(a.product.sellingPrice)
+                : null,
+          }
+        : a.product,
+    }));
     return paginatedServiceResponse({
       message: 'Adjustments retrieved',
-      data,
+      data: mapped,
       total,
       page,
       limit,
